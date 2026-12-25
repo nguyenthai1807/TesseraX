@@ -12,6 +12,7 @@ No third-party source code or contest input files are vendored inside this repos
 | **nlohmann/json** (`v3.11.3`) | Fetched via CMake `FetchContent` in `engine/nfp_core/CMakeLists.txt` | MIT License | Compatible (permissive) |
 | **FastAPI / Uvicorn** | Local Web CAD demo (`web/`) | MIT / BSD-3-Clause | Compatible (permissive) |
 | **NumPy** | Python numerical utilities | BSD-3-Clause | Compatible (permissive) |
+| **Raleway, Roboto** | Web fonts embedded (base64) in `web/static/index.html` | SIL Open Font License 1.1 | Compatible (fonts keep their own license) |
 
 ## Contest Problem Datasets
 
