@@ -1,0 +1,212 @@
+{
+  "dataset_file": "dev3-105-pcs.json",
+  "dataset_path": "dataset/dev3-105-pcs.json",
+  "rotation_mode": "FREE_180",
+  "solver_version": "v101deep",
+  "total_order_pcs": 105,
+  "pcs_per_set": 4,
+  "best_plan_index": 0,
+  "proposed_constraints": {
+    "max_plies": 100,
+    "max_sets_per_marker": 105,
+    "max_table_length": 39000.0
+  },
+  "total_elapsed_sec": 258.847,
+  "plans": [
+    {
+      "plan_id": "Plan_S_ExactDiv_SuperFull",
+      "strategy_name": "Exact Divisor (105 sets × 1 plies)",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "M": 105
+          },
+          "plies": 1,
+          "spreads": [
+            1
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 1,
+        "num_spreads": 1,
+        "marker_lengths_m": [
+          38.972885
+        ],
+        "marker_efficiencies_pct": [
+          96.2143
+        ],
+        "overall_efficiency_pct": 96.2143,
+        "total_fabric_m": 38.972885,
+        "theoretical_100pct_fabric_m": 37.497483,
+        "avg_consumption_m_per_pc": 0.37117,
+        "size_consumption_m_per_pc": {
+          "M": 0.37117
+        },
+        "waste_fabric_m": 1.475402,
+        "min_gap_mm": 0.0027,
+        "processing_time_min": 4.3133,
+        "processing_time_sec": 258.8
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "plan_id": "Plan_A_ExactDiv_Full",
+      "strategy_name": "Exact Divisor (35 sets × 3 plies)",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "M": 35
+          },
+          "plies": 3,
+          "spreads": [
+            3
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 1,
+        "num_spreads": 1,
+        "marker_lengths_m": [
+          13.020786
+        ],
+        "marker_efficiencies_pct": [
+          95.9939
+        ],
+        "overall_efficiency_pct": 95.9939,
+        "total_fabric_m": 39.062359,
+        "theoretical_100pct_fabric_m": 37.497483,
+        "avg_consumption_m_per_pc": 0.372022,
+        "size_consumption_m_per_pc": {
+          "M": 0.372022
+        },
+        "waste_fabric_m": 1.564876,
+        "min_gap_mm": 0.0038,
+        "processing_time_min": 4.3138,
+        "processing_time_sec": 258.825
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "plan_id": "Plan_B_ExactDiv_Large",
+      "strategy_name": "Exact Divisor (21 sets × 5 plies)",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "M": 21
+          },
+          "plies": 5,
+          "spreads": [
+            5
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 1,
+        "num_spreads": 1,
+        "marker_lengths_m": [
+          8.180104
+        ],
+        "marker_efficiencies_pct": [
+          91.6797
+        ],
+        "overall_efficiency_pct": 91.6797,
+        "total_fabric_m": 40.900522,
+        "theoretical_100pct_fabric_m": 37.497483,
+        "avg_consumption_m_per_pc": 0.389529,
+        "size_consumption_m_per_pc": {
+          "M": 0.389529
+        },
+        "waste_fabric_m": 3.403039,
+        "min_gap_mm": 0.0041,
+        "processing_time_min": 4.3139,
+        "processing_time_sec": 258.834
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "plan_id": "Plan_C_ExactDiv_Medium",
+      "strategy_name": "Exact Divisor (15 sets × 7 plies)",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "M": 15
+          },
+          "plies": 7,
+          "spreads": [
+            7
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 1,
+        "num_spreads": 1,
+        "marker_lengths_m": [
+          5.630122
+        ],
+        "marker_efficiencies_pct": [
+          95.1451
+        ],
+        "overall_efficiency_pct": 95.1451,
+        "total_fabric_m": 39.410853,
+        "theoretical_100pct_fabric_m": 37.497483,
+        "avg_consumption_m_per_pc": 0.375341,
+        "size_consumption_m_per_pc": {
+          "M": 0.375341
+        },
+        "waste_fabric_m": 1.91337,
+        "min_gap_mm": 0.0041,
+        "processing_time_min": 4.314,
+        "processing_time_sec": 258.84
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "plan_id": "Plan_D_ExactDiv_Compact",
+      "strategy_name": "Exact Divisor (7 sets × 15 plies)",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "M": 7
+          },
+          "plies": 15,
+          "spreads": [
+            15
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 1,
+        "num_spreads": 1,
+        "marker_lengths_m": [
+          2.885066
+        ],
+        "marker_efficiencies_pct": [
+          86.6473
+        ],
+        "overall_efficiency_pct": 86.6473,
+        "total_fabric_m": 43.275996,
+        "theoretical_100pct_fabric_m": 37.497483,
+        "avg_consumption_m_per_pc": 0.412152,
+        "size_consumption_m_per_pc": {
+          "M": 0.412152
+        },
+        "waste_fabric_m": 5.778513,
+        "min_gap_mm": 0.0041,
+        "processing_time_min": 4.3141,
+        "processing_time_sec": 258.844
+      },
+      "valid": true,
+      "errors": []
+    }
+  ]
+}

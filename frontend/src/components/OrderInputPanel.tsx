@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { DirectionMode, InputDataset, Lang, PlanConstraints, RotationDeg } from '../types/cutting';
 import type { QualifyingRecord } from '../services/apiClient';
 import { DICT } from '../i18n/translations';
-import { num, pick, say, type LocalText } from '../i18n/text';
+import { pick, type LocalText } from '../i18n/text';
 import { IconUpload } from './Icons';
 
 export interface SampleItem {
@@ -10,21 +10,21 @@ export interface SampleItem {
   label: string;
   file: string;
   meta: LocalText;
-  v6EffPct?: number;
+  optimalEffPct?: number;
 }
 
 export const OFFICIAL_SAMPLES: SampleItem[] = [
-  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: { vi: 'W=1500 · 965 sp', en: 'W=1500 · 965 pcs' }, v6EffPct: 84.31 },
-  { id: '228', label: '228.json', file: '/samples/228.json', meta: { vi: 'W=1500 · 810 sp', en: 'W=1500 · 810 pcs' }, v6EffPct: 81.56 },
-  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: { vi: 'W=1390 · 860 sp', en: 'W=1390 · 860 pcs' }, v6EffPct: 80.23 },
-  { id: 'dev3-105-pcs', label: 'dev3-105-pcs.json', file: '/samples/dev3-105-pcs.json', meta: { vi: 'W=1500 · 105 sp (M)', en: 'W=1500 · 105 pcs (M)' }, v6EffPct: 95.15 },
-  { id: '282626', label: '282626.json', file: '/samples/282626.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 88.20 },
-  { id: 'Z80252', label: 'Z80252.json', file: '/samples/Z80252.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 87.85 },
-  { id: '44720', label: '44720.json', file: '/samples/44720.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 86.59 },
-  { id: 'IN51', label: 'IN51.json', file: '/samples/IN51.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 85.65 },
-  { id: '232161', label: '232161.json', file: '/samples/232161.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 84.98 },
-  { id: '54304', label: '54304.json', file: '/samples/54304.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 84.78 },
-  { id: 'V3207-BLUE', label: 'V3207-BLUE.json', file: '/samples/V3207-BLUE.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 80.72 },
+  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: { vi: 'Khổ 1500 mm · 965 áo (S–XL)', en: 'W=1500 mm · 965 pcs (S–XL)' }, optimalEffPct: 86.74 },
+  { id: '228', label: '228.json', file: '/samples/228.json', meta: { vi: 'Khổ 1500 mm · 810 áo (S–XL)', en: 'W=1500 mm · 810 pcs (S–XL)' }, optimalEffPct: 86.48 },
+  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: { vi: 'Khổ 1390 mm · 860 áo (S–XL)', en: 'W=1390 mm · 860 pcs (S–XL)' }, optimalEffPct: 83.58 },
+  { id: 'dev3-105-pcs', label: 'dev3-105-pcs.json', file: '/samples/dev3-105-pcs.json', meta: { vi: 'Khổ 1500 mm · 105 áo', en: 'W=1500 mm · 105 pcs' }, optimalEffPct: 95.15 },
+  { id: '282626', label: '282626.json', file: '/samples/282626.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 90.34 },
+  { id: 'Z80252', label: 'Z80252.json', file: '/samples/Z80252.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 90.64 },
+  { id: '44720', label: '44720.json', file: '/samples/44720.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 89.58 },
+  { id: 'IN51', label: 'IN51.json', file: '/samples/IN51.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 89.12 },
+  { id: '232161', label: '232161.json', file: '/samples/232161.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 86.44 },
+  { id: '54304', label: '54304.json', file: '/samples/54304.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 87.77 },
+  { id: 'V3207-BLUE', label: 'V3207-BLUE.json', file: '/samples/V3207-BLUE.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 86.35 },
 ];
 
 interface OrderInputPanelProps {
@@ -53,12 +53,9 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
   constraints,
   solving,
   uploadError,
-  qualifyingList,
-  qualifyingLoading = false,
   onAskUploadError,
   onLoadFile,
   onLoadSample,
-  onLoadQualifyingSet,
   onChangeConstraints,
   onRunSolve,
   onCancelSolve,
@@ -67,11 +64,11 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
   const t = DICT[lang];
   const L = pick(lang);
   const fileRef = useRef<HTMLInputElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [libraryTab, setLibraryTab] = useState<'final' | 'qualifying'>('final');
-  const [qSearch, setQSearch] = useState('');
-  const [qCluster, setQCluster] = useState<string>('all');
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [focusedModeIdx, setFocusedModeIdx] = useState(0);
 
   useEffect(() => {
     if (!solving) return;
@@ -81,14 +78,16 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
     return () => window.clearInterval(timer);
   }, [solving, dataset]);
 
-  const filteredQualifying = useMemo(() => {
-    const needle = qSearch.trim().toLowerCase();
-    return qualifyingList.filter((r) => {
-      if (qCluster !== 'all' && r.cluster !== qCluster) return false;
-      if (!needle) return true;
-      return String(r.id).includes(needle) || r.file.toLowerCase().includes(needle);
-    });
-  }, [qualifyingList, qSearch, qCluster]);
+  useEffect(() => {
+    if (!modeMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setModeMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [modeMenuOpen]);
 
   const handleNumber = (raw: string): number | null => {
     const trimmed = raw.trim();
@@ -97,15 +96,50 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
   };
 
-  const modes: { id: DirectionMode; title: string; desc: string }[] = [
-    { id: 'one_way_all', title: t.modeAll, desc: t.modeAllDesc },
-    { id: 'one_way_per_set', title: t.modeSet, desc: t.modeSetDesc },
-    { id: 'free_180', title: t.modeFree, desc: t.modeFreeDesc },
+  const modes: { id: DirectionMode; badge: string; title: string; desc: string }[] = [
+    { id: 'one_way_all', badge: '0°', title: t.modeAll, desc: t.modeAllDesc },
+    { id: 'one_way_per_set', badge: '0° / 180°', title: t.modeSet, desc: t.modeSetDesc },
+    { id: 'free_180', badge: '180°', title: t.modeFree, desc: t.modeFreeDesc },
   ];
 
-  const totalOrder = dataset
-    ? Object.values(dataset.order).reduce((a, b) => a + b, 0)
-    : 0;
+  const activeModeIdx = Math.max(0, modes.findIndex((m) => m.id === constraints.directionMode));
+  const activeMode = modes[activeModeIdx] ?? modes[2];
+
+  const selectMode = (id: DirectionMode) => {
+    onChangeConstraints({ ...constraints, directionMode: id });
+    setModeMenuOpen(false);
+  };
+
+  const handleDropdownKeyDown = (e: React.KeyboardEvent) => {
+    if (!modeMenuOpen) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setFocusedModeIdx(activeModeIdx);
+        setModeMenuOpen(true);
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setModeMenuOpen(false);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setFocusedModeIdx((i) => (i + 1) % modes.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setFocusedModeIdx((i) => (i - 1 + modes.length) % modes.length);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setFocusedModeIdx(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setFocusedModeIdx(modes.length - 1);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const target = modes[focusedModeIdx];
+      if (target) selectMode(target.id);
+    }
+  };
 
   const setPieceOverride = (key: string, val: string) => {
     const next = { ...constraints.pieceRotOverrides };
@@ -117,19 +151,12 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
     onChangeConstraints({ ...constraints, pieceRotOverrides: next });
   };
 
-  const pickRandomQualifying = () => {
-    const pool = filteredQualifying.length > 0 ? filteredQualifying : qualifyingList;
-    if (pool.length === 0) return;
-    const item = pool[Math.floor(Math.random() * pool.length)];
-    onLoadQualifyingSet(item.id);
-  };
-
   return (
-    <section className="card">
+    <section className="card order-input-card">
       <div className="card-header">
         <h2 className="section-title">
           <IconUpload size={18} />
-          {lang === 'vi' ? 'Đơn hàng & Kho 1.011 bộ dữ liệu' : 'Order & 1,011 Dataset Library'}
+          {L('Tải hồ sơ rập & Thiết lập cắt', 'Upload Patterns & Cutting Setup')}
         </h2>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {dataset && (
@@ -146,13 +173,13 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
       </div>
 
       <div className="grid-2">
-        {/* Upload & 11 Final + 1,000 Qualifying Library Column */}
-        <div>
+        {/* Clean Pattern Upload Column */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div
             role="button"
             tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter') fileRef.current?.click(); }}
-            className={`dropzone ${dragOver ? 'dragover' : ''}`}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileRef.current?.click(); } }}
+            className={`dropzone dropzone-tall ${dragOver ? 'dragover' : ''}`}
             onClick={() => fileRef.current?.click()}
             onDragOver={(e) => {
               e.preventDefault();
@@ -177,14 +204,31 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
                 e.target.value = '';
               }}
             />
-            <div style={{ fontWeight: 700, color: 'var(--navy)', marginBottom: 4 }}>
+            <div style={{ fontWeight: 700, color: 'var(--navy)', marginBottom: 6 }}>
               {t.uploadDrop}
             </div>
             <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ink-3)' }}>
-              {lang === 'vi'
-                ? 'Hỗ trợ đầy đủ tệp hồ sơ rập chuẩn — tự động chạy mô phỏng máy cắt ngay khi nạp'
-                : 'Supports standard garment pattern files — launches live machine simulation automatically'}
+              {L(
+                'Chọn tệp đơn hàng trên máy tính để bắt đầu xếp sơ đồ',
+                'Choose an order file from your computer to start nesting'
+              )}
             </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)', fontWeight: 600 }}>
+              {L('Hoặc thử nhanh đơn mẫu:', 'Or try a sample order:')}
+            </span>
+            {OFFICIAL_SAMPLES.slice(0, 3).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onLoadSample(s)}
+              >
+                {s.id}
+              </button>
+            ))}
           </div>
 
           {uploadError && (
@@ -193,118 +237,6 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               <button type="button" className="btn btn-sm" onClick={onAskUploadError}>
                 {lang === 'vi' ? 'Hỏi Tessy cách sửa JSON' : 'Ask Tessy about JSON'}
               </button>
-            </div>
-          )}
-
-          {/* Switch between 11 Final Round datasets (BE v6.0 84.43%) and 1,000 Qualifying JSONs */}
-          <div className="dataset-lib-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={libraryTab === 'final'}
-              className={`dataset-lib-tab ${libraryTab === 'final' ? 'active' : ''}`}
-              onClick={() => setLibraryTab('final')}
-            >
-              {lang === 'vi' ? '11 đơn hàng doanh nghiệp (84,43%)' : '11 Factory Orders (84.43%)'}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={libraryTab === 'qualifying'}
-              className={`dataset-lib-tab ${libraryTab === 'qualifying' ? 'active' : ''}`}
-              onClick={() => setLibraryTab('qualifying')}
-            >
-              {lang === 'vi' ? `Kho 1.000 mẫu rập (${qualifyingList.length || 1000})` : `1,000 Pattern Library (${qualifyingList.length || 1000})`}
-            </button>
-          </div>
-
-          {libraryTab === 'final' ? (
-            <div className="sample-chips" style={{ marginTop: 10 }}>
-              {OFFICIAL_SAMPLES.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className={`sample-chip ${datasetName === s.label ? 'active' : ''}`}
-                  onClick={() => onLoadSample(s)}
-                  title={`${s.label} · ${say(lang, s.meta)}${s.v6EffPct ? ` · BE v6.0: ${s.v6EffPct}%` : ''}`}
-                >
-                  <span>{s.id}</span>
-                  {s.v6EffPct && <span className="sample-chip-eff">{num(lang, s.v6EffPct, 1)}%</span>}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="qualifying-browser">
-              <div className="qualifying-toolbar">
-                <input
-                  type="search"
-                  className="field-input qualifying-search"
-                  placeholder={lang === 'vi' ? 'Tìm số hiệu 0–999 (vd: 252, 00042)…' : 'Search set 0–999…'}
-                  value={qSearch}
-                  onChange={(e) => setQSearch(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-sm btn-navy"
-                  onClick={pickRandomQualifying}
-                  disabled={qualifyingLoading || qualifyingList.length === 0}
-                >
-                  🎲 {lang === 'vi' ? 'Ngẫu nhiên' : 'Random'}
-                </button>
-              </div>
-              <div className="qualifying-clusters">
-                {['all', '000-250', '251-500', '501-750', '751-999'].map((cl) => (
-                  <button
-                    key={cl}
-                    type="button"
-                    className={`sample-chip ${qCluster === cl ? 'active' : ''}`}
-                    onClick={() => setQCluster(cl)}
-                  >
-                    {cl === 'all' ? (lang === 'vi' ? 'Tất cả (1.000)' : 'All (1,000)') : cl}
-                  </button>
-                ))}
-              </div>
-              <div className="qualifying-grid">
-                {filteredQualifying.slice(0, 60).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`qualifying-item ${datasetName === item.file ? 'active' : ''}`}
-                    onClick={() => onLoadQualifyingSet(item.id)}
-                    disabled={qualifyingLoading}
-                  >
-                    <span className="q-id">#{String(item.id).padStart(3, '0')}</span>
-                    <span className="q-util">{num(lang, item.util, 1)}%</span>
-                    <span className="q-meta">{item.n}/{item.n_upper} {L('bộ', 'sets')}</span>
-                  </button>
-                ))}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 6 }}>
-                {lang === 'vi'
-                  ? `Hiển thị ${Math.min(60, filteredQualifying.length)} / ${filteredQualifying.length} bộ khớp (gõ số 0–999 để nhảy thẳng tới bất kỳ bộ nào).`
-                  : `Showing ${Math.min(60, filteredQualifying.length)} / ${filteredQualifying.length} matching sets (type 0–999 to jump).`}
-              </div>
-            </div>
-          )}
-
-          {dataset && (
-            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 'var(--fs-small)', fontWeight: 600, color: 'var(--ink-2)' }}>
-                  {t.fixedWidth}: <strong style={{ color: 'var(--navy)' }}>{dataset.W} mm</strong>
-                </span>
-                <span className="badge badge-navy">
-                  {lang === 'vi' ? 'Tổng đơn' : 'Total'}: {totalOrder}
-                </span>
-              </div>
-              <div className="size-pill-row" aria-label={t.orderSummary}>
-                {Object.entries(dataset.order).map(([sz, qty]) => (
-                  <span key={sz} className={`size-pill sz-${sz}`}>
-                    <span>{sz}</span>
-                    <span>{qty}</span>
-                  </span>
-                ))}
-              </div>
             </div>
           )}
         </div>
@@ -379,18 +311,75 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
             {lang === 'vi' ? 'Chiều giác · 0° / 180°' : 'Orientation · 0° / 180°'}
           </div>
 
-          <div className="mode-grid">
-            {modes.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                className={`mode-card ${constraints.directionMode === m.id ? 'active' : ''}`}
-                onClick={() => onChangeConstraints({ ...constraints, directionMode: m.id })}
+          <div
+            ref={dropdownRef}
+            className={`direction-dropdown ${modeMenuOpen ? 'is-open' : ''}`}
+            onKeyDown={handleDropdownKeyDown}
+          >
+            <button
+              type="button"
+              className="direction-dropdown-trigger"
+              aria-haspopup="listbox"
+              aria-expanded={modeMenuOpen}
+              aria-label={L('Chọn chiều giác 0° / 180°', 'Choose grain orientation 0° / 180°')}
+              onClick={() => {
+                setFocusedModeIdx(activeModeIdx);
+                setModeMenuOpen((o) => !o);
+              }}
+            >
+              <span className="direction-dropdown-badge">{activeMode.badge}</span>
+              <span className="direction-dropdown-copy">
+                <strong className="direction-dropdown-title">{activeMode.title}</strong>
+                <span className="direction-dropdown-desc">{activeMode.desc}</span>
+              </span>
+              <svg
+                className="direction-dropdown-chevron"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
               >
-                <div title={m.desc} className="mode-card-title">{m.title}</div>
-                <div className="mode-card-desc">{m.desc}</div>
-              </button>
-            ))}
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+
+            {modeMenuOpen && (
+              <div
+                className="direction-dropdown-menu"
+                role="listbox"
+                aria-label={L('Danh sách chế độ chiều giác', 'Orientation modes')}
+              >
+                {modes.map((m, idx) => {
+                  const isSelected = constraints.directionMode === m.id;
+                  const isFocused = focusedModeIdx === idx;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      className={`direction-dropdown-option ${isSelected ? 'selected' : ''} ${isFocused ? 'focused' : ''}`}
+                      onMouseEnter={() => setFocusedModeIdx(idx)}
+                      onClick={() => selectMode(m.id)}
+                    >
+                      <span className="direction-dropdown-badge">{m.badge}</span>
+                      <span className="direction-dropdown-copy">
+                        <strong className="direction-dropdown-title">{m.title}</strong>
+                        <span className="direction-dropdown-desc">{m.desc}</span>
+                      </span>
+                      <span className="direction-dropdown-check" aria-hidden="true">
+                        {isSelected ? '✓' : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {constraints.directionMode === 'free_180' && dataset && (

@@ -1,10 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { ActiveTab, DirectionMode, Lang, ThemeMode, VerificationReport } from '../types/cutting';
-import { DICT } from '../i18n/translations';
-import { pick, type LocalText } from '../i18n/text';
+import type { ActiveTab, Lang, ThemeMode } from '../types/cutting';
+import { pick, say, type LocalText } from '../i18n/text';
 import { DenimBotOrbAvatar } from './BrandLogo';
-// FE-2 official Web Component (<tx-chat>)
-import { createMockAdapter, type Mode, type Screen, type TxChat } from '../chatbot/index.js';
+
+export type TessyStatusKind = 'info' | 'loading' | 'success' | 'warning' | 'error';
+
+export interface TessyStatusEvent {
+  id: number;
+  kind: TessyStatusKind;
+  title: LocalText;
+  detail?: LocalText;
+  timestamp: string;
+  actionLabel?: LocalText;
+  onAction?: () => void;
+}
 
 type BotPose = 'walking' | 'greeting' | 'running' | 'idle' | 'thinking' | 'eureka';
 
@@ -12,21 +21,11 @@ interface ChatSlotProps {
   lang: Lang;
   theme?: ThemeMode;
   activeTab: ActiveTab;
-  directionMode: DirectionMode;
-  verification: VerificationReport | null;
-  hasResults: boolean;
-  uploadError?: LocalText | string | null;
-  helpRequest?: { id: number; code?: 'BAD_FILE' | 'MISSING_PIECE' | 'OVERLAP' | 'OUT_OF_FABRIC'; question?: string } | null;
-  onNavigate?: (tab: ActiveTab) => void;
+  statusEvents: TessyStatusEvent[];
+  latestEvent: TessyStatusEvent | null;
+  onClearHistory?: () => void;
 }
 
-/**
- * Fully Articulated Denim-Blue Tessy Rig:
- * Every joint (head, left arm, right arm, legs) and prop (thinking bubble •••,
- * glowing Eureka lightbulb) stays permanently mounted in the DOM so transitions
- * between walking ↔ greeting ↔ thinking (Image 1) ↔ eureka (Image 2) ↔ idle
- * morph continuously with fluid velocity and zero snapping.
- */
 const DenimMascotFigure: React.FC<{
   pose: BotPose;
   facingLeft: boolean;
@@ -45,7 +44,7 @@ const DenimMascotFigure: React.FC<{
 
   return (
     <div className={`mascot-rig pose-${pose}`}>
-      {/* Always-mounted Glowing Lightbulb (Image 2) — blooms & fades smoothly */}
+      {/* Glowing Lightbulb for Eureka / Success */}
       <div className={`mascot-prop-bulb ${isEureka ? 'show' : ''}`} aria-hidden="true">
         <svg width="36" height="40" viewBox="0 0 36 40" fill="none">
           <g className="bulb-rays">
@@ -65,14 +64,13 @@ const DenimMascotFigure: React.FC<{
         </svg>
       </div>
 
-      {/* Always-mounted Thinking Speech Bubble • • • (Image 1) — blooms & fades smoothly */}
+      {/* Thinking Speech Bubble • • • for Loading / Nesting */}
       <div className={`mascot-prop-think ${isThinking ? 'show' : ''}`} aria-hidden="true">
         <span />
         <span />
         <span />
       </div>
 
-      {/* Smoothly turning body wrapper (no abrupt horizontal flip) */}
       <div className={`mascot-flip ${flipped ? 'is-left' : ''}`}>
         <svg width="74" height="88" viewBox="-8 0 100 104" fill="none" aria-hidden="true">
           <defs>
@@ -88,55 +86,22 @@ const DenimMascotFigure: React.FC<{
             </linearGradient>
           </defs>
 
-          {/* Soft ground shadow */}
           <ellipse className="rig-shadow" cx="42" cy="96" rx="22" ry="4.2" fill={isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(7, 29, 60, 0.16)'} />
 
-          {/* Articulated Left Leg (driven directly by 60fps velocity stride) */}
           <g ref={legLRef} className="rig-leg-l">
-            <path
-              d="M28 72 L26 88 C26 92.5 36 92.5 37 88 L39 74 Z"
-              fill={bodyFill}
-              stroke={bodyStroke}
-              strokeWidth="2"
-            />
+            <path d="M28 72 L26 88 C26 92.5 36 92.5 37 88 L39 74 Z" fill={bodyFill} stroke={bodyStroke} strokeWidth="2" />
           </g>
 
-          {/* Articulated Right Leg (driven directly by 60fps velocity stride) */}
           <g ref={legRRef} className="rig-leg-r">
-            <path
-              d="M45 74 L47 88 C48 92.5 58 92.5 58 88 L56 72 Z"
-              fill={bodyFill}
-              stroke={bodyStroke}
-              strokeWidth="2"
-            />
+            <path d="M45 74 L47 88 C48 92.5 58 92.5 58 88 L56 72 Z" fill={bodyFill} stroke={bodyStroke} strokeWidth="2" />
           </g>
 
-          {/* Articulated Left Arm (shoulder pivot: 23, 55) */}
           <g className="rig-arm-l">
-            <rect
-              x="6"
-              y="50"
-              width="22"
-              height="13"
-              rx="6.5"
-              fill={bodyFill}
-              stroke={bodyStroke}
-              strokeWidth="2"
-            />
+            <rect x="6" y="50" width="22" height="13" rx="6.5" fill={bodyFill} stroke={bodyStroke} strokeWidth="2" />
           </g>
 
-          {/* Torso + Stitched Jean Pocket */}
           <g className="rig-torso">
-            <rect
-              x="21"
-              y="46"
-              width="42"
-              height="32"
-              rx="16"
-              fill={bodyFill}
-              stroke={bodyStroke}
-              strokeWidth="2"
-            />
+            <rect x="21" y="46" width="42" height="32" rx="16" fill={bodyFill} stroke={bodyStroke} strokeWidth="2" />
             <path
               d="M34 59 H50 V66 C50 69 46 71 42 71 C38 71 34 69 34 66 Z"
               fill={isDark ? 'rgba(59, 130, 246, 0.1)' : 'rgba(255,255,255,0.1)'}
@@ -146,18 +111,8 @@ const DenimMascotFigure: React.FC<{
             />
           </g>
 
-          {/* Articulated Head (neck pivot: 42, 46) */}
           <g className="rig-head">
-            <rect
-              x="18"
-              y="10"
-              width="48"
-              height="40"
-              rx="19"
-              fill={bodyFill}
-              stroke={bodyStroke}
-              strokeWidth="2"
-            />
+            <rect x="18" y="10" width="48" height="40" rx="19" fill={bodyFill} stroke={bodyStroke} strokeWidth="2" />
             <path
               d="M24 17 Q42 12 60 17"
               stroke={isDark ? 'rgba(15, 35, 66, 0.22)' : 'rgba(255,255,255,0.28)'}
@@ -165,7 +120,6 @@ const DenimMascotFigure: React.FC<{
               strokeDasharray="3 3"
               strokeLinecap="round"
             />
-            {/* Signature × T × Face */}
             <g className="rig-face" transform="rotate(-4 42 30)">
               <path d="M27 23 Q42 20 57 23" stroke="#0d1e36" strokeWidth="2.8" strokeLinecap="round" />
               <path d="M42 22 L42 38" stroke="#0d1e36" strokeWidth="2.7" strokeLinecap="round" />
@@ -174,18 +128,8 @@ const DenimMascotFigure: React.FC<{
             </g>
           </g>
 
-          {/* Articulated Right Arm */}
           <g className="rig-arm-r">
-            <rect
-              x="56"
-              y="50"
-              width="24"
-              height="13.5"
-              rx="6.75"
-              fill={bodyFill}
-              stroke={bodyStroke}
-              strokeWidth="2"
-            />
+            <rect x="56" y="50" width="24" height="13.5" rx="6.75" fill={bodyFill} stroke={bodyStroke} strokeWidth="2" />
           </g>
         </svg>
       </div>
@@ -193,43 +137,27 @@ const DenimMascotFigure: React.FC<{
   );
 };
 
-function mapTabToScreen(tab: ActiveTab, hasResults = false): Screen {
-  if (tab === 'cad') return 'so-do';
-  if (tab === 'export' || (tab === 'plan' && hasResults)) return 'ke-hoach';
-  return 'nhap-don';
-}
-
-function mapDirectionToMode(dir: DirectionMode): Mode {
-  if (dir === 'one_way_all') return 'ALL_ONE_WAY';
-  if (dir === 'free_180') return 'FREE_180';
-  return 'SET_ONE_WAY';
-}
-
 export const ChatSlot: React.FC<ChatSlotProps> = ({
   lang,
   theme = 'light',
   activeTab,
-  directionMode,
-  verification,
-  hasResults,
-  uploadError,
-  helpRequest,
-  onNavigate,
+  statusEvents,
+  latestEvent,
+  onClearHistory,
 }) => {
-  const t = DICT[lang];
   const L = pick(lang);
-  const [open, setOpen] = useState(false);
-  const [showWelcome, setShowWelcome] = useState(false);
-  const [welcomeDismissed, setWelcomeDismissed] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const [pose, setPose] = useState<BotPose>('walking');
   const [facingLeft, setFacingLeft] = useState(false);
 
-  const txHostRef = useRef<HTMLDivElement>(null);
-  const chatElRef = useRef<TxChat | null>(null);
+  const lastSeenId = useRef<number>(0);
+  const poseTimerRef = useRef<number | null>(null);
   const walkerRef = useRef<HTMLDivElement>(null);
   const legLRef = useRef<SVGGElement>(null);
   const legRRef = useRef<SVGGElement>(null);
-
+  const visibleRef = useRef(false);
   const physicsRef = useRef({
     x: 110,
     vx: 42,
@@ -238,159 +166,69 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
     strideAmp: 1,
     lastTs: 0,
   });
-  const modeRef = useRef({ open: false, showWelcome: false });
 
   useEffect(() => {
-    modeRef.current = { open, showWelcome };
-  }, [open, showWelcome]);
+    visibleRef.current = visible;
+  }, [visible]);
 
+  // Automatically pop up Tessy & play Thinking (• • •) -> Eureka (💡) solution animation when a JSON order is processed
   useEffect(() => {
-    chatElRef.current?.setAttribute('data-theme', theme);
-  }, [theme]);
-
-  // Mount FE-2's official <tx-chat> web component and bridge its lifecycle to Tessy's articulated poses!
-  useEffect(() => {
-    const host = txHostRef.current;
-    if (!host) return;
-
-    const el = document.createElement('tx-chat') as TxChat;
-    el.lang = lang;
-    el.setAttribute('data-theme', theme);
-    el.screen = mapTabToScreen(activeTab, hasResults);
-
-    const baseAdapter = createMockAdapter();
-    el.adapter = {
-      isMock: baseAdapter.isMock,
-      feedback: (v) => baseAdapter.feedback(v),
-      async *send(req) {
-        // Smoothly glide into Thinking Pose (Image 1)
-        setPose('thinking');
-        const startedAt = performance.now();
-        try {
-          for await (const ev of baseAdapter.send(req)) {
-            if (ev.type === 'done') {
-              // Ensure Tessy holds Thinking pose gracefully for at least 750ms before sweeping into Eureka (Image 2)
-              const elapsed = performance.now() - startedAt;
-              const wait = Math.max(0, 750 - elapsed);
-              window.setTimeout(() => {
-                setPose('eureka');
-                window.setTimeout(() => setPose('idle'), 3600);
-              }, wait);
-            }
-            yield ev;
-          }
-        } catch (err) {
-          setPose('idle');
-          throw err;
-        }
-      },
-    };
-
-    el.navigate = (scr: Screen) => {
-      if (scr === 'so-do') onNavigate?.('cad');
-      else if (scr === 'ke-hoach') onNavigate?.('export');
-      else onNavigate?.('plan');
-    };
-
-    if (el.shadowRoot) {
-      const style = document.createElement('style');
-      style.textContent = `.fab { display: none !important; }`;
-      el.shadowRoot.appendChild(style);
+    if (!latestEvent || latestEvent.id === lastSeenId.current) return;
+    lastSeenId.current = latestEvent.id;
+    setShowHistory(false);
+    setVisible(true);
+    if (poseTimerRef.current) {
+      window.clearTimeout(poseTimerRef.current);
+      poseTimerRef.current = null;
     }
+    if (latestEvent.kind === 'loading') {
+      setPose('thinking');
+    } else if (latestEvent.kind === 'success') {
+      setPose('thinking');
+      poseTimerRef.current = window.setTimeout(() => {
+        setPose('eureka');
+        poseTimerRef.current = null;
+      }, 1250);
+    } else {
+      setPose('greeting');
+    }
+  }, [latestEvent]);
 
-    const onOpenEv = () => {
-      setShowWelcome(false);
-      setWelcomeDismissed(true);
-      setOpen(true);
-      setPose('running');
-      window.setTimeout(() => setPose('idle'), 950);
-    };
-    const onCloseEv = () => {
-      setOpen(false);
-      setPose('walking');
-    };
-
-    el.addEventListener('tx-chat-open', onOpenEv);
-    el.addEventListener('tx-chat-close', onCloseEv);
-    host.appendChild(el);
-    chatElRef.current = el;
-
+  useEffect(() => {
     return () => {
-      el.removeEventListener('tx-chat-open', onOpenEv);
-      el.removeEventListener('tx-chat-close', onCloseEv);
-      el.remove();
-      chatElRef.current = null;
+      if (poseTimerRef.current) window.clearTimeout(poseTimerRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The chat keeps one conversation per language
+  // Return mascot to walking when status popup closes
   useEffect(() => {
-    if (chatElRef.current) chatElRef.current.lang = lang;
-  }, [lang]);
+    if (!visible) setPose('walking');
+  }, [visible]);
 
-  // Sync current screen, direction mode & live error codes into FE-2 <tx-chat>
+  // Auto-dismiss info/success toasts after 5.5s (unless user is hovering or inspecting history)
   useEffect(() => {
-    const el = chatElRef.current;
-    if (!el) return;
-    el.screen = mapTabToScreen(activeTab, hasResults && !uploadError);
-    const errorCodes: string[] = [];
-    if (uploadError) errorCodes.push('BAD_FILE');
-    if (verification) {
-      if (verification.missingSetDetails.length > 0) errorCodes.push('MISSING_PIECE');
-      if (verification.overlapPairs > 0) errorCodes.push('OVERLAP');
-      if (verification.outOfBoundsCount > 0) errorCodes.push('OUT_OF_FABRIC');
-    }
-    el.context = {
-      mode: mapDirectionToMode(directionMode),
-      errorCodes,
-    };
-  }, [activeTab, hasResults, directionMode, verification, uploadError]);
+    if (!visible || !latestEvent || hovered || showHistory) return;
+    if (latestEvent.kind !== 'success' && latestEvent.kind !== 'info') return;
+    const timer = window.setTimeout(() => {
+      setVisible(false);
+    }, 5500);
+    return () => window.clearTimeout(timer);
+  }, [visible, latestEvent, hovered, showHistory]);
 
+  // Close pop-up on Escape key
   useEffect(() => {
-    const el = chatElRef.current;
-    if (!el || !helpRequest) return;
-    setShowWelcome(false);
-    setWelcomeDismissed(true);
-    el.screen = mapTabToScreen(activeTab, hasResults && !uploadError);
-    if (helpRequest.code) void el.explainError(helpRequest.code);
-    else if (helpRequest.question) void el.ask(helpRequest.question);
-    else el.open();
-  }, [helpRequest]);
-
-  // Welcome greeting shortly after page load + auto-dismiss gracefully
-  useEffect(() => {
-    const showTimer = window.setTimeout(() => {
-      if (!open && !welcomeDismissed) {
-        setShowWelcome(true);
-        setPose('greeting');
-      }
-    }, 1800);
-    return () => window.clearTimeout(showTimer);
-  }, [open, welcomeDismissed]);
-
-  useEffect(() => {
-    if (!showWelcome || open) return;
-    const autoCloseTimer = window.setTimeout(() => {
-      setShowWelcome(false);
-      setWelcomeDismissed(true);
-      setPose('walking');
-    }, 8500);
-    const onScrollDismiss = () => {
-      if (window.scrollY > 260) {
-        setShowWelcome(false);
-        setWelcomeDismissed(true);
-        setPose('walking');
+    if (!visible) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setVisible(false);
+        setShowHistory(false);
       }
     };
-    window.addEventListener('scroll', onScrollDismiss, { passive: true });
-    return () => {
-      window.clearTimeout(autoCloseTimer);
-      window.removeEventListener('scroll', onScrollDismiss);
-    };
-  }, [showWelcome, open]);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [visible]);
 
-  // Continuous 60fps physics loop driving position, smooth body tilt, AND smooth leg stride amplitude!
+  // Continuous 60fps physics loop driving the walking denim mascot along the bottom edge
   useEffect(() => {
     let rafId = 0;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -413,18 +251,9 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
       const vw = window.innerWidth;
       const minX = 28;
       const maxX = Math.max(120, vw - 170);
-      // Leave generous clearance from <tx-chat> drawer (width ~420px + 20px right + Tessy 74px + 42px margin)
-      const insetPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tx-chat-inset')) || 440;
-      const dockX = vw > 640 ? Math.max(20, vw - insetPx - 118) : Math.max(16, vw - 168);
 
-      const { open: isOpen, showWelcome: isGreeting } = modeRef.current;
-
-      if (isOpen || isGreeting) {
-        const targetX = isOpen
-          ? dockX
-          : vw > 560
-          ? Math.max(24, vw - 420)
-          : Math.max(16, vw - 165);
+      if (visibleRef.current) {
+        const targetX = vw > 560 ? Math.max(24, vw - 480) : Math.max(16, vw - 165);
         const diff = targetX - p.x;
         const targetVx = diff * 3.6;
         p.vx += (targetVx - p.vx) * Math.min(1, dt * 6.5);
@@ -472,7 +301,6 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
         el.style.transform = `translate3d(${p.x.toFixed(2)}px, ${bobY.toFixed(2)}px, 0) rotate(${tiltDeg.toFixed(2)}deg)`;
       }
 
-      // Smoothly drive leg swing from actual velocity (eases smoothly to 0° on stop!)
       const legAngle = Math.sin(p.phase) * 13 * p.strideAmp;
       if (legLRef.current) {
         legLRef.current.style.transform = `rotate(${legAngle.toFixed(2)}deg)`;
@@ -494,36 +322,46 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
     };
   }, []);
 
-  const toggleChat = () => {
-    const el = chatElRef.current;
-    setShowWelcome(false);
-    setWelcomeDismissed(true);
-    if (!el) return;
-    if (el.isOpen) {
-      el.close();
+  const activeKind: TessyStatusKind = latestEvent?.kind ?? 'info';
+
+  const statusGlyph = (kind: TessyStatusKind) => {
+    if (kind === 'success') return '✓';
+    if (kind === 'error') return '!';
+    if (kind === 'warning') return '⚠';
+    if (kind === 'loading') return '◌';
+    return 'i';
+  };
+
+  const togglePopup = () => {
+    if (visible) {
+      setVisible(false);
+      setShowHistory(false);
     } else {
-      el.open();
+      setVisible(true);
+      if (latestEvent?.kind === 'loading') setPose('thinking');
+      else if (latestEvent?.kind === 'success') setPose('eureka');
+      else setPose('greeting');
     }
   };
 
   return (
     <>
-      <div ref={txHostRef} />
-
+      {/* Restored walking denim Tessy mascot */}
       <div
         ref={walkerRef}
         className="mascot-walker-gpu"
-        // On work screens Tessy must not cover the drawing or swallow clicks meant for buttons
         style={{
-          display: (activeTab === 'cad' || activeTab === 'demo') && !open ? 'none' : undefined,
-          pointerEvents: activeTab === 'home' ? undefined : 'none',
+          display: activeTab === 'demo' && !visible ? 'none' : undefined,
         }}
-        onClick={toggleChat}
+        onClick={togglePopup}
         role="button"
         tabIndex={0}
-        aria-label={L('Trợ lý Tessy', 'Tessy assistant')}
+        aria-label={L('Mascot Tessy — bấm xem trạng thái thao tác', 'Tessy mascot — click to view operation status')}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') toggleChat();
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            togglePopup();
+          }
         }}
       >
         <DenimMascotFigure
@@ -535,60 +373,142 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
         />
       </div>
 
-      {showWelcome && !open && activeTab !== 'demo' && (
-        <div className="mascot-welcome-floating" role="dialog" aria-label={L('Lời chào từ Tessy', 'Welcome from Tessy')}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span className="live-pulse-dot" style={{ background: '#3b6998' }} />
-              <strong style={{ fontSize: 'var(--fs-ui)', color: 'var(--navy)', fontFamily: 'var(--display)' }}>
-                {L('Tessy · Trợ lý TesseraX', 'Tessy · TesseraX assistant')}
-              </strong>
-            </div>
-            <button
-              type="button"
-              className="bubble-close"
-              onClick={() => {
-                setShowWelcome(false);
-                setWelcomeDismissed(true);
-                setPose('walking');
-              }}
-              aria-label={L('Ẩn lời chào', 'Hide welcome message')}
-            >
-              ×
-            </button>
-          </div>
-          <p style={{ fontSize: 'var(--fs-ui)', color: 'var(--ink-2)', marginTop: 6, lineHeight: 1.55 }}>{t.botWelcome}</p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-            <button
-              type="button"
-              className="btn btn-sm btn-navy"
-              onClick={() => {
-                setShowWelcome(false);
-                setWelcomeDismissed(true);
-                onNavigate?.('plan');
-              }}
-            >
-              {L('Lập kế hoạch cắt', 'Create a cutting plan')}
-            </button>
-            <button type="button" className="btn btn-sm" onClick={toggleChat}>
-              {L('Trò chuyện với Tessy', 'Chat with Tessy')}
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Bottom-right Tessy status pop-up notifier + orb button */}
+      <div className="tessy-notifier-root">
+        {visible && (
+          <div
+            className={`tessy-status-popup kind-${showHistory ? 'info' : activeKind}`}
+            role={activeKind === 'error' ? 'alert' : 'status'}
+            aria-live={activeKind === 'error' ? 'assertive' : 'polite'}
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+          >
+            <div className="tessy-status-head">
+              <div className="tessy-status-brand">
+                <span className={`tessy-status-icon kind-${showHistory ? 'info' : activeKind}`} aria-hidden="true">
+                  {showHistory ? 'i' : statusGlyph(activeKind)}
+                </span>
+                <strong>
+                  {showHistory
+                    ? L('Nhật ký thao tác', 'Activity log')
+                    : latestEvent
+                      ? say(lang, latestEvent.title)
+                      : L('Tessy sẵn sàng', 'Tessy ready')}
+                </strong>
+                <span className="tessy-ai-tag">{'AI'}</span>
+              </div>
 
-      {!open && (
+              <div className="tessy-status-controls">
+                {statusEvents.length > 0 && (
+                  <button
+                    type="button"
+                    className="tessy-status-tab-btn"
+                    onClick={() => setShowHistory((h) => !h)}
+                  >
+                    {showHistory ? L('Mới nhất', 'Latest') : L(`Lịch sử (${statusEvents.length})`, `History (${statusEvents.length})`)}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="tessy-status-close"
+                  onClick={() => {
+                    setVisible(false);
+                    setShowHistory(false);
+                  }}
+                  aria-label={L('Đóng thông báo', 'Dismiss notification')}
+                >
+                  ×
+                </button>
+              </div>
+            </div>
+
+            {showHistory ? (
+              <>
+                <ul className="tessy-status-history">
+                  {statusEvents.slice(0, 6).map((ev) => (
+                    <li key={ev.id} className={`tessy-history-item kind-${ev.kind}`}>
+                      <span className={`tessy-status-icon small kind-${ev.kind}`} aria-hidden="true">
+                        {statusGlyph(ev.kind)}
+                      </span>
+                      <div className="tessy-history-copy">
+                        <div className="tessy-history-row">
+                          <strong>{say(lang, ev.title)}</strong>
+                          <span className="tessy-history-time">{ev.timestamp}</span>
+                        </div>
+                        {ev.detail && <p>{say(lang, ev.detail)}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                {onClearHistory && statusEvents.length > 0 && (
+                  <div className="tessy-history-footer">
+                    <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>
+                      {L(`${statusEvents.length} thông báo gần đây`, `${statusEvents.length} recent events`)}
+                    </span>
+                    <button
+                      type="button"
+                      className="tessy-clear-btn"
+                      onClick={() => {
+                        onClearHistory();
+                        setShowHistory(false);
+                        lastSeenId.current = 0;
+                      }}
+                    >
+                      {L('Xóa lịch sử', 'Clear history')}
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="tessy-status-body">
+                <p>
+                  {latestEvent?.detail
+                    ? say(lang, latestEvent.detail)
+                    : L(
+                        'Tessy sẽ tự động thông báo khi bạn thêm tệp rập, xếp rập xong, gặp lỗi hoặc xuất kết quả.',
+                        'Tessy automatically notifies you when files load, nesting finishes, errors occur, or files export.'
+                      )}
+                </p>
+                {latestEvent?.actionLabel && latestEvent.onAction && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-navy tessy-status-action"
+                    onClick={() => {
+                      latestEvent.onAction?.();
+                      setVisible(false);
+                    }}
+                  >
+                    {say(lang, latestEvent.actionLabel)}
+                  </button>
+                )}
+                <p className="tessy-ai-note">
+                  {L(
+                    'Tessy là trợ lý AI và có thể mắc sai sót. Hãy kiểm tra lại sơ đồ trước khi cắt.',
+                    'Tessy is an AI assistant and can make mistakes. Please verify layouts before cutting.'
+                  )}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
         <button
           type="button"
-          className="chat-orb-fab"
-          onClick={toggleChat}
-          aria-expanded={open}
-          aria-label={L('Mở trợ lý Tessy', 'Open Tessy assistant')}
-          title={L('Trò chuyện cùng Tessy', 'Chat with Tessy')}
+          className={`chat-orb-fab tessy-status-orb kind-${activeKind} ${visible ? 'is-active' : ''}`}
+          onClick={togglePopup}
+          aria-expanded={visible}
+          aria-label={L('Thông báo trạng thái Tessy', 'Tessy status notifications')}
+          title={L('Xem thông báo trạng thái thao tác', 'View operation status notifications')}
         >
           <DenimBotOrbAvatar size={62} theme={theme} />
+          {latestEvent && (
+            <span
+              className={`tessy-orb-dot kind-${activeKind} ${activeKind === 'loading' ? 'pulse' : ''}`}
+              aria-hidden="true"
+            />
+          )}
         </button>
-      )}
+      </div>
     </>
   );
 };

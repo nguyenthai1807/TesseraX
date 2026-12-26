@@ -1,7 +1,13 @@
 import csv
+import importlib.util
 import json
+import logging
 import os
 import sys
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -20,7 +26,84 @@ RESULTS_DIR = ROOT_DIR / "results"
 SAMPLES_DIR = ROOT_DIR / "frontend" / "public" / "samples"
 DATASET_ALT_DIR = ROOT_DIR.parent / "dataset-FinalHackathon"
 
-app = FastAPI(title="TesseraX Cutting Plan & Nesting API v6.0", version="6.0.0")
+CPS_SOLVER_DIR = ROOT_DIR / "cutting-plan-solver" / "solver"
+CPS_NEST_BIN = CPS_SOLVER_DIR / "core" / ("nest.exe" if os.name == "nt" else "nest")
+
+
+log = logging.getLogger("tesserax.api")
+
+
+def _load_cps_api():
+    api_file = CPS_SOLVER_DIR / "api.py"
+    if not api_file.is_file():
+        return None
+    try:
+        if str(CPS_SOLVER_DIR) not in sys.path:
+            sys.path.insert(0, str(CPS_SOLVER_DIR))
+        spec = importlib.util.spec_from_file_location("tesserax_cps_api", str(api_file))
+        if spec and spec.loader:
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            return mod
+    except Exception:
+        log.exception("cutting-plan-solver could not be loaded")
+        return None
+    return None
+
+
+_CPS_API = _load_cps_api()
+if _CPS_API is None or not CPS_NEST_BIN.is_file():
+    log.warning("cutting-plan-solver is NOT active (build %s); requests fall back to the old solver", CPS_NEST_BIN)
+
+
+def _map_mode_to_cps(rotation_mode: str) -> str:
+    m = (rotation_mode or "FREE_180").strip().upper()
+    if m in ("ALL_ONE_WAY", "ONE_WAY_ALL"):
+        return "all_one_way"
+    if m in ("SET_ONE_WAY", "PER_SET_ONE_WAY", "ONE_WAY_PER_SET"):
+        return "per_set_one_way"
+    return "free_180"
+
+
+def _angle_locks(piece_rotations, dataset: Dict[str, Any], mode: str) -> List[Dict[str, Any]]:
+    """{"S:R1": 0, "R1": 180} -> solver angle locks. Only free_180 has per-piece angles."""
+    if not piece_rotations or mode != "free_180":
+        return []
+    sizes = {str(p.get("size")) for p in dataset.get("pieces", [])}
+    out = []
+    for key, deg in piece_rotations.items():
+        size, _, pid = str(key).partition(":")
+        pid = pid.lstrip(":")
+        out.append({"piece_id": pid, "size": size, "angle": deg} if pid and size in sizes else {"piece_id": key, "angle": deg})
+    return out
+
+
+def _metrics(plan: Dict[str, Any]) -> Dict[str, Any]:
+    k, gap = plan.get("kpis", {}), plan.get("clearance_mm", {})
+    return {
+        "num_markers": k.get("n_markers", 0), "num_spreads": k.get("n_spreads", 0),
+        "marker_lengths_m": k.get("marker_lengths_m", []), "marker_efficiencies_pct": k.get("marker_utils", []),
+        "overall_efficiency_pct": k.get("util", 0.0), "total_fabric_m": k.get("fabric_m", 0.0),
+        "theoretical_100pct_fabric_m": k.get("ideal_m", 0.0), "avg_consumption_m_per_pc": k.get("m_per_unit", 0.0),
+        "size_consumption_m_per_pc": k.get("m_per_unit_by_size", {}), "waste_fabric_m": k.get("waste_m", 0.0),
+        "processing_time_min": k.get("runtime_min", 0.0), "min_gap_mm": gap.get("pieces", 0.0),
+    }
+
+
+def _validation(plan: Dict[str, Any]) -> Dict[str, Any]:
+    return {"valid": bool(plan.get("valid")), "errors": plan.get("errors", [])}
+
+
+def _refusal(res: Dict[str, Any]) -> Dict[str, Any]:
+    """INFEASIBLE / INVALID_INPUT / FAILED: tell the user why instead of trying another solver."""
+    return {"status": res["status"], "engine": CPS_ENGINE, "reasons": res.get("reasons", []), "alerts": res.get("alerts", []),
+            "total_elapsed_sec": res.get("runtime_s", 0.0), "best_plan_index": None, "plans": [], "placements": [],
+            "validation": {"valid": False, "errors": res.get("reasons", [])}}
+
+
+CPS_ENGINE = "TesseraX Sparrow-NFP v2 (C++20 + OR-Tools CP-SAT)"
+
+app = FastAPI(title="TesseraX Cutting-Plan Solver API", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -79,7 +162,7 @@ class PlanRequest(BaseModel):
     rotation_mode: str = "FREE_180"
     constraints: ConstraintsModel = Field(default_factory=ConstraintsModel)
     piece_rotations: Optional[Dict[str, int]] = None
-    time_limit_sec: float = 300.0
+    time_limit_sec: float = 8.0
 
 
 class NestMarkerRequest(BaseModel):
@@ -111,23 +194,79 @@ class ValidateRequest(BaseModel):
 
 @app.get("/health")
 def health():
+    cps_ready = _CPS_API is not None and CPS_NEST_BIN.is_file()
     return {
         "status": "ok",
-        "version": "6.0.0",
-        "engine": "TesseraX BE v6.0 (InnerBit+SDF Sparrow)",
-        "solver_exists": os.path.exists(SOLVER_BIN),
+        "version": "2.0.0",
+        "engine": CPS_ENGINE if cps_ready else "TesseraX marker_solver (fallback)",
+        "solver_exists": cps_ready or os.path.exists(SOLVER_BIN),
+        "cps_ready": cps_ready,
         "qualifying_count": len(_load_qualifying_index()),
-        "final_report_exists": (OUTPUTS_DIR / "v6_full_all11_report.json").is_file(),
+        "final_report_exists": (
+            (OUTPUTS_DIR / "v101final_log.txt").is_file()
+            or (OUTPUTS_DIR / "v9_fast_all11_report.json").is_file()
+            or (ROOT_DIR / "cutting-plan-solver" / "BAO_CAO_GIAI_DOAN_2.md").is_file()
+        ),
     }
 
 
 @app.get("/api/final/index")
 def api_final_index():
-    report_path = OUTPUTS_DIR / "v6_full_all11_report.json"
+    report_path = OUTPUTS_DIR / "v9_fast_all11_report.json"
     if not report_path.is_file():
-        raise HTTPException(status_code=404, detail="Final v6 report not found")
+        report_path = OUTPUTS_DIR / "v6_full_all11_report.json"
+    if not report_path.is_file():
+        raise HTTPException(status_code=404, detail="Final report not found")
     with report_path.open("r", encoding="utf-8") as f:
-        return json.load(f)
+        report = json.load(f)
+
+    # Upgrade report figures live from latest summaries when present
+    latest_records = []
+    tot_theo = 0.0
+    tot_fab = 0.0
+    for rec in report.get("records", []):
+        fname = rec.get("file", "")
+        cid = fname.replace(".json", "")
+        s_path = OUTPUTS_DIR / f"v101final_{cid}_summary.json"
+        if s_path.is_file():
+            try:
+                with s_path.open("r", encoding="utf-8") as sf:
+                    sdata = json.load(sf)
+                plans = sdata.get("plans", [])
+                bidx = int(sdata.get("best_plan_index", 0))
+                best = plans[bidx] if 0 <= bidx < len(plans) else (plans[0] if plans else None)
+                if best and best.get("metrics"):
+                    m = best["metrics"]
+                    updated = dict(rec)
+                    updated["valid"] = bool(best.get("valid", True))
+                    updated["eff"] = round(float(m.get("overall_efficiency_pct", rec.get("eff", 0))), 4)
+                    updated["plan"] = best.get("plan_id", rec.get("plan", ""))
+                    updated["markers"] = int(m.get("num_markers", rec.get("markers", 0)))
+                    updated["spreads"] = int(m.get("num_spreads", rec.get("spreads", 0)))
+                    updated["fabric_m"] = float(m.get("total_fabric_m", rec.get("fabric_m", 0)))
+                    updated["theo_m"] = float(m.get("theoretical_100pct_fabric_m", rec.get("theo_m", 0)))
+                    updated["waste_m"] = float(m.get("waste_fabric_m", rec.get("waste_m", 0)))
+                    updated["min_gap"] = float(m.get("min_gap_mm", rec.get("min_gap", 0)))
+                    updated["time_s"] = float(sdata.get("total_elapsed_sec", rec.get("time_s", 0)))
+                    latest_records.append(updated)
+                    tot_theo += updated["theo_m"]
+                    tot_fab += updated["fabric_m"]
+                    continue
+            except Exception:
+                pass
+        latest_records.append(rec)
+        tot_theo += float(rec.get("theo_m", 0))
+        tot_fab += float(rec.get("fabric_m", 0))
+
+    if latest_records and tot_fab > 0:
+        report["version"] = "cutting_plan_solver_phase2"
+        report["records"] = latest_records
+        report["global_efficiency_pct"] = round(tot_theo / tot_fab * 100.0, 4)
+        report["mean_efficiency_pct"] = round(
+            sum(float(r.get("eff", 0)) for r in latest_records) / len(latest_records), 4
+        )
+        report["valid_count"] = sum(1 for r in latest_records if r.get("valid"))
+    return report
 
 
 @app.get("/api/final/{dataset_id}")
@@ -147,20 +286,40 @@ def api_final_dataset(dataset_id: str):
 
     summary = None
     result_json = None
-    sum_path = OUTPUTS_DIR / f"v6_full_{clean}_summary.json"
-    out_path = OUTPUTS_DIR / f"v6_full_{clean}_out.json"
-    if sum_path.is_file():
+    sum_path = next(
+        (
+            p
+            for p in (
+                OUTPUTS_DIR / f"v101final_{clean}_summary.json",
+                OUTPUTS_DIR / f"v9_fast_{clean}_summary.json",
+            )
+            if p.is_file()
+        ),
+        None,
+    )
+    out_path = next(
+        (
+            p
+            for p in (
+                OUTPUTS_DIR / f"v101final_{clean}_out.json",
+                OUTPUTS_DIR / f"v9_fast_{clean}_out.json",
+            )
+            if p.is_file()
+        ),
+        None,
+    )
+    if sum_path is not None:
         with sum_path.open("r", encoding="utf-8") as f:
             summary = json.load(f)
-    if out_path.is_file():
+    if out_path is not None:
         with out_path.open("r", encoding="utf-8") as f:
             result_json = json.load(f)
     return {
         "id": clean,
         "file": f"{clean}.json",
         "dataset": dataset,
-        "v6_summary": summary,
-        "v6_result_json": result_json,
+        "summary": summary,
+        "result_json": result_json,
     }
 
 
@@ -251,8 +410,39 @@ def api_qualifying_set(sid: int):
     }
 
 
-@app.post("/api/plan")
-def api_plan(req: PlanRequest):
+def _cps_ready() -> bool:
+    return _CPS_API is not None and CPS_NEST_BIN.is_file()
+
+
+def _run_plan(req: PlanRequest) -> Dict[str, Any]:
+    if _cps_ready():
+        try:
+            mode = _map_mode_to_cps(req.rotation_mode)
+            res = _CPS_API.solve_order(
+                req.dataset,
+                mode=mode,
+                max_plies=req.constraints.max_plies,
+                max_sets=req.constraints.max_sets_per_marker,
+                max_length=req.constraints.max_table_length,
+                angle_locks=_angle_locks(req.piece_rotations, req.dataset, mode),
+                seconds=max(8.0, min(float(req.time_limit_sec or 45.0), 300.0)),
+            )
+            if res["status"] != "OK":
+                return _refusal(res)
+            plans = [{
+                "plan_id": f"cps_plan_{i + 1}", "strategy_name": p.get("name", f"Plan {i + 1}"),
+                "valid": bool(p.get("valid")), "errors": p.get("errors", []), "kpis": p.get("kpis", {}), "proposed": p.get("proposed", {}),
+                "metrics": _metrics(p), "validation": _validation(p), "result_json": p.get("result"),
+            } for i, p in enumerate(res["plans"]) if p.get("valid")]
+            best = res["plans"][0].get("proposed", {})
+            return {
+                "status": "OK", "engine": CPS_ENGINE, "total_elapsed_sec": res.get("runtime_s", 0.0), "best_plan_index": 0,
+                "proposed_constraints": {"max_plies": best.get("max_plies_per_spread"), "max_sets_per_marker": best.get("max_sets_per_marker"),
+                                         "max_table_length": best.get("max_table_length_mm")},
+                "reasons": res.get("reasons", []), "alerts": res.get("alerts", []), "plans": plans,
+            }
+        except Exception:
+            log.exception("cutting-plan-solver failed on /api/plan, using the old solver")
     return solve_cutting_plan(
         dataset=req.dataset,
         rotation_mode=req.rotation_mode,
@@ -266,8 +456,81 @@ def api_plan(req: PlanRequest):
     )
 
 
+@app.post("/api/plan")
+def api_plan(req: PlanRequest):
+    return _run_plan(req)
+
+
+# Deep optimisation takes minutes: browsers and proxies drop such requests, so it runs as a job that is polled.
+_JOBS: Dict[str, Dict[str, Any]] = {}
+_JOBS_LOCK = threading.Lock()
+_JOB_POOL = ThreadPoolExecutor(max_workers=1)  # one solve at a time keeps every core on it
+JOB_TTL_SEC = 3600
+
+
+@app.post("/api/plan/jobs", status_code=202)
+def api_plan_job(req: PlanRequest):
+    job_id = uuid.uuid4().hex
+    now = time.time()
+    with _JOBS_LOCK:
+        for k in [k for k, j in _JOBS.items() if j.get("finished") and now - j["finished"] > JOB_TTL_SEC]:
+            del _JOBS[k]
+        if sum(j["status"] in ("queued", "running") for j in _JOBS.values()) >= 5:
+            raise HTTPException(status_code=429, detail="Too many jobs waiting")
+        job = _JOBS[job_id] = {"status": "queued", "created": now, "limit_sec": max(8.0, min(float(req.time_limit_sec or 300.0), 300.0))}
+
+    def work():
+        job.update(status="running", started=time.time())
+        try:
+            job["result"] = _run_plan(req)
+            job["status"] = "done"
+        except Exception as e:
+            log.exception("job %s failed", job_id)
+            job.update(status="error", error=type(e).__name__)
+        job["finished"] = time.time()
+    _JOB_POOL.submit(work)
+    return {"job_id": job_id, "status": "queued", "limit_sec": job["limit_sec"]}
+
+
+@app.get("/api/plan/jobs/{job_id}")
+def api_plan_job_status(job_id: str):
+    job = _JOBS.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    end = job.get("finished") or time.time()
+    out = {"job_id": job_id, "status": job["status"], "limit_sec": job["limit_sec"], "elapsed_sec": round(end - job["started"], 1) if "started" in job else 0.0}
+    if job["status"] == "done":
+        out["result"] = job["result"]
+    if job["status"] == "error":
+        out["error"] = job["error"]
+    return out
+
+
 @app.post("/api/nest-marker")
 def api_nest_marker(req: NestMarkerRequest):
+    if _cps_ready():
+        try:
+            mode = _map_mode_to_cps(req.rotation_mode)
+            res = _CPS_API.solve_fixed_ratio(
+                req.dataset,
+                ratio={z: n for z, n in req.ratio.items() if n} if req.ratio else None,
+                mode=mode,
+                max_length=req.max_table_length,
+                angle_locks=_angle_locks(req.piece_rotations, req.dataset, mode),
+                seconds=max(6.0, min(float(req.time_limit_sec or 20.0), 300.0)),
+            )
+            if res["status"] != "OK":
+                return _refusal(res)
+            best = res["plans"][0]
+            m = best["markers"][0]
+            return {
+                "status": "OK", "engine": CPS_ENGINE, "runtime_s": res.get("runtime_s", 0.0), "ratio_used": m["ratio"],
+                "length_mm": round(m["length_m"] * 1000, 3), "length_m": m["length_m"], "efficiency_pct": m["util"],
+                "kpis": best["kpis"], "placements": best["result"]["placements"], "result_json": best["result"],
+                "validation": _validation(best), "alerts": res.get("alerts", []), "plans": res["plans"],
+            }
+        except Exception:
+            log.exception("cutting-plan-solver failed on /api/nest-marker, using the old solver")
     return nest_single_marker(
         dataset=req.dataset,
         ratio=req.ratio,
@@ -281,6 +544,65 @@ def api_nest_marker(req: NestMarkerRequest):
 
 @app.post("/api/renest-locked")
 def api_renest_locked(req: RenestLockedRequest):
+    if _cps_ready() and req.locked_placements:
+        try:
+            mode = _map_mode_to_cps(req.rotation_mode)
+            # Build seed marker placements so cps_api.repack knows every set_id/size in the ratio
+            seed_placements: List[Dict[str, Any]] = []
+            locked_by_set: Dict[int, str] = {}
+            for lp in req.locked_placements:
+                sid = int(lp.get("set_id", 1))
+                sz = str(lp.get("size", "M"))
+                locked_by_set[sid] = sz
+                seed_placements.append({
+                    "marker_id": 1,
+                    "set_id": sid,
+                    "size": sz,
+                    "piece_id": str(lp.get("piece_id", "")),
+                    "vertices": lp.get("vertices", []),
+                })
+            # Ensure every set in req.ratio exists in seed_placements
+            counts_by_size: Dict[str, int] = {}
+            for sz in locked_by_set.values():
+                counts_by_size[sz] = counts_by_size.get(sz, 0) + 1
+            next_sid = max(locked_by_set.keys(), default=0) + 1
+            first_piece_of_size = {p["size"]: p for p in req.dataset.get("pieces", [])}
+            for sz, need in req.ratio.items():
+                for _ in range(max(0, int(need) - counts_by_size.get(sz, 0))):
+                    fp = first_piece_of_size.get(sz)
+                    if fp:
+                        seed_placements.append({
+                            "marker_id": 1,
+                            "set_id": next_sid,
+                            "size": sz,
+                            "piece_id": fp["id"],
+                            "vertices": fp["vertices"],
+                        })
+                        next_sid += 1
+            seed_result = {
+                "markers": [{"marker_id": 1, "spreads": [1]}],
+                "placements": seed_placements,
+            }
+            res = _CPS_API.repack(
+                req.dataset,
+                seed_result,
+                marker_id=1,
+                locked=req.locked_placements,
+                mode=mode,
+                max_length=req.max_table_length,
+                angle_locks=_angle_locks(req.piece_rotations, req.dataset, mode),
+                seconds=max(6.0, min(float(req.time_limit_sec or 15.0), 300.0)),
+            )
+            if res["status"] != "OK":
+                return _refusal(res)
+            best = res["plans"][0]
+            m = best["markers"][0]
+            return {
+                "status": "OK", "engine": CPS_ENGINE, "length_mm": round(m["length_m"] * 1000, 3), "efficiency_pct": m["util"],
+                "placements": best["result"]["placements"], "kpis": best["kpis"], "validation": _validation(best),
+            }
+        except Exception:
+            log.exception("cutting-plan-solver failed on /api/renest-locked, using the old solver")
     return renest_locked_marker(
         dataset=req.dataset,
         ratio=req.ratio,
@@ -295,6 +617,30 @@ def api_renest_locked(req: RenestLockedRequest):
 
 @app.post("/api/validate")
 def api_validate(req: ValidateRequest):
+    if _CPS_API is not None:
+        try:
+            mode = _map_mode_to_cps(req.rotation_mode)
+            res = _CPS_API.check(
+                req.dataset,
+                req.result_json,
+                mode=mode,
+                max_plies=req.constraints.max_plies,
+                max_sets=req.constraints.max_sets_per_marker,
+                max_length=req.constraints.max_table_length,
+                angle_locks=_angle_locks(req.piece_rotations, req.dataset, mode),
+            )
+            plan0 = res["plans"][0] if res.get("plans") else None
+            return {
+                "valid": bool(plan0 and plan0.get("valid")),
+                "status": res.get("status"),
+                "errors": (plan0.get("errors", []) if plan0 else []) + res.get("reasons", []),
+                "alerts": res.get("alerts", []),
+                "missing_pieces": [a for a in res.get("alerts", []) if "missing" in a],
+                "metrics": _metrics(plan0) if plan0 else {},
+                "kpis": plan0.get("kpis", {}) if plan0 else {},
+            }
+        except Exception:
+            log.exception("cutting-plan-solver failed on /api/validate, using the old checker")
     return validate_solution(
         dataset=req.dataset,
         result_json=req.result_json,

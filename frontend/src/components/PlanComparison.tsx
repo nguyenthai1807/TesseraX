@@ -2,7 +2,6 @@ import React from 'react';
 import type { CuttingPlanOption, Lang } from '../types/cutting';
 import { DICT } from '../i18n/translations';
 import { num, pick, say } from '../i18n/text';
-import { IconAlert, IconCheck } from './Icons';
 
 interface PlanComparisonProps {
   lang: Lang;
@@ -27,102 +26,81 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
 
   const selected = options.find((o) => o.id === selectedOptionId) ?? options[0];
   const m = selected.metrics;
-  const pc = selected.proposedConstraints;
+  const p = selected.proposedConstraints;
   const sizes = Object.keys(m.perSizeConsumptionMPerPc);
-  const worstFabricM = Math.max(...options.map((o) => o.metrics.totalFabricUsedM));
 
   return (
     <>
-      {/* >= 3 Feasible Plan Cards */}
-      <section className="card">
-        <div className="card-header">
-          <h2 className="section-title">{t.plansTitle} · {options.length}</h2>
-          <span className={`badge ${selected.verification.valid ? 'badge-pass' : 'badge-fail'}`}>
-            {selected.verification.valid ? <IconCheck size={14} /> : <IconAlert size={14} />}
-            {selected.verification.valid ? t.validBadge : `${t.invalidBadge} (${selected.verification.errors.length})`}
-          </span>
-        </div>
-
-        <div className="grid-3 strategies">
-          {options.map((opt) => (
-            <div
-              key={opt.id}
-              className={`plan-card ${opt.id === selected.id ? 'selected' : ''}`}
-              onClick={() => onSelectOption(opt.id)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') onSelectOption(opt.id);
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <strong style={{ color: 'var(--navy)', fontFamily: 'var(--display)' }}>{say(lang, opt.name).split(' · ').pop()}</strong>
-                {opt.isBest && opt.verification.valid && <span className="badge badge-best">{t.bestBadge}</span>}
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-                <span className="plan-eff">{num(lang, opt.metrics.overallEfficiencyPct, 2)}%</span>
-                <span style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>
-                  {num(lang, opt.metrics.totalFabricUsedM, 2)} m
-                </span>
-              </div>
-
-              <div className="meters">
-                <progress aria-label={t.m4} max={100} value={opt.metrics.overallEfficiencyPct}/>
-                <progress aria-label={t.m5} max={Math.max(1,...options.map(o=>o.metrics.totalFabricUsedM))} value={opt.metrics.totalFabricUsedM}/>
-              </div>
-              <p style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>{say(lang, opt.description)}</p>
-
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <span className={`badge ${opt.verification.valid ? 'badge-pass' : 'badge-fail'}`}>
-                  {opt.verification.valid ? (lang==='vi'?'Đúng 100% đơn hàng':'Exact order') : `${opt.verification.errors.length} ${lang==='vi'?'lỗi':'errors'}`}
-                </span>
-                {worstFabricM - opt.metrics.totalFabricUsedM > 0.05 && (
-                  <span className="badge badge-pass">
-                    {lang === 'vi' ? 'Tiết kiệm' : 'Saves'} +{num(lang, worstFabricM - opt.metrics.totalFabricUsedM, 2)} m
-                  </span>
-                )}
-                <span className="badge badge-navy">
-                  {lang==='vi'?'Vải thừa':'Waste'}: {num(lang, opt.metrics.totalWasteM, 2)} m
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Auto-proposed vs user-entered constraints */}
-        <details><summary>{lang==='vi'?'Giới hạn áp dụng':'Applied limits'}</summary><div style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', fontSize: 'var(--fs-small)' }}>
-          <strong style={{ color: 'var(--navy)' }}>{lang==='vi'?'Giá trị giới hạn đang áp dụng':'Applied constraints'}:</strong>
-          <span className="badge badge-navy">
-            {lang==='vi'?'Số lớp tối đa/bàn':'Max layers'}: {pc.maxLayers} ({pc.userProvided.maxLayers ? (lang==='vi'?'Nhập tay':'Manual') : L('Tự động', 'Auto')})
-          </span>
-          <span className="badge badge-navy">
-            {lang==='vi'?'Số bộ tối đa/sơ đồ':'Max sets'}: {pc.maxSetsPerMarker} ({pc.userProvided.maxSetsPerMarker ? (lang==='vi'?'Nhập tay':'Manual') : L('Tự động', 'Auto')})
-          </span>
-          <span className="badge badge-navy">
-            {lang==='vi'?'Chiều dài bàn cắt':'Table length'}: {num(lang, pc.maxMarkerLengthMm / 1000, 3)} m ({pc.userProvided.maxMarkerLengthMm ? (lang==='vi'?'Nhập tay':'Manual') : L('Tự động', 'Auto')})
-          </span>
-        </div>
-      </details></section>
-
-      {/* 8 Mandatory Metrics */}
+      {/* 8 Easy-to-Read Factory Metrics + Clean >=3 Plan Switcher + 3 Proposed Limits */}
       <section className="card">
         <div className="card-header">
           <h2 className="section-title">{t.metricsTitle}</h2>
           <span className="badge badge-navy">{say(lang, selected.name)}</span>
         </div>
 
+        {/* Clean >=3 Feasible Plan Selector (auto-picks best efficiency) */}
+        {options.length > 1 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+            {options.map((opt) => {
+              const isSel = opt.id === selected.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`btn btn-sm ${isSel ? 'btn-navy' : ''}`}
+                  onClick={() => onSelectOption(opt.id)}
+                >
+                  {say(lang, opt.name)} · {num(lang, opt.metrics.overallEfficiencyPct, 2)}% ({opt.markers.length} {L('sơ đồ', 'markers')})
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* 3 Proposed / Applied Limits (Slide 13 & 14 requirement) */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 8,
+            marginBottom: 14,
+            padding: '10px 12px',
+            borderRadius: 12,
+            background: 'var(--surface-2)',
+            border: '1px solid var(--line)',
+            fontSize: 'var(--fs-small)',
+          }}
+        >
+          <span style={{ fontWeight: 700, color: 'var(--navy)', marginRight: 4 }}>
+            {L('3 giới hạn đề xuất:', '3 proposed limits:')}
+          </span>
+          <span>
+            {L('Số lớp tối đa', 'Max plies')}: <strong>{p.maxLayers}</strong>{' '}
+            ({p.userProvided.maxLayers ? L('đã nhập', 'input') : L('đề xuất', 'auto')})
+          </span>
+          <span>·</span>
+          <span>
+            {L('Số bộ / sơ đồ', 'Max sets/marker')}: <strong>{p.maxSetsPerMarker}</strong>{' '}
+            ({p.userProvided.maxSetsPerMarker ? L('đã nhập', 'input') : L('đề xuất', 'auto')})
+          </span>
+          <span>·</span>
+          <span>
+            {L('Chiều dài bàn cắt', 'Table length')}: <strong>{num(lang, p.maxMarkerLengthMm, 0)} mm</strong>{' '}
+            ({p.userProvided.maxMarkerLengthMm ? L('đã nhập', 'input') : L('đề xuất', 'auto')})
+          </span>
+        </div>
+
         <div className="grid-4">
           <div className="metric-tile">
             <div className="metric-tile-label">{t.m1}</div>
             <div className="metric-tile-val">{m.markerCount}</div>
-            <div className="metric-tile-sub">{lang==='vi'?'Số sơ đồ khác nhau trong phương án':'Distinct markers'}</div>
+            <div className="metric-tile-sub">{L('Số mẫu sơ đồ cần in', 'Distinct marker layouts')}</div>
           </div>
 
           <div className="metric-tile">
             <div className="metric-tile-label">{t.m2}</div>
             <div className="metric-tile-val">{m.spreadCount}</div>
-            <div className="metric-tile-sub">{lang==='vi'?'Tổng số lần trải vải để cắt':'Total spreads'}</div>
+            <div className="metric-tile-sub">{L('Tổng số lần trải vải', 'Total fabric spreads')}</div>
           </div>
 
           <div className="metric-tile">
@@ -130,7 +108,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
             <div className="metric-tile-val" style={{ fontSize: 'var(--fs-lead)' }}>
               {m.markerLengthsM.map((x) => `#${x.marker_id}:\u00a0${num(lang, x.lengthM, 2)}\u00a0m`).slice(0, 3).join(' · ')}
             </div>
-            <div className="metric-tile-sub">{lang==='vi'?'Đo từ x = 0 đến điểm xa nhất (xem bảng dưới)':'From x = 0 to the last vertex'}</div>
+            <div className="metric-tile-sub">{L('Chiều dài mỗi bàn trải', 'Length of each marker')}</div>
           </div>
 
           <div className="metric-tile">
@@ -138,20 +116,20 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
             <div className="metric-tile-val" style={{ color: 'var(--pass)' }}>
               {num(lang, m.overallEfficiencyPct, 2)}%
             </div>
-            <div className="metric-tile-sub">{lang==='vi'?'Hiệu suất chung toàn đơn hàng':'Order efficiency'}</div>
+            <div className="metric-tile-sub">{L('Tỷ lệ mặt vải dùng được', 'Usable fabric ratio')}</div>
           </div>
 
           <div className="metric-tile">
             <div className="metric-tile-label">{t.m5}</div>
             <div className="metric-tile-val">{num(lang, m.totalFabricUsedM, 2)} m</div>
-            <div className="metric-tile-sub">{lang==='vi'?'Σ (chiều dài sơ đồ × số lớp)':'Σ (length × layers)'}</div>
+            <div className="metric-tile-sub">{L('Tổng số mét vải cần xuất kho', 'Total fabric required')}</div>
           </div>
 
           <div className="metric-tile">
             <div className="metric-tile-label">{t.m6}</div>
-            <div className="metric-tile-val">{num(lang, m.avgConsumptionMPerPc, 4)}{lang==='vi'?' m/sp':' m/pc'}</div>
+            <div className="metric-tile-val">{num(lang, m.avgConsumptionMPerPc, 3)}{L(' m/áo', ' m/pc')}</div>
             <div className="metric-tile-sub">
-              {sizes.map((sz) => `${sz}: ${num(lang, m.perSizeConsumptionMPerPc[sz], 3)}`).join(' · ')}
+              {sizes.map((sz) => `${sz}: ${num(lang, m.perSizeConsumptionMPerPc[sz], 2)}`).join(' · ')}
             </div>
           </div>
 
@@ -160,21 +138,15 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
             <div className="metric-tile-val" style={{ color: 'var(--red)' }}>
               {num(lang, m.totalWasteM, 2)} m
             </div>
-            <div className="metric-tile-sub">{lang==='vi'?'Phần vải ngoài chi tiết trên mọi lớp':'Unused fabric across all layers'}</div>
+            <div className="metric-tile-sub">{L('Phần vải vụn còn lại', 'Remaining fabric offcuts')}</div>
           </div>
 
           <div className="metric-tile">
             <div className="metric-tile-label">{t.m8}</div>
-            <div className="metric-tile-val">{num(lang, m.processingTimeMin, 4)}{lang==='vi'?' phút':' min'}</div>
-            <div className="metric-tile-sub">({num(lang, m.processingTimeMin * 60, 2)}{lang==='vi'?' giây':' sec'})</div>
-          </div>
-        </div>
-
-        {/* Formula Explainer (annotated per ckw-design guidelines) */}
-        <div className="formula-box" style={{ marginTop: 14 }}>
-          <div><strong>{lang==='vi'?'Hiệu suất chung':'Overall efficiency'}</strong> = (Σ {lang==='vi'?'Diện tích chi tiết mọi lớp':'Piece area across layers'}) ÷ (Σ (Lᵢ × nᵢ) × W) × 100</div>
-          <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ink-2)', marginTop: 4, fontFamily: 'var(--sans)' }}>
-            {lang==='en'?<>• <strong>Lᵢ</strong>: length of marker i (from x = 0 to max_x) · <strong>nᵢ</strong>: total layers of marker i · <strong>W</strong>: fixed fabric width · Ranking: (1) fewer incomplete sets → (2) higher efficiency → (3) shorter time when the difference is ≤ 1 cm.</>:<>• <strong>Lᵢ</strong>: chiều dài sơ đồ thứ i (tính từ x = 0 đến max_x) · <strong>nᵢ</strong>: tổng số lớp trải của sơ đồ i · <strong>W</strong>: khổ vải cố định · Xếp hạng: (1) ít bộ lỗi hơn → (2) hiệu suất cao hơn → (3) thời gian ngắn hơn khi chênh ≤ 1 cm.</>}
+            <div className="metric-tile-val">{num(lang, m.processingTimeMin, 2)}{L(' phút', ' min')}</div>
+            <div className="metric-tile-sub">
+              {num(lang, m.processingTimeMin * 60, 1)}{L(' giây xử lý', ' sec runtime')}
+            </div>
           </div>
         </div>
       </section>
@@ -182,9 +154,9 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
       {/* Marker Breakdown Table */}
       <section className="card">
         <div className="card-header">
-          <h2 className="section-title">{lang==='vi'?'Bảng kế hoạch cắt chi tiết':'Cutting plan'}</h2>
+          <h2 className="section-title">{L('Chi tiết từng bàn cắt', 'Spread breakdown')}</h2>
           <span style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>
-            {lang==='vi'?'Bấm ':'Click '}<strong>{lang==='vi'?'Xem & Chỉnh CAD':'Edit in CAD'}</strong> {lang==='vi'?'ở bất kỳ sơ đồ nào để mở bản vẽ chi tiết':'to inspect a marker'}
+            {L('Bấm Xem trên bản vẽ để kéo chỉnh từng mảnh', 'Click View layout to adjust pieces')}
           </span>
         </div>
 
@@ -192,43 +164,40 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
           <table className="data-table">
             <thead>
               <tr>
-                <th>{lang==='vi'?'Sơ đồ':'Marker'}</th>
+                <th>{L('Sơ đồ', 'Marker')}</th>
                 {sizes.map((sz) => (
                   <th key={sz}>{sz}</th>
                 ))}
-                <th>{lang==='vi'?'Tổng bộ':'Sets'}</th>
-                <th>{lang==='vi'?'Các bàn trải (lớp)':'Spreads (layers)'}</th>
-                <th>{lang==='vi'?'Tổng lớp':'Layers'}</th>
-                <th>{lang==='vi'?'Dài sơ đồ (m)':'Length (m)'}</th>
-                <th>{lang==='vi'?'Hiệu suất (%)':'Efficiency (%)'}</th>
-                <th>{lang==='vi'?'Vải sử dụng (m)':'Fabric (m)'}</th>
-                <th>{lang==='vi'?'Thao tác':'Action'}</th>
+                <th>{L('Số lớp trải', 'Layers')}</th>
+                <th>{L('Chiều dài', 'Length')}</th>
+                <th>{L('Hiệu suất', 'Efficiency')}</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
-              {selected.markers.map((mk) => (
-                <tr key={mk.marker_id} className={mk.marker_id === selectedMarkerId ? 'active-row' : ''}>
-                  <td><strong>#{mk.marker_id}</strong></td>
-                  {sizes.map((sz) => (
-                    <td key={sz}>{mk.sizeRatio[sz] ?? 0}</td>
-                  ))}
-                  <td>{mk.totalSetsOnMarker}</td>
-                  <td>[{mk.spreads.join(', ')}]</td>
-                  <td><strong>{mk.totalLayers}</strong></td>
-                  <td>{num(lang, mk.lengthM, 3)} m</td>
-                  <td><strong style={{ color: 'var(--pass)' }}>{num(lang, mk.efficiencyPct, 2)}%</strong></td>
-                  <td>{num(lang, mk.lengthM * mk.totalLayers, 2)} m</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-navy"
-                      onClick={() => onOpenMarkerInCad(mk.marker_id)}
-                    >
-                      {lang==='vi'?'Xem & Chỉnh CAD':'Edit in CAD'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {selected.markers.map((mk) => {
+                const isCurr = mk.marker_id === selectedMarkerId;
+                return (
+                  <tr key={mk.marker_id} style={isCurr ? { background: 'rgba(13, 159, 110, 0.08)' } : undefined}>
+                    <td><strong>#{mk.marker_id}</strong></td>
+                    {sizes.map((sz) => (
+                      <td key={sz}>{mk.sizeRatio[sz] ?? 0}</td>
+                    ))}
+                    <td>{mk.totalLayers} ({mk.spreads.join(' + ')})</td>
+                    <td>{num(lang, mk.lengthM, 2)} m</td>
+                    <td style={{ fontWeight: 700, color: 'var(--pass)' }}>{num(lang, mk.efficiencyPct, 2)}%</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => onOpenMarkerInCad(mk.marker_id)}
+                      >
+                        {L('Xem trên bản vẽ', 'View layout')}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

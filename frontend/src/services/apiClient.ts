@@ -28,7 +28,7 @@ export interface BackendHealth {
   qualifyingCount?: number;
 }
 
-export interface FinalV6Record {
+export interface FinalBenchmarkRecord {
   dataset: string;
   valid: boolean;
   best_plan: string;
@@ -42,7 +42,7 @@ export interface FinalV6Record {
   elapsed_sec: number;
 }
 
-export interface FinalV6Report {
+export interface FinalBenchmarkReport {
   version: string;
   rotation_mode: string;
   valid_count: number;
@@ -50,7 +50,7 @@ export interface FinalV6Report {
   global_efficiency_pct: number;
   mean_efficiency_pct: number;
   total_fabric_m: number;
-  records: FinalV6Record[];
+  records: FinalBenchmarkRecord[];
 }
 
 export interface QualifyingRecord {
@@ -88,7 +88,7 @@ export async function checkBackendHealth(baseUrl = DEFAULT_API_BASE): Promise<Ba
       if (data.status === 'ok') {
         return {
           connected: true,
-          engineLabel: data.engine || 'BE v6.0 Sparrow',
+          engineLabel: data.engine || 'TesseraX Cutting-Plan Solver',
           baseUrl,
           solverExists: Boolean(data.solver_exists),
           qualifyingCount: typeof data.qualifying_count === 'number' ? data.qualifying_count : 1000,
@@ -96,7 +96,7 @@ export async function checkBackendHealth(baseUrl = DEFAULT_API_BASE): Promise<Ba
       }
     }
   } catch {
-    // Expected when running standalone without BE v6.0 FastAPI online
+    // Expected when running standalone without TesseraX Solver API online
   }
   return {
     connected: false,
@@ -107,7 +107,42 @@ export async function checkBackendHealth(baseUrl = DEFAULT_API_BASE): Promise<Ba
   };
 }
 
-/** Convert raw OutputJson placements from BE v6.0 or Qualifying JSON into rich UIPlacement objects */
+/** Infer exact rotation (0 | 180) and translation (tx, ty) relative to dataset piece definition */
+function inferPlacementPose(
+  placedVerts: [number, number][],
+  baseVerts?: [number, number][]
+): { rotation: 0 | 180; tx: number; ty: number } {
+  const bbox = computeBBox(placedVerts);
+  if (!baseVerts || baseVerts.length !== placedVerts.length || baseVerts.length === 0) {
+    return { rotation: 0, tx: round3(bbox.minX), ty: round3(bbox.minY) };
+  }
+  const tx0 = placedVerts[0][0] - baseVerts[0][0];
+  const ty0 = placedVerts[0][1] - baseVerts[0][1];
+  let err0 = 0;
+  for (let i = 0; i < baseVerts.length; i++) {
+    err0 = Math.max(
+      err0,
+      Math.abs(baseVerts[i][0] + tx0 - placedVerts[i][0]),
+      Math.abs(baseVerts[i][1] + ty0 - placedVerts[i][1])
+    );
+  }
+  const tx180 = placedVerts[0][0] + baseVerts[0][0];
+  const ty180 = placedVerts[0][1] + baseVerts[0][1];
+  let err180 = 0;
+  for (let i = 0; i < baseVerts.length; i++) {
+    err180 = Math.max(
+      err180,
+      Math.abs(-baseVerts[i][0] + tx180 - placedVerts[i][0]),
+      Math.abs(-baseVerts[i][1] + ty180 - placedVerts[i][1])
+    );
+  }
+  if (err180 < err0 && err180 < 0.5) {
+    return { rotation: 180, tx: round3(tx180), ty: round3(ty180) };
+  }
+  return { rotation: 0, tx: round3(tx0), ty: round3(ty0) };
+}
+
+/** Convert raw OutputJson placements from the Cutting-Plan Solver or Qualifying JSON into rich UIPlacement objects */
 export function buildOptionsFromOutputJson(
   dataset: InputDataset,
   constraints: PlanConstraints,
@@ -121,6 +156,10 @@ export function buildOptionsFromOutputJson(
   qualifyingMeta?: { n: number; n_upper: number; min_gap: number; util: number } | null
 ): CuttingPlanOption {
   const markers: MarkerSummary[] = [];
+  const baseMap = new Map<string, [number, number][]>();
+  for (const piece of dataset.pieces) {
+    baseMap.set(`${piece.size}::${piece.id}`, piece.vertices);
+  }
 
   for (const m of outputJson.markers) {
     const plsRaw = outputJson.placements.filter((p) => p.marker_id === m.marker_id);
@@ -130,12 +169,13 @@ export function buildOptionsFromOutputJson(
       sizeSets.get(p.size)!.add(p.set_id);
       const bbox = computeBBox(p.vertices);
       const areaMm2 = Math.abs(polygonArea(p.vertices));
+      const pose = inferPlacementPose(p.vertices, baseMap.get(`${p.size}::${p.piece_id}`));
       return {
         ...p,
         uid: `m${m.marker_id}_s${p.set_id}_${p.size}_${p.piece_id}_${idx}`,
-        rotation: 0,
-        tx: round3(bbox.minX),
-        ty: round3(bbox.minY),
+        rotation: pose.rotation,
+        tx: pose.tx,
+        ty: pose.ty,
         locked: false,
         areaMm2,
         bbox,
@@ -206,32 +246,32 @@ export function buildOptionsFromOutputJson(
   };
 }
 
-/** Load Final Round v6.0 benchmark report (tries BE first, falls back to bundled /samples/final_v6_report.json) */
-export async function fetchFinalV6Report(baseUrl = DEFAULT_API_BASE): Promise<FinalV6Report | null> {
+/** Load Final Round benchmark report (tries Solver API first, falls back to bundled static report) */
+export async function fetchFinalBenchmarkReport(baseUrl = DEFAULT_API_BASE): Promise<FinalBenchmarkReport | null> {
   try {
     const res = await fetch(`${baseUrl}/api/final/index`, { signal: AbortSignal.timeout(2000) });
-    if (res.ok) return (await res.json()) as FinalV6Report;
+    if (res.ok) return (await res.json()) as FinalBenchmarkReport;
   } catch {
     // fallback to static bundled report
   }
   try {
     const res = await fetch('/samples/final_v6_report.json');
-    if (res.ok) return (await res.json()) as FinalV6Report;
+    if (res.ok) return (await res.json()) as FinalBenchmarkReport;
   } catch {
     // ignore
   }
   return null;
 }
 
-/** Fetch a Final Round dataset along with its precomputed BE v6.0 verified solution when available */
+/** Fetch a Final Round dataset along with its precomputed verified solution when available */
 export async function fetchFinalDatasetBundle(
   datasetId: string,
   baseUrl = DEFAULT_API_BASE
 ): Promise<{
   dataset: InputDataset;
-  v6Output: OutputJson | null;
-  v6BestName?: string;
-  v6EffPct?: number;
+  cachedOutput: OutputJson | null;
+  bestPlanName?: string;
+  bestEffPct?: number;
 }> {
   const clean = datasetId.replace(/\.json$/i, '');
   try {
@@ -240,13 +280,15 @@ export async function fetchFinalDatasetBundle(
     });
     if (res.ok) {
       const data = await res.json();
-      const bestIdx = data.v6_summary?.best_plan_index ?? 0;
-      const bestPlan = data.v6_summary?.plans?.[bestIdx];
+      const summary = data.summary ?? data.v6_summary;
+      const resultJson = data.result_json ?? data.v6_result_json;
+      const bestIdx = summary?.best_plan_index ?? 0;
+      const bestPlan = summary?.plans?.[bestIdx];
       return {
         dataset: data.dataset as InputDataset,
-        v6Output: (data.v6_result_json as OutputJson) ?? null,
-        v6BestName: bestPlan?.strategy_name || bestPlan?.plan_id || 'BE v6.0 InnerBit+SDF Sparrow',
-        v6EffPct: bestPlan?.metrics?.overall_efficiency_pct,
+        cachedOutput: (resultJson as OutputJson) ?? null,
+        bestPlanName: bestPlan?.strategy_name || bestPlan?.plan_id || 'TesseraX Cutting-Plan Solver',
+        bestEffPct: bestPlan?.metrics?.overall_efficiency_pct,
       };
     }
   } catch {
@@ -255,7 +297,7 @@ export async function fetchFinalDatasetBundle(
   const res = await fetch(`/samples/${encodeURIComponent(clean)}.json`);
   if (!res.ok) throw new LocalError({ vi: `Không tải được bộ dữ liệu ${clean}.json`, en: `The dataset ${clean}.json could not be loaded` });
   const dataset = (await res.json()) as InputDataset;
-  return { dataset, v6Output: null };
+  return { dataset, cachedOutput: null };
 }
 
 /** Load index of all 1,000 Qualifying Round datasets (set_000000 .. set_000999) */
@@ -303,8 +345,8 @@ export async function fetchQualifyingSet(
   });
   if (!res.ok) {
     throw new LocalError({
-      vi: `Không tải được bộ vòng loại set_${String(sid).padStart(6, '0')}.json (hãy đảm bảo BE API v6.0 đang chạy tại ${baseUrl}).`,
-      en: `The qualifying set set_${String(sid).padStart(6, '0')}.json could not be loaded (make sure BE API v6.0 is running at ${baseUrl}).`,
+      vi: `Không tải được bộ vòng loại set_${String(sid).padStart(6, '0')}.json (hãy đảm bảo máy chủ TesseraX Solver đang chạy tại ${baseUrl}).`,
+      en: `The qualifying set set_${String(sid).padStart(6, '0')}.json could not be loaded (make sure the TesseraX Solver API is running at ${baseUrl}).`,
     });
   }
   const data = await res.json();
@@ -318,9 +360,8 @@ export async function fetchQualifyingSet(
 }
 
 /**
- * Solves the full Cutting Plan (>= 3 options).
- * Calls BE v6.0 FastAPI (POST /api/plan) when enabled & connected,
- * adapting its multi-plan response cleanly into CuttingPlanOption[],
+ * Solves the full Cutting Plan using the latest TesseraX Cutting-Plan Solver API (POST /api/plan)
+ * when enabled & connected, adapting its optimal response cleanly into CuttingPlanOption[],
  * and transparently falls back to the local multi-worker exact engine if unavailable.
  */
 export async function solveCuttingPlan(
@@ -329,13 +370,13 @@ export async function solveCuttingPlan(
   useRemoteApi: boolean,
   signal?: AbortSignal,
   baseUrl = DEFAULT_API_BASE,
-  precomputedV6?: { output: OutputJson; label: string } | null
-): Promise<{ options: CuttingPlanOption[]; source: 'remote' | 'local' | 'v6_cache' }> {
+  precomputedPlan?: { output: OutputJson; label: string } | null
+): Promise<{ options: CuttingPlanOption[]; source: 'remote' | 'local' | 'solver_cache' }> {
   const t0 = performance.now();
 
-  // If we have a verified precomputed BE v6.0 solution for unconstrained FREE_180, include it alongside local comparative options so judges see both the 84.43% BE v6.0 optimum AND >= 3 comparative plans instantly!
   const canUsePrecomputed =
-    !!precomputedV6 &&
+    !useRemoteApi &&
+    !!precomputedPlan &&
     constraints.maxLayers === null &&
     constraints.maxSetsPerMarker === null &&
     constraints.maxMarkerLengthMm === null &&
@@ -361,39 +402,62 @@ export async function solveCuttingPlan(
             max_table_length: constraints.maxMarkerLengthMm,
           },
           piece_rotations: Object.keys(pieceRotations).length > 0 ? pieceRotations : null,
-          time_limit_sec: 28.0,
+          time_limit_sec: 20.0,
         }),
-        signal: signal ?? AbortSignal.timeout(35000),
+        signal: signal ?? AbortSignal.timeout(45000),
       });
 
       if (res.ok) {
         const payload = await res.json();
         if (Array.isArray(payload.plans) && payload.plans.length >= 1) {
           const elapsedMs = (payload.total_elapsed_sec ?? (performance.now() - t0) / 1000) * 1000;
-          const adapted: CuttingPlanOption[] = payload.plans
-            .filter((pl: { result_json?: OutputJson }) => pl.result_json?.markers?.length)
-            .map((pl: {
-              plan_id?: string;
-              strategy_name?: string;
-              result_json: OutputJson;
-            }, idx: number) =>
-              buildOptionsFromOutputJson(
-                dataset,
-                constraints,
-                pl.result_json,
-                pl.plan_id || `be_v6_plan_${idx + 1}`,
-                pl.strategy_name || pl.plan_id || { vi: `Phương án BE v6.0 #${idx + 1}`, en: `BE v6.0 plan #${idx + 1}` },
-                'BE v6.0 · InnerBit+SDF Sparrow',
-                {
-                  vi: `Tối ưu trực tiếp bởi động cơ C++ BE v6.0 (${directionToBeMode(constraints.directionMode)}).`,
-                  en: `Optimised directly by the BE v6.0 C++ engine (${directionToBeMode(constraints.directionMode)}).`,
-                },
-                elapsedMs,
-                idx === (payload.best_plan_index ?? 0)
-              )
+          const validPlans = payload.plans.filter(
+            (pl: { result_json?: OutputJson; valid?: boolean }) =>
+              pl.result_json?.markers?.length && pl.valid !== false
+          );
+          const pool = validPlans.length > 0
+            ? validPlans
+            : payload.plans.filter((pl: { result_json?: OutputJson }) => pl.result_json?.markers?.length);
+
+          if (pool.length > 0) {
+            const topPlans = pool.slice(0, Math.max(3, Math.min(pool.length, 4)));
+            const builtOptions: CuttingPlanOption[] = topPlans.map(
+              (pl: { plan_id?: string; strategy_name?: string; result_json: OutputJson }, idx: number) =>
+                buildOptionsFromOutputJson(
+                  dataset,
+                  constraints,
+                  pl.result_json,
+                  pl.plan_id || `tesserax_plan_${idx + 1}`,
+                  idx === 0
+                    ? { vi: 'Phương án 1 · Tối ưu nhất', en: 'Plan 1 · Best Efficiency' }
+                    : { vi: `Phương án ${idx + 1}`, en: `Plan ${idx + 1}` },
+                  pl.strategy_name || `TesseraX Plan ${idx + 1}`,
+                  idx === 0
+                    ? {
+                        vi: 'Phương án có hiệu suất dùng vải cao nhất, được tự động chọn.',
+                        en: 'Highest fabric-efficiency cutting plan, auto-selected.',
+                      }
+                    : {
+                        vi: 'Phương án khả thi thay thế để so sánh số sơ đồ và bàn trải.',
+                        en: 'Alternative feasible cutting plan for comparison.',
+                      },
+                  elapsedMs,
+                  idx === 0
+                )
             );
-          if (adapted.length >= 1) {
-            return { options: rankOptions(adapted, elapsedMs), source: 'remote' };
+            // Sort valid & highest efficiency first so index 0 is always the best plan
+            builtOptions.sort((a, b) => {
+              if (a.verification.valid !== b.verification.valid) return a.verification.valid ? -1 : 1;
+              return b.metrics.overallEfficiencyPct - a.metrics.overallEfficiencyPct;
+            });
+            builtOptions.forEach((opt, i) => {
+              opt.isBest = i === 0;
+              opt.name =
+                i === 0
+                  ? { vi: 'Phương án 1 · Tối ưu nhất', en: 'Plan 1 · Best Efficiency' }
+                  : { vi: `Phương án ${i + 1}`, en: `Plan ${i + 1}` };
+            });
+            return { options: builtOptions, source: 'remote' };
           }
         }
       }
@@ -402,38 +466,25 @@ export async function solveCuttingPlan(
     }
   }
 
-  // Run the local exact TypeScript solver off the page thread, one worker per strategy
+  // Fallback when offline: run local solver and return at least 3 ranked feasible plans
   const localOptions = await Promise.all(
     Array.from({ length: STRATEGY_COUNT }, (_, i) =>
       solveStrategyInWorker(dataset, constraints, i, signal)
     )
   );
-
-  if (canUsePrecomputed && precomputedV6) {
-    const v6Opt = buildOptionsFromOutputJson(
-      dataset,
-      { ...constraints, directionMode: 'free_180' },
-      precomputedV6.output,
-      'be_v6_verified',
-      { vi: `BE v6.0 Tối ưu (${precomputedV6.label})`, en: `BE v6.0 optimised (${precomputedV6.label})` },
-      'BE v6.0 · InnerBit+SDF Sparrow',
-      {
-        vi: 'Phương án tối ưu v6.0 đã kiểm định 0 lỗi (min_gap 0,004 mm) từ động cơ C++ InnerBit+SDF Sparrow.',
-        en: 'Optimised v6.0 plan from the InnerBit+SDF Sparrow C++ engine, checked with no errors (min_gap 0.004 mm).',
-      },
-      performance.now() - t0,
-      true
-    );
-    return {
-      options: rankOptions([v6Opt, ...localOptions], performance.now() - t0),
-      source: 'v6_cache',
-    };
-  }
-
-  return { options: rankOptions(localOptions, performance.now() - t0), source: 'local' };
+  const ranked = rankOptions(localOptions, performance.now() - t0);
+  const topLocal = ranked.slice(0, 3).map((opt, idx) => ({
+    ...opt,
+    name:
+      idx === 0
+        ? { vi: 'Phương án 1 · Tối ưu nhất', en: 'Plan 1 · Best Efficiency' }
+        : { vi: `Phương án ${idx + 1}`, en: `Plan ${idx + 1}` },
+    isBest: idx === 0,
+  }));
+  return { options: topLocal, source: 'local' };
 }
 
-/** Remote BE v6.0 locked re-nesting helper (POST /api/renest-locked) */
+/** Remote Cutting-Plan Solver locked re-nesting helper (POST /api/renest-locked) */
 export async function renestLockedRemote(
   dataset: InputDataset,
   marker: MarkerSummary,
@@ -464,15 +515,20 @@ export async function renestLockedRemote(
     const data = await res.json();
     if (!Array.isArray(data.placements) || data.placements.length === 0) return null;
     const lockedKey = new Set(lockedPlacements.map((p) => `${p.set_id}::${p.size}::${p.piece_id}`));
+    const baseMap = new Map<string, [number, number][]>();
+    for (const piece of dataset.pieces) {
+      baseMap.set(`${piece.size}::${piece.id}`, piece.vertices);
+    }
     const uiPls: UIPlacement[] = (data.placements as OutputPlacement[]).map((p, idx) => {
       const bbox = computeBBox(p.vertices);
+      const pose = inferPlacementPose(p.vertices, baseMap.get(`${p.size}::${p.piece_id}`));
       return {
         ...p,
         marker_id: marker.marker_id,
         uid: `m${marker.marker_id}_s${p.set_id}_${p.size}_${p.piece_id}_${idx}`,
-        rotation: 0,
-        tx: round3(bbox.minX),
-        ty: round3(bbox.minY),
+        rotation: pose.rotation,
+        tx: pose.tx,
+        ty: pose.ty,
         locked: lockedKey.has(`${p.set_id}::${p.size}::${p.piece_id}`),
         areaMm2: Math.abs(polygonArea(p.vertices)),
         bbox,

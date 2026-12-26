@@ -176,3 +176,22 @@
   .cd-say, .cd-end { animation: none; }
   .cd-choice { transition: none; }
 }
+
+/* Dark Mode uniformity for Demo page */
+[data-theme="dark"] .cd-screen {
+  background: #0f1d35;
+}
+[data-theme="dark"] .cd-controls .btn:not(.cd-play) {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(148, 184, 232, 0.24);
+  color: #f1f5f9;
+}
+[data-theme="dark"] .cd-controls .btn:not(.cd-play):hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+[data-theme="dark"] .cd-thumb {
+  background: #142442;
+}
+[data-theme="dark"] .cd-pill:hover {
+  background: rgba(255, 255, 255, 0.14);
+}

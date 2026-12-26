@@ -8,20 +8,21 @@ import type {
   MarkerSummary,
   OutputJson,
   PlanConstraints,
-  TeamMember,
   ThemeMode,
   UIPlacement,
 } from './types/cutting';
-import { Header } from './components/Header';
+import { Header, type NavSectionId } from './components/Header';
 import { FabricPhysicsBg } from './components/FabricPhysicsBg';
 import { LandingPage } from './components/LandingPage';
+import { TrustShowcase } from './components/TrustShowcase';
 import { DemoPage } from './demo/DemoPage';
+import { DownloadPage } from './components/DownloadPage';
 import { OFFICIAL_SAMPLES, OrderInputPanel, type SampleItem } from './components/OrderInputPanel';
 import { PlanComparison } from './components/PlanComparison';
 import { CadViewer } from './components/CadViewer';
 import { RatioNestingPanel } from './components/RatioNestingPanel';
 import { ExportAndChecklist } from './components/ExportAndChecklist';
-import { ChatSlot } from './components/ChatSlot';
+import { ChatSlot, type TessyStatusEvent, type TessyStatusKind } from './components/ChatSlot';
 import { PrintReport } from './components/PrintReport';
 import { LiveNestingSimulator } from './components/LiveNestingSimulator';
 import { InteractiveDemoShowcase } from './components/InteractiveDemoShowcase';
@@ -55,16 +56,6 @@ const DEFAULT_CONSTRAINTS: PlanConstraints = {
   pieceRotOverrides: {},
 };
 
-const defaultTeam = (lang: Lang): TeamMember[] => {
-  const L = pick(lang);
-  return [
-    { name: L('Kỹ sư hệ thống 1', 'System engineer 1'), studentId: 'ENG-01', role: L('Giao diện & CAD', 'Frontend & CAD') },
-    { name: L('Kỹ sư hệ thống 2', 'System engineer 2'), studentId: 'ENG-02', role: L('Trợ lý AI', 'AI Assistant') },
-    { name: L('Kỹ sư hệ thống 3', 'System engineer 3'), studentId: 'ENG-03', role: L('Bộ giải v6.0', 'Solver Engine v6.0') },
-    { name: L('Kỹ sư hệ thống 4', 'System engineer 4'), studentId: 'ENG-04', role: L('Bảo mật & API', 'Security & API') },
-  ];
-};
-
 const LANG_KEY = 'tesserax-lang';
 const savedLang = (): Lang => {
   try {
@@ -89,13 +80,18 @@ export const App: React.FC = () => {
   const L = pick(lang);
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => soundEngine.isEnabled());
-  const [activeTab, setActiveTab] = useState<ActiveTab>(() => (window.location.hash.startsWith('#demo') ? 'demo' : 'home'));
-  const [visitedCad, setVisitedCad] = useState(false);
-  const [downloadedResult, setDownloadedResult] = useState(false);
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+    if (window.location.hash.startsWith('#demo')) return 'demo';
+    return 'home';
+  });
+  const [activeNavSection, setActiveNavSection] = useState<NavSectionId>(() =>
+    window.location.hash.startsWith('#demo') ? 'demo' : 'home'
+  );
   const [dataset, setDataset] = useState<InputDataset | null>(null);
   const [datasetName, setDatasetName] = useState<string>('');
   const [uploadError, setUploadError] = useState<LocalText | null>(null);
-  const [helpRequest, setHelpRequest] = useState<{ id: number; code?: 'BAD_FILE' | 'MISSING_PIECE' | 'OVERLAP' | 'OUT_OF_FABRIC'; question?: string } | null>(null);
+  const [statusEvents, setStatusEvents] = useState<TessyStatusEvent[]>([]);
+  const statusSeq = useRef(0);
   const [constraints, setConstraints] = useState<PlanConstraints>(DEFAULT_CONSTRAINTS);
   const [solvedConstraints, setSolvedConstraints] = useState<PlanConstraints>(DEFAULT_CONSTRAINTS);
   const [solving, setSolving] = useState(false);
@@ -112,7 +108,6 @@ export const App: React.FC = () => {
   const [selectedOptionId, setSelectedOptionId] = useState<string>('');
   const [selectedMarkerId, setSelectedMarkerId] = useState<number>(1);
   const [ratioMarkerPreview, setRatioMarkerPreview] = useState<MarkerSummary | null>(null);
-  const [team, setTeam] = useState<TeamMember[]>(() => defaultTeam(lang));
   const [useRemoteApi, setUseRemoteApi] = useState(false);
   const [backend, setBackend] = useState<BackendHealth>({
     connected: false,
@@ -141,31 +136,109 @@ export const App: React.FC = () => {
     setSoundEnabled(next);
   };
 
+  const navScrollLockRef = useRef(0);
+
+  const SECTION_DOM_IDS: Record<Exclude<NavSectionId, 'demo'>, string> = {
+    home: 'sec-home',
+    how: 'sec-how',
+    algo: 'sec-algo',
+    plan: 'sec-plan',
+    ratio: 'sec-ratio',
+    export: 'sec-export',
+    download: 'sec-download',
+  };
+
+  const scrollToDomSection = (section: Exclude<NavSectionId, 'demo'>) => {
+    navScrollLockRef.current = Date.now() + 800;
+    setActiveNavSection(section);
+    if (section === 'home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const targetId = SECTION_DOM_IDS[section];
+    window.setTimeout(() => {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 45);
+  };
+
+  const handleSelectNavSection = (sec: NavSectionId) => {
+    if (sec === 'demo') {
+      window.location.hash = 'demo';
+      setActiveTab('demo');
+      setActiveNavSection('demo');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (activeTab === 'demo') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      setActiveTab('home');
+    }
+    scrollToDomSection(sec);
+  };
+
+  const scrollToCadViewer = () => {
+    if (activeTab === 'demo') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      setActiveTab('home');
+    }
+    setActiveNavSection('plan');
+    window.setTimeout(() => {
+      document.getElementById('cad-viewer-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 80);
+  };
+
+  const navigateToTab = (tab: ActiveTab) => {
+    if (tab === 'demo') {
+      handleSelectNavSection('demo');
+      return;
+    }
+    if (tab === 'cad') {
+      scrollToCadViewer();
+      return;
+    }
+    handleSelectNavSection(tab as Exclude<NavSectionId, 'demo'>);
+  };
+
+  // Scroll-Spy for unified single-page navigation underline (uses true document Y via getBoundingClientRect)
+  useEffect(() => {
+    if (activeTab === 'demo') {
+      setActiveNavSection('demo');
+      return;
+    }
+    const order: Exclude<NavSectionId, 'demo'>[] = ['home', 'how', 'algo', 'plan', 'ratio', 'export', 'download'];
+    const onScrollSpy = () => {
+      if (Date.now() < navScrollLockRef.current) return;
+      const probeY = window.scrollY + window.innerHeight * 0.3;
+      let current: Exclude<NavSectionId, 'demo'> = 'home';
+      for (const sec of order) {
+        const el = document.getElementById(SECTION_DOM_IDS[sec]);
+        if (el) {
+          const docTop = el.getBoundingClientRect().top + window.scrollY;
+          if (docTop <= probeY) {
+            current = sec;
+          }
+        }
+      }
+      setActiveNavSection(current);
+    };
+    onScrollSpy();
+    window.addEventListener('scroll', onScrollSpy, { passive: true });
+    return () => window.removeEventListener('scroll', onScrollSpy);
+  }, [activeTab]);
+
   const selectedOption = options.find((o) => o.id === selectedOptionId) ?? options[0] ?? null;
   useEffect(() => {
-    if (activeTab === 'cad' && selectedOption) setVisitedCad(true);
-  }, [activeTab, selectedOption]);
-  useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = pick(lang)('TesseraX — Nền tảng Giác sơ đồ & Lập kế hoạch cắt thông minh', 'TesseraX — Smart Marker Nesting & Cutting Plan Platform');
+    document.title = pick(lang)('TesseraX · Giác sơ đồ & Lập kế hoạch cắt', 'TesseraX · Marker Nesting & Cutting Plans');
     document.querySelector('meta[name="description"]')?.setAttribute(
       'content',
       pick(lang)(
-        'Giải pháp giác sơ đồ 2D & lập kế hoạch cắt đa cỡ (S, M, L, XL) chuẩn 0,01 mm dành cho doanh nghiệp dệt may hiện đại.',
-        '2D marker nesting and multi-size (S, M, L, XL) cutting plans to 0.01 mm for modern garment manufacturers.'
+        'Xếp sơ đồ cắt và chia bàn trải bốn cỡ S, M, L, XL cho xưởng may.',
+        '2D marker nesting and S, M, L, XL cutting plans for garment factories.'
       )
     );
   }, [lang]);
   const changeLang = (next: Lang) => {
-    const from = defaultTeam(lang);
-    const to = defaultTeam(next);
-    setTeam((prev) =>
-      prev.map((m, i) => ({
-        ...m,
-        name: m.name === from[i]?.name ? to[i].name : m.name,
-        role: m.role === from[i]?.role ? to[i].role : m.role,
-      }))
-    );
     setLang(next);
     try {
       localStorage.setItem(LANG_KEY, next);
@@ -190,12 +263,65 @@ export const App: React.FC = () => {
   const tryDirectionMode = (mode: DirectionMode) => {
     const next = { ...constraints, directionMode: mode };
     setConstraints(next);
-    setActiveTab('plan');
-    window.scrollTo({ top: 0 });
+    handleSelectNavSection('plan');
     if (dataset) runSolveFor(dataset, next);
   };
-  const requestHelp = (code?: 'BAD_FILE' | 'MISSING_PIECE' | 'OVERLAP' | 'OUT_OF_FABRIC', question?: string) =>
-    setHelpRequest((prev) => ({ id: (prev?.id ?? 0) + 1, code, question }));
+  const pushTessyStatus = (
+    kind: TessyStatusKind,
+    title: LocalText,
+    detail?: LocalText,
+    action?: { label: LocalText; onAction: () => void }
+  ) => {
+    const now = new Date();
+    const ts = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+    const ev: TessyStatusEvent = {
+      id: ++statusSeq.current,
+      kind,
+      title,
+      detail,
+      timestamp: ts,
+      actionLabel: action?.label,
+      onAction: action?.onAction,
+    };
+    setStatusEvents((prev) => [ev, ...prev].slice(0, 12));
+  };
+
+  const requestHelp = (code?: 'BAD_FILE' | 'MISSING_PIECE' | 'OVERLAP' | 'OUT_OF_FABRIC', question?: string) => {
+    if (code === 'BAD_FILE') {
+      pushTessyStatus(
+        'error',
+        { vi: 'Tệp rập chưa đúng định dạng', en: 'Invalid pattern file format' },
+        uploadError ?? { vi: 'Vui lòng chọn tệp JSON có đủ các trường W, order và pieces.', en: 'Please choose a JSON file with W, order, and pieces.' }
+      );
+      return;
+    }
+    if (code === 'OVERLAP' || code === 'MISSING_PIECE' || code === 'OUT_OF_FABRIC') {
+      pushTessyStatus(
+        'warning',
+        { vi: 'Cảnh báo kiểm định sơ đồ', en: 'Marker validation alert' },
+        {
+          vi:
+            code === 'OVERLAP'
+              ? 'Phát hiện chi tiết chồng lấn > 0,01 mm. Hãy kéo tách chi tiết hoặc bấm Xếp lại phần còn lại.'
+              : code === 'OUT_OF_FABRIC'
+                ? 'Có chi tiết vượt ngoài khổ vải W hoặc chiều dài bàn cắt. Hãy kéo vào trong khung vải.'
+                : 'Thiếu chi tiết so với đơn hàng. Hãy bấm Khôi phục sơ đồ hoặc chạy lại kế hoạch cắt.',
+          en:
+            code === 'OVERLAP'
+              ? 'Overlap > 0.01 mm detected. Drag the piece apart or click Re-nest remaining.'
+              : code === 'OUT_OF_FABRIC'
+                ? 'A piece extends outside the fabric width or table length. Drag it back inside.'
+                : 'Some order pieces are missing. Click Reset marker or re-run the cutting plan.',
+        }
+      );
+      return;
+    }
+    pushTessyStatus(
+      'info',
+      { vi: 'Thông báo trạng thái', en: 'Status notice' },
+      question ? { vi: question, en: question } : { vi: 'Hệ thống sẵn sàng nhận tệp rập và xếp sơ đồ cắt.', en: 'System ready to load patterns and nest markers.' }
+    );
+  };
 
   useEffect(() => {
     checkBackendHealth().then((h) => {
@@ -205,9 +331,7 @@ export const App: React.FC = () => {
     fetchQualifyingIndex().then((list) => {
       if (list.length > 0) setQualifyingList(list);
     });
-    // Preload default official sample silently (no auto sound/sim until user interacts)
-    loadSample(OFFICIAL_SAMPLES[3], true, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Keep workspace empty until the user uploads a file or clicks a sample order
   }, []);
 
   /** Supports BOTH Final Round JSON ({ W, order, pieces }) AND Qualifying Round JSON ({ placements: [...] }) */
@@ -289,6 +413,13 @@ export const App: React.FC = () => {
   };
 
   const cancelSolve = () => {
+    if (solveJob.current) {
+      pushTessyStatus(
+        'info',
+        { vi: 'Đã dừng xếp rập', en: 'Nesting cancelled' },
+        { vi: 'Tiến trình tính toán kế hoạch cắt đã được hủy.', en: 'The cutting plan calculation was cancelled.' }
+      );
+    }
     solveJob.current?.abort();
     solveJob.current = null;
     setSolving(false);
@@ -304,7 +435,9 @@ export const App: React.FC = () => {
     ds: InputDataset,
     cons: PlanConstraints,
     launchSim = true,
-    precomputedV6?: { output: OutputJson; label: string } | null
+    precomputedPlan?: { output: OutputJson; label: string } | null,
+    notifyStatus = true,
+    labelName?: string
   ) => {
     solveJob.current?.abort();
     cancelPack();
@@ -313,6 +446,14 @@ export const App: React.FC = () => {
     setSolving(true);
     setSolveError(false);
     setRatioMarkerPreview(null);
+    const activeLabel = labelName || datasetName || 'dataset';
+    if (notifyStatus) {
+      pushTessyStatus(
+        'loading',
+        { vi: 'Đang xếp rập & tính sơ đồ…', en: 'Nesting markers & planning…' },
+        { vi: `Đang tối ưu sơ đồ cắt cho ${activeLabel} (khổ ${ds.W} mm).`, en: `Optimising cutting plan for ${activeLabel} (W = ${ds.W} mm).` }
+      );
+    }
     if (launchSim) {
       soundEngine.unlock();
       setShowLiveSim(true);
@@ -325,7 +466,7 @@ export const App: React.FC = () => {
         useRemoteApi && backend.connected,
         job.signal,
         undefined,
-        precomputedV6
+        precomputedPlan
       );
       if (job.signal.aborted) return;
       cancelPack();
@@ -333,13 +474,44 @@ export const App: React.FC = () => {
       setSolvedConstraints(cons);
       setOptions(nextOptions);
       if (nextOptions.length > 0) {
-        setSelectedOptionId(nextOptions[0].id);
-        setSelectedMarkerId(nextOptions[0].markers[0]?.marker_id ?? 1);
+        const best = nextOptions[0];
+        setSelectedOptionId(best.id);
+        setSelectedMarkerId(best.markers[0]?.marker_id ?? 1);
+        if (notifyStatus) {
+          if (best.verification.valid) {
+            pushTessyStatus(
+              'success',
+              { vi: 'Xếp rập hoàn tất!', en: 'Nesting complete!' },
+              {
+                vi: `${activeLabel} · Hiệu suất ${num('vi', best.metrics.overallEfficiencyPct, 2)}% · Tổng vải ${num('vi', best.metrics.totalFabricUsedM, 2)} m · 0 lỗi kiểm định.`,
+                en: `${activeLabel} · Efficiency ${num('en', best.metrics.overallEfficiencyPct, 2)}% · Fabric ${num('en', best.metrics.totalFabricUsedM, 2)} m · 0 errors.`,
+              },
+              { label: { vi: 'Xem bản vẽ sơ đồ', en: 'View marker layout' }, onAction: () => navigateToTab('cad') }
+            );
+          } else {
+            pushTessyStatus(
+              'warning',
+              { vi: 'Xếp rập xong — cần kiểm tra lỗi', en: 'Nesting finished with warnings' },
+              {
+                vi: `Phát hiện ${best.verification.errors.length} lỗi kiểm định trên ${activeLabel}.`,
+                en: `Found ${best.verification.errors.length} validation error(s) on ${activeLabel}.`,
+              },
+              { label: { vi: 'Kiểm tra sơ đồ', en: 'Inspect layout' }, onAction: () => navigateToTab('cad') }
+            );
+          }
+        }
       }
     } catch (err) {
       if (!job.signal.aborted) {
         console.error(err);
         setSolveError(true);
+        if (notifyStatus) {
+          pushTessyStatus(
+            'error',
+            { vi: 'Lỗi khi xếp rập', en: 'Nesting failed' },
+            { vi: 'Không tính được kế hoạch cắt. Vui lòng kiểm tra dữ liệu và giới hạn.', en: 'Could not calculate the cutting plan. Please check data and limits.' }
+          );
+        }
       }
     } finally {
       if (solveJob.current === job) {
@@ -354,27 +526,38 @@ export const App: React.FC = () => {
     name: string,
     autoSolve: boolean,
     launchSim = true,
-    precomputedV6?: { output: OutputJson; label: string } | null
+    precomputedPlan?: { output: OutputJson; label: string } | null,
+    notifyStatus = true
   ) => {
     const parsed = parseAndValidateJson(raw);
     cancelSolve();
     cancelPack();
     setOptions([]);
-    setVisitedCad(false);
-    setDownloadedResult(false);
     setRatioMarkerPreview(null);
     const cons = { ...constraints, pieceRotOverrides: {} };
     setConstraints(cons);
     setDataset(parsed.dataset);
     setDatasetName(name);
 
+    const totalPcs = Object.values(parsed.dataset.order).reduce((a, b) => a + b, 0);
+    if (notifyStatus) {
+      pushTessyStatus(
+        'success',
+        { vi: 'Đã thêm tệp rập thành công', en: 'Pattern file loaded' },
+        {
+          vi: `${name} · Khổ ${parsed.dataset.W} mm · ${parsed.dataset.pieces.length} mẫu chi tiết (${totalPcs} bộ).`,
+          en: `${name} · W = ${parsed.dataset.W} mm · ${parsed.dataset.pieces.length} piece defs (${totalPcs} sets).`,
+        }
+      );
+    }
+
     const pre =
-      precomputedV6 ??
+      precomputedPlan ??
       (parsed.verifiedOutput
         ? { output: parsed.verifiedOutput, label: 'Verified Qualifying Layout' }
         : null);
 
-    if (autoSolve) await runSolveFor(parsed.dataset, cons, launchSim, pre);
+    if (autoSolve) await runSolveFor(parsed.dataset, cons, launchSim, pre, notifyStatus, name);
   };
 
   const loadSample = async (sample: SampleItem, autoSolve = true, launchSim = true) => {
@@ -383,12 +566,14 @@ export const App: React.FC = () => {
     try {
       const bundle = await fetchFinalDatasetBundle(sample.id);
       if (request !== loadRequest.current) return;
-      const pre = bundle.v6Output
-        ? { output: bundle.v6Output, label: bundle.v6BestName || 'BE v6.0 Optimal' }
+      const pre = bundle.cachedOutput
+        ? { output: bundle.cachedOutput, label: bundle.bestPlanName || 'TesseraX Optimal' }
         : null;
-      await openDataset(bundle.dataset, sample.label, autoSolve, launchSim, pre);
+      await openDataset(bundle.dataset, sample.label, autoSolve, launchSim, pre, launchSim);
     } catch (err) {
-      setUploadError(err instanceof LocalError ? err.text : { vi: 'Lỗi đọc bộ dữ liệu mẫu.', en: 'The sample dataset could not be read.' });
+      const errTxt = err instanceof LocalError ? err.text : { vi: 'Lỗi đọc bộ dữ liệu mẫu.', en: 'The sample dataset could not be read.' };
+      setUploadError(errTxt);
+      pushTessyStatus('error', { vi: 'Lỗi nạp đơn hàng mẫu', en: 'Failed to load sample' }, errTxt);
     }
   };
 
@@ -401,8 +586,6 @@ export const App: React.FC = () => {
       if (request !== loadRequest.current) return;
       cancelSolve();
       cancelPack();
-      setVisitedCad(false);
-      setDownloadedResult(false);
       setRatioMarkerPreview(null);
       const cons: PlanConstraints = { ...DEFAULT_CONSTRAINTS, directionMode: 'free_180' };
       setConstraints(cons);
@@ -466,9 +649,15 @@ export const App: React.FC = () => {
       } catch {
         throw new LocalError({ vi: 'File không phải JSON hợp lệ.', en: 'The file is not valid JSON.' });
       }
-      await openDataset(raw, file.name, true, true);
+      await openDataset(raw, file.name, true, true, null, true);
     } catch (err) {
-      setUploadError(err instanceof LocalError ? err.text : { vi: 'File JSON không đúng định dạng BTC.', en: 'The JSON file does not have the required format.' });
+      const errTxt = err instanceof LocalError ? err.text : { vi: 'File JSON không đúng định dạng BTC.', en: 'The JSON file does not have the required format.' };
+      setUploadError(errTxt);
+      pushTessyStatus(
+        'error',
+        { vi: `Lỗi nạp tệp ${file.name}`, en: `Failed to load ${file.name}` },
+        errTxt
+      );
     }
   };
 
@@ -510,6 +699,13 @@ export const App: React.FC = () => {
     packJob.current = job;
     setPacking(true);
     setSolveError(false);
+    pushTessyStatus(
+      'loading',
+      { vi: `Đang xếp lại sơ đồ #${markerId}…`, en: `Re-nesting marker #${markerId}…` },
+      lockedPlacements.length > 0
+        ? { vi: `Giữ cố định ${lockedPlacements.length} chi tiết đã khóa và tối ưu phần còn lại.`, en: `Keeping ${lockedPlacements.length} locked piece(s) and re-nesting the rest.` }
+        : { vi: 'Khôi phục và sắp xếp lại toàn bộ sơ đồ.', en: 'Resetting and re-packing the entire marker.' }
+    );
     try {
       let next: MarkerSummary | null = null;
       if (useRemoteApi && backend.connected && lockedPlacements.length > 0) {
@@ -527,11 +723,24 @@ export const App: React.FC = () => {
       if (!job.signal.aborted && next) {
         soundEngine.playComplete();
         applyMarker(next);
+        pushTessyStatus(
+          'success',
+          { vi: `Xếp lại sơ đồ #${markerId} xong!`, en: `Marker #${markerId} re-nested!` },
+          {
+            vi: `Hiệu suất: ${num('vi', next.efficiencyPct, 2)}% · Chiều dài: ${num('vi', next.lengthM, 3)} m.`,
+            en: `Efficiency: ${num('en', next.efficiencyPct, 2)}% · Length: ${num('en', next.lengthM, 3)} m.`,
+          }
+        );
       }
     } catch (err) {
       if (!job.signal.aborted) {
         console.error(err);
         setSolveError(true);
+        pushTessyStatus(
+          'error',
+          { vi: `Lỗi xếp lại sơ đồ #${markerId}`, en: `Failed to re-nest marker #${markerId}` },
+          { vi: 'Vui lòng kiểm tra các chi tiết đang khóa và thử lại.', en: 'Please inspect the locked pieces and try again.' }
+        );
       }
     } finally {
       if (packJob.current === job) {
@@ -541,46 +750,109 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleDownloadJson = () => {
+  const saveBlobWithConfirmation = async (
+    blob: Blob,
+    suggestedName: string,
+    description: string,
+    mime: string,
+    ext: string
+  ): Promise<'saved' | 'cancelled' | 'fallback'> => {
+    const picker = (window as unknown as {
+      showSaveFilePicker?: (opts: {
+        suggestedName: string;
+        types: { description: string; accept: Record<string, string[]> }[];
+      }) => Promise<{
+        createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
+      }>;
+    }).showSaveFilePicker;
+
+    if (typeof picker === 'function') {
+      try {
+        const handle = await picker({
+          suggestedName,
+          types: [{ description, accept: { [mime]: [ext] } }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return 'saved';
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return 'cancelled';
+        }
+        // If blocked by browser context, fall through to anchor download
+      }
+    }
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = suggestedName;
+    a.click();
+    URL.revokeObjectURL(url);
+    return 'fallback';
+  };
+
+  const handleDownloadJson = async () => {
     if (!selectedOption) return;
     const blob = new Blob([JSON.stringify(selectedOption.outputJson, null, 2)], {
       type: 'application/json',
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
     const cleanName = (datasetName || 'result').replace(/\.json$/i, '');
-    a.href = url;
-    a.download = `output_${cleanName}.json`;
-    a.click();
-    setDownloadedResult(true);
-    URL.revokeObjectURL(url);
+    const fileName = `output_${cleanName}.json`;
+    const outcome = await saveBlobWithConfirmation(
+      blob,
+      fileName,
+      'JSON File',
+      'application/json',
+      '.json'
+    );
+    if (outcome === 'saved') {
+      pushTessyStatus(
+        'success',
+        { vi: 'Đã lưu tệp kết quả JSON', en: 'Result JSON saved' },
+        { vi: `Đã lưu tệp ${fileName} thành công.`, en: `Saved ${fileName} successfully.` }
+      );
+    } else if (outcome === 'fallback') {
+      pushTessyStatus(
+        'info',
+        { vi: 'Đang mở hộp thoại lưu tệp', en: 'Opening save dialog' },
+        { vi: `Chọn vị trí lưu cho ${fileName} trong trình duyệt.`, en: `Choose a destination for ${fileName} in your browser.` }
+      );
+    }
   };
 
-  const handleDownloadSvg = (svgEl: SVGSVGElement | null, markerId: number) => {
+  const handleDownloadSvg = async (svgEl: SVGSVGElement | null, markerId: number) => {
     if (!svgEl) return;
     const serialized = new XMLSerializer().serializeToString(svgEl);
     const blob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `marker_${markerId}.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleScrollToSection = (sectionId: string) => {
-    setActiveTab('home');
-    window.setTimeout(() => {
-      const target = document.getElementById(sectionId);
-      target?.scrollIntoView({ behavior: 'smooth' });
-    }, 60);
+    const fileName = `marker_${markerId}.svg`;
+    const outcome = await saveBlobWithConfirmation(
+      blob,
+      fileName,
+      'SVG Vector Drawing',
+      'image/svg+xml',
+      '.svg'
+    );
+    if (outcome === 'saved') {
+      pushTessyStatus(
+        'success',
+        { vi: `Đã lưu bản vẽ sơ đồ #${markerId}`, en: `Marker #${markerId} SVG saved` },
+        { vi: `Đã lưu tệp ${fileName} thành công.`, en: `Saved ${fileName} successfully.` }
+      );
+    } else if (outcome === 'fallback') {
+      pushTessyStatus(
+        'info',
+        { vi: `Đang mở hộp thoại lưu sơ đồ #${markerId}`, en: `Opening save dialog for marker #${markerId}` },
+        { vi: `Chọn vị trí lưu cho ${fileName} trong trình duyệt.`, en: `Choose a destination for ${fileName} in your browser.` }
+      );
+    }
   };
 
   const handleOpenScenarioInStudio = (sampleId: string, mode: DirectionMode) => {
     const sample = OFFICIAL_SAMPLES.find((s) => s.id === sampleId) ?? OFFICIAL_SAMPLES[0];
     setConstraints((prev) => ({ ...prev, directionMode: mode }));
-    setActiveTab('plan');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    handleSelectNavSection('plan');
     loadSample(sample, true, true);
   };
 
@@ -603,7 +875,7 @@ export const App: React.FC = () => {
         : null,
     [dataset, ratioMarkerPreview, constraints]
   );
-  const currentVerification = activeTab === 'cad' && isPreview
+  const currentVerification = (activeTab === 'plan' || activeTab === 'cad') && isPreview
     ? previewVerification
     : selectedOption?.verification ?? null;
   const verificationHelpCode = currentVerification?.missingSetDetails.length
@@ -618,123 +890,84 @@ export const App: React.FC = () => {
     <div className="app-shell">
       <FabricPhysicsBg />
       <Header
-        activeTab={activeTab}
-        onTabChange={(tab) => {
-          if (tab === 'demo') window.location.hash = 'demo';
-          setActiveTab(tab);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onLoadSampleAndOpen={(sample) => {
-          setActiveTab('plan');
-          loadSample(sample, true, true);
-        }}
-        onScrollToSection={handleScrollToSection}
-        onAskTessy={(question) => requestHelp(undefined, question)}
+        activeSection={activeNavSection}
+        onSelectSection={handleSelectNavSection}
         lang={lang}
         onSelectLang={changeLang}
         theme={theme}
         onToggleTheme={handleToggleTheme}
       />
 
-      {activeTab === 'home' ? (
-        <LandingPage
-          lang={lang}
-          theme={theme}
-          backend={backend}
-          useRemoteApi={useRemoteApi}
-          onToggleRemoteApi={() => setUseRemoteApi((u) => !u)}
-          bestEfficiencyPct={selectedOption?.metrics.overallEfficiencyPct ?? null}
-          onStartStudio={(tab = 'plan') => {
-            if (tab === 'demo') window.location.hash = 'demo';
-            setActiveTab(tab);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onAskTessy={(question) => requestHelp(undefined, question)}
-        />
-      ) : activeTab === 'demo' ? (
-        <DemoPage
-          lang={lang}
-          onTryMode={tryDirectionMode}
-          cases={
-            <InteractiveDemoShowcase
-              lang={lang}
-              dataset={dataset}
-              marker={selectedOption?.markers[0] ?? null}
-              soundEnabled={soundEnabled}
-              onToggleSound={handleToggleSound}
-              onOpenScenarioInStudio={handleOpenScenarioInStudio}
-              onExitDemo={() => {
-                window.location.hash = 'demo';
-              }}
-            />
-          }
-        />
+      {activeTab === 'demo' ? (
+        <>
+          <DemoPage
+            lang={lang}
+            onTryMode={tryDirectionMode}
+            cases={
+              <InteractiveDemoShowcase
+                lang={lang}
+                dataset={dataset}
+                marker={selectedOption?.markers[0] ?? null}
+                soundEnabled={soundEnabled}
+                onToggleSound={handleToggleSound}
+                onOpenScenarioInStudio={handleOpenScenarioInStudio}
+                onExitDemo={() => {
+                  window.location.hash = 'demo';
+                }}
+              />
+            }
+          />
+          <SiteFooter lang={lang} onScrollTop={() => handleSelectNavSection('home')} />
+        </>
       ) : (
-        <main className="main-content">
-          {selectedOption && activeTab !== 'cad' && (
-            <div className="studio-topbar">
-              <div>
-                <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: 'var(--red)' }}>
-                  {datasetName}
-                </div>
-                <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 'var(--fs-title)', color: 'var(--navy)' }}>
-                  {say(lang, selectedOption.name)}
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-                <span className="badge badge-pass">
-                  {L('Hiệu suất', 'Efficiency')}: {num(lang, selectedOption.metrics.overallEfficiencyPct, 2)}%
-                </span>
-                <span className="badge badge-navy">
-                  {L('Tổng vải', 'Total fabric')}: {num(lang, selectedOption.metrics.totalFabricUsedM, 2)} m
-                </span>
-                <span className="badge badge-navy">
-                  {selectedOption.metrics.markerCount} {L('sơ đồ', 'markers')} / {selectedOption.metrics.spreadCount} {L('bàn', 'spreads')}
-                </span>
-              </div>
-            </div>
-          )}
+        <>
+          <LandingPage
+            lang={lang}
+            theme={theme}
+            onJumpToSection={(sec) => handleSelectNavSection(sec)}
+          />
 
-          {solveError && (
-            <div className="card" role="alert" style={{ color: 'var(--fail)' }}>
-              {L('Không tính được. Vui lòng kiểm tra dữ liệu và giới hạn rồi thử lại.', 'The calculation failed. Please check the data and limits, then try again.')}
-              <button type="button" className="btn btn-sm" onClick={() => requestHelp(undefined, L('Cách xử lý khi không tính được kế hoạch cắt?', 'What to do when the cutting plan cannot be calculated?'))}>
-                {lang === 'vi' ? 'Hỏi Tessy cách xử lý' : 'Ask Tessy for help'}
-              </button>
-            </div>
-          )}
+          <main className="main-content single-page-studio">
+            {/* ===== SECTION 03: TÍNH VẢI & SƠ ĐỒ CẮT ===== */}
+            <section id="sec-plan" className="studio-flow-section">
+              <div className="flow-section-head">
+                <span className="flow-eyebrow">{L('03 · TÍNH VẢI & SƠ ĐỒ CẮT', '03 · CUTTING PLAN & MARKERS')}</span>
+                <h2>{L('Chọn đơn hàng, xếp sơ đồ và kéo chỉnh từng mảnh', 'Pick an order, pack markers, and adjust pieces')}</h2>
+              </div>
 
-          {activeTab === 'plan' && (
-            <>
-              <nav className="demo-journey card" aria-label={lang === 'vi' ? 'Tiến trình demo' : 'Demo progress'}>
-                <div className="demo-journey-heading">
-                  <strong>{lang === 'vi' ? 'Hành trình vận hành' : 'Workflow progress'}</strong>
-                  <span>{lang === 'vi' ? 'Theo dõi trực tiếp từ dữ liệu rập đến bàn cắt CNC' : 'Live step-by-step from pattern JSON to CNC cutting'}</span>
+              {selectedOption && (
+                <div className="studio-topbar">
+                  <div>
+                    <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: 'var(--red)' }}>
+                      {datasetName}
+                    </div>
+                    <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 'var(--fs-title)', color: 'var(--navy)' }}>
+                      {say(lang, selectedOption.name)}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                    <span className="badge badge-pass">
+                      {L('Hiệu suất', 'Efficiency')}: {num(lang, selectedOption.metrics.overallEfficiencyPct, 2)}%
+                    </span>
+                    <span className="badge badge-navy">
+                      {L('Tổng vải', 'Total fabric')}: {num(lang, selectedOption.metrics.totalFabricUsedM, 2)} m
+                    </span>
+                    <span className="badge badge-navy">
+                      {selectedOption.metrics.markerCount} {L('sơ đồ', 'markers')} / {selectedOption.metrics.spreadCount} {L('bàn', 'spreads')}
+                    </span>
+                  </div>
                 </div>
-                <ol>
-                  {[
-                    { label: lang === 'vi' ? 'Chọn đề' : 'Choose data', done: !!dataset, active: !dataset || !!uploadError },
-                    { label: lang === 'vi' ? 'Mô phỏng & Giải' : 'Simulate & Solve', done: !!selectedOption, active: !!dataset && (solving || !selectedOption) },
-                    { label: lang === 'vi' ? 'Kiểm định' : 'Validate', done: !!selectedOption?.verification.valid, active: !!selectedOption && !selectedOption.verification.valid },
-                    { label: lang === 'vi' ? 'Xem CAD' : 'View CAD', done: visitedCad, active: !!selectedOption?.verification.valid && !visitedCad },
-                    { label: lang === 'vi' ? 'Tải kết quả' : 'Export', done: downloadedResult, active: visitedCad && !downloadedResult },
-                  ].map((step, i) => (
-                    <li key={i} className={step.done ? 'done' : step.active ? 'current' : ''}>
-                      <button type="button" disabled={i > 2 && !selectedOption} onClick={() => setActiveTab(i === 3 ? 'cad' : i === 4 ? 'export' : 'plan')} aria-current={step.active ? 'step' : undefined}>
-                        <span className="demo-journey-number">{step.done ? '✓' : i + 1}</span>
-                        <span>{step.label}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-                {selectedOption && !selectedOption.verification.valid && (
-                  <button type="button" className="btn btn-sm" onClick={() => requestHelp(verificationHelpCode, L('Cách xử lý lỗi kiểm định sơ đồ cắt?', 'How to fix marker validation errors?'))}>
-                    {lang === 'vi' ? 'Hỏi Tessy về lỗi kiểm định' : 'Ask Tessy about validation'}
+              )}
+
+              {solveError && (
+                <div className="card" role="alert" style={{ color: 'var(--fail)' }}>
+                  {L('Không tính được. Vui lòng kiểm tra dữ liệu và giới hạn rồi thử lại.', 'The calculation failed. Please check the data and limits, then try again.')}
+                  <button type="button" className="btn btn-sm" onClick={() => requestHelp(undefined, L('Cách xử lý khi không tính được kế hoạch cắt?', 'What to do when the cutting plan cannot be calculated?'))}>
+                    {lang === 'vi' ? 'Hỏi Tessy cách xử lý' : 'Ask Tessy for help'}
                   </button>
-                )}
-              </nav>
+                </div>
+              )}
 
-              {/* LIVE STEP-BY-STEP MACHINE SIMULATOR (Replaces boring loading spinner!) */}
               {dataset && (showLiveSim || solving) && (
                 <LiveNestingSimulator
                   key={simRunKey}
@@ -750,7 +983,7 @@ export const App: React.FC = () => {
                     selectedOption?.markers[0]
                       ? () => {
                           setSelectedMarkerId(selectedOption.markers[0].marker_id);
-                          setActiveTab('cad');
+                          scrollToCadViewer();
                         }
                       : undefined
                   }
@@ -778,9 +1011,36 @@ export const App: React.FC = () => {
                   soundEngine.unlock();
                   setShowLiveSim(true);
                   setSimRunKey((k) => k + 1);
-                  window.scrollTo({ top: 120, behavior: 'smooth' });
+                  scrollToDomSection('plan');
                 }}
               />
+
+              {dataset && (
+                <div id="cad-viewer-section">
+                  <CadViewer
+                    lang={lang}
+                    theme={theme}
+                    dataset={dataset}
+                    markers={cadMarkers}
+                    activeMarkerId={selectedMarkerId}
+                    constraints={cadConstraints}
+                    verification={isPreview ? previewVerification : selectedOption?.verification ?? null}
+                    busy={packing}
+                    onSelectMarker={setSelectedMarkerId}
+                    onUpdatePlacements={handleUpdatePlacements}
+                    onRelayoutRemaining={repackMarker}
+                    onResetMarker={(id) => repackMarker(id, [])}
+                    onDownloadSvg={handleDownloadSvg}
+                    onAskVerification={() => requestHelp(verificationHelpCode, L('Cách xử lý lỗi kiểm định sơ đồ cắt?', 'How to fix marker validation errors?'))}
+                    onReplaySimulation={() => {
+                      setShowLiveSim(true);
+                      setSimRunKey((k) => k + 1);
+                      scrollToDomSection('plan');
+                    }}
+                  />
+                </div>
+              )}
+
               <PlanComparison
                 lang={lang}
                 options={options}
@@ -794,111 +1054,72 @@ export const App: React.FC = () => {
                 onOpenMarkerInCad={(mkId) => {
                   setRatioMarkerPreview(null);
                   setSelectedMarkerId(mkId);
-                  setActiveTab('cad');
+                  scrollToCadViewer();
                 }}
               />
-            </>
-          )}
+            </section>
 
-          {activeTab === 'cad' && dataset && (
-            <>
-              {showLiveSim && (
-                <LiveNestingSimulator
-                  key={`cad_${simRunKey}`}
-                  lang={lang}
-                  dataset={dataset}
-                  datasetName={datasetName}
-                  marker={activeCadMarker ?? null}
-                  constraints={cadConstraints}
-                  solving={packing}
-                  soundEnabled={soundEnabled}
-                  onToggleSound={handleToggleSound}
-                  onClose={() => setShowLiveSim(false)}
-                />
-              )}
-              <CadViewer
+            {/* ===== SECTION 04: PHỐI CỠ S–XL ===== */}
+            <section id="sec-ratio" className="studio-flow-section">
+              <div className="flow-section-head">
+                <span className="flow-eyebrow">{L('04 · PHỐI CỠ S · M · L · XL', '04 · SIZE MIX')}</span>
+                <h2>{L('Thử gộp bốn cỡ S, M, L, XL trên một bàn cắt', 'Mix S, M, L, and XL on a single marker')}</h2>
+              </div>
+              <RatioNestingPanel
                 lang={lang}
-                theme={theme}
                 dataset={dataset}
-                markers={cadMarkers}
-                activeMarkerId={selectedMarkerId}
-                constraints={cadConstraints}
-                verification={isPreview ? previewVerification : selectedOption?.verification ?? null}
-                busy={packing}
-                onSelectMarker={setSelectedMarkerId}
-                onUpdatePlacements={handleUpdatePlacements}
-                onRelayoutRemaining={repackMarker}
-                onResetMarker={(id) => repackMarker(id, [])}
-                onDownloadSvg={handleDownloadSvg}
-                onAskVerification={() => requestHelp(verificationHelpCode, L('Cách xử lý lỗi kiểm định sơ đồ cắt?', 'How to fix marker validation errors?'))}
-                onReplaySimulation={() => {
-                  setShowLiveSim(true);
-                  setSimRunKey((k) => k + 1);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                constraints={constraints}
+                onInspectRatioMarker={(mk) => {
+                  setRatioMarkerPreview(mk);
+                  setSelectedMarkerId(mk.marker_id);
+                  scrollToCadViewer();
                 }}
               />
-            </>
-          )}
+            </section>
 
-          {activeTab === 'ratio' && (
-            <RatioNestingPanel
-              lang={lang}
-              dataset={dataset}
-              constraints={constraints}
-              onInspectRatioMarker={(mk) => {
-                setRatioMarkerPreview(mk);
-                setSelectedMarkerId(mk.marker_id);
-                setActiveTab('cad');
-              }}
-            />
-          )}
+            {/* ===== SECTION 05: XUẤT PHIẾU CẮT ===== */}
+            <section id="sec-export" className="studio-flow-section">
+              <div className="flow-section-head">
+                <span className="flow-eyebrow">{L('05 · XUẤT PHIẾU CẮT', '05 · EXPORT CUTTING SHEETS')}</span>
+                <h2>{L('In phiếu trải vải và tải tệp cho máy cắt', 'Print spread sheets and download cutting files')}</h2>
+              </div>
+              <ExportAndChecklist
+                lang={lang}
+                dataset={dataset}
+                datasetName={datasetName}
+                selectedOption={selectedOption}
+                onDownloadJson={handleDownloadJson}
+              />
+            </section>
+          </main>
 
-          {activeTab === 'export' && (
-            <ExportAndChecklist
+          {/* ===== SECTION 6: TẢI ỨNG DỤNG DESKTOP ===== */}
+          <section id="sec-download" className="studio-download-band">
+            <DownloadPage
               lang={lang}
-              dataset={dataset}
-              datasetName={datasetName}
-              selectedOption={selectedOption}
-              team={team}
-              onChangeTeam={setTeam}
-              onDownloadJson={handleDownloadJson}
+              onNavigate={(tab) => navigateToTab(tab)}
             />
-          )}
-        </main>
+          </section>
+
+          {/* ===== SECTION 7: RIÊNG TƯ & AN TOÀN (INNATE IMAGE 5) ===== */}
+          <TrustShowcase lang={lang} />
+
+          {/* ===== SECTION 8: MINIMAL FOOTER (INNATE IMAGE 4) ===== */}
+          <SiteFooter lang={lang} onScrollTop={() => handleSelectNavSection('home')} />
+        </>
       )}
 
-      {activeTab !== 'home' && (
-        <SiteFooter
-          lang={lang}
-          backend={backend}
-          useRemoteApi={useRemoteApi}
-          onToggleRemoteApi={() => setUseRemoteApi((u) => !u)}
-          onNavigate={(tab) => {
-            if (tab === 'demo') window.location.hash = 'demo';
-            setActiveTab(tab);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onAskTessy={(question) => requestHelp(undefined, question)}
-        />
-      )}
-
-      {activeTab === 'export' && dataset && selectedOption && (
+      {dataset && selectedOption && (
         <PrintReport dataset={dataset} datasetName={datasetName} option={selectedOption} lang={lang} />
       )}
 
       <ChatSlot
         lang={lang}
         theme={theme}
-        activeTab={activeTab}
-        directionMode={constraints.directionMode}
-        verification={activeTab === 'cad' && isPreview ? previewVerification : selectedOption?.verification ?? null}
-        hasResults={!!selectedOption}
-        uploadError={uploadError}
-        helpRequest={helpRequest}
-        onNavigate={(tab) => {
-          setActiveTab(tab);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        activeTab={activeTab === 'demo' ? 'demo' : (activeNavSection === 'ratio' || activeNavSection === 'export' ? activeNavSection : 'plan')}
+        statusEvents={statusEvents}
+        latestEvent={statusEvents[0] ?? null}
+        onClearHistory={() => setStatusEvents([])}
       />
     </div>
   );

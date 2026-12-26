@@ -2196,10 +2196,30 @@ main.main-content {
 }
 
 .apple-nav.scrolled-pill {
-  width: min(1160px, 100%);
-  max-width: 1160px;
+  width: min(1320px, 100%);
+  max-width: 100%;
   border-radius: 999px;
+  padding: 7px 14px;
+  flex-wrap: nowrap;
+  column-gap: 10px;
   transform: translate3d(0, 4px, 0) scale(0.992);
+}
+
+.apple-nav.scrolled-pill .apple-nav-items {
+  flex-wrap: nowrap;
+  gap: 2px;
+  min-width: 0;
+}
+
+.apple-nav.scrolled-pill .apple-nav-link {
+  padding: 7px 10px;
+  white-space: nowrap;
+}
+
+.apple-nav.scrolled-pill .apple-nav-right {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  gap: 6px;
 }
 
 /* Frameless Blended 3D Fabric "TesseraX" Hero (Image 4 fix: blends directly into background!) */
@@ -2612,8 +2632,31 @@ main.main-content {
 
 @media (min-width: 1480px) {
   .apple-nav.scrolled-pill {
-    width: min(1420px, 100%);
-    max-width: 1420px;
+    width: min(1440px, 100%);
+    max-width: 100%;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1340px) {
+  .apple-nav-wrap.is-scrolled {
+    padding: 10px 12px 0;
+  }
+  .apple-nav.scrolled-pill {
+    padding: 6px 10px;
+    column-gap: 6px;
+  }
+  .apple-nav.scrolled-pill .apple-nav-link {
+    padding: 6px 7px;
+    font-size: 12.5px;
+  }
+  .apple-nav.scrolled-pill .nav-inline-search-wrap:not(.open),
+  .apple-nav.scrolled-pill .nav-inline-search-wrap:not(.open) .nav-inline-search {
+    width: 82px;
+  }
+  .apple-nav.scrolled-pill .nav-demo-pill,
+  .apple-nav.scrolled-pill .nav-download-pill {
+    padding: 6px 10px;
+    font-size: 12px;
   }
 }
 
@@ -2666,7 +2709,7 @@ main.main-content {
     flex: none;
   }
   .apple-nav-items,
-  .apple-nav-right > :not(.nav-demo-pill),
+  .apple-nav-right > :not(.nav-demo-pill):not(.nav-download-pill),
   .mega-panel,
   .mega-backdrop {
     display: none !important;
@@ -2674,7 +2717,8 @@ main.main-content {
   .apple-nav-right {
     margin-left: auto;
   }
-  .apple-nav .nav-demo-pill {
+  .apple-nav .nav-demo-pill,
+  .apple-nav .nav-download-pill {
     min-height: 40px;
   }
 }

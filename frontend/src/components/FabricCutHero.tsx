@@ -200,10 +200,11 @@ export const FabricCutHero: React.FC<{ lang: Lang; theme: ThemeMode }> = ({ lang
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Dark mode uses the same letters cut out of their white studio backdrop
+    // Use the cut-out transparent woven TesseraX WebP in both Light & Dark modes
+    // so there is zero white rectangular studio box over the page gradient!
     const dark = theme === 'dark';
     const img = new Image();
-    img.src = dark ? '/tesserax_fabric_hero_dark.webp' : '/tesserax_fabric_hero.jpg';
+    img.src = '/tesserax_fabric_hero_dark.webp';
 
     const W = 1040;
     const H = 585;
@@ -291,18 +292,12 @@ export const FabricCutHero: React.FC<{ lang: Lang; theme: ThemeMode }> = ({ lang
         });
         ctx.closePath();
 
-        // Subtle lift shadow when shards burst apart (on dark, a faint sheer cloth instead)
-        if (dark && spread > 0.01) {
-          ctx.fillStyle = `rgba(148, 184, 232, ${(0.07 * Math.min(1, spread)).toFixed(3)})`;
+        // Subtle lift shadow when shards burst apart without painting an opaque white box
+        if (spread > 0.01) {
+          ctx.fillStyle = dark
+            ? `rgba(148, 184, 232, ${(0.06 * Math.min(1, spread)).toFixed(3)})`
+            : `rgba(29, 64, 107, ${(0.03 * Math.min(1, spread)).toFixed(3)})`;
           ctx.fill();
-        } else if (!dark && spread > 0.03) {
-          ctx.save();
-          ctx.shadowColor = 'rgba(7, 29, 60, 0.16)';
-          ctx.shadowBlur = 16 * Math.min(1, spread);
-          ctx.shadowOffsetY = 7 * Math.min(1, spread);
-          ctx.fillStyle = 'rgba(245, 246, 249, 0.85)';
-          ctx.fill();
-          ctx.restore();
         }
 
         ctx.save();
@@ -310,11 +305,24 @@ export const FabricCutHero: React.FC<{ lang: Lang; theme: ThemeMode }> = ({ lang
         ctx.drawImage(img, 0, 0, W, H);
         ctx.restore();
 
-        // Crisp cut seam edge highlight while slicing / separated
+        // Crisp cut seam edge highlight ONLY along interior cut lines (never the outer W×H rectangle border)
         if (seamAlpha > 0.02) {
+          const onOuter = (a: Pt, b: Pt) =>
+            (Math.abs(a.x) < 1 && Math.abs(b.x) < 1) ||
+            (Math.abs(a.x - W) < 1 && Math.abs(b.x - W) < 1) ||
+            (Math.abs(a.y) < 1 && Math.abs(b.y) < 1) ||
+            (Math.abs(a.y - H) < 1 && Math.abs(b.y - H) < 1);
+          ctx.beginPath();
+          for (let ei = 0; ei < s.poly.length; ei++) {
+            const a = s.poly[ei];
+            const b = s.poly[(ei + 1) % s.poly.length];
+            if (onOuter(a, b)) continue;
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+          }
           ctx.strokeStyle = dark
-            ? `rgba(148, 184, 232, ${(seamAlpha * 0.5).toFixed(3)})`
-            : `rgba(173, 3, 3, ${(seamAlpha * 0.36).toFixed(3)})`;
+            ? `rgba(148, 184, 232, ${(seamAlpha * 0.48).toFixed(3)})`
+            : `rgba(173, 3, 3, ${(seamAlpha * 0.34).toFixed(3)})`;
           ctx.lineWidth = 1.25;
           ctx.setLineDash([5, 4]);
           ctx.stroke();

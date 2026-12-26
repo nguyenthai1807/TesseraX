@@ -10,7 +10,9 @@ export const KB = { vi: VI, en: EN };
 /** Chữ trên giao diện. */
 export const CHU = {
   vi: {
-    label: 'Trợ lý AI TesseraX — chỉ hỗ trợ hướng dẫn sử dụng & giải thích kết quả, không truy cập dữ liệu mật của tài khoản khác.',
+    label: 'Trợ lý AI Tessy — chỉ hỗ trợ hướng dẫn & giải thích kết quả. Tự động che thông tin cá nhân, không truy cập dữ liệu của tài khoản khác.',
+    aiBadge: 'AI',
+    disclaimer: 'Tessy là trợ lý AI và có thể mắc sai sót. Vui lòng kiểm tra lại số liệu và sơ đồ cắt trước khi đưa vào sản xuất.',
     imgAsk: 'Đề nghị kiểm tra file .json trong ảnh đính kèm',
     errors: {
       MISSING_PIECE: ['Sơ đồ đang thiếu chi tiết', 'Xử lý cảnh báo thiếu chi tiết'],
@@ -45,7 +47,9 @@ export const CHU = {
     done: 'Xong', next: 'Tiếp', stepOf: (i, n) => `Bước ${i} trên ${n}`, notShown: 'Mục này chưa hiển thị trên màn hình hiện tại.', exit: 'Thoát', back: 'Quay lại',
   },
   en: {
-    label: 'TesseraX AI assistant — only provides usage guidance and explains results, with no access to confidential data of other accounts.',
+    label: 'Tessy AI Assistant — guides usage and explains results only. Automatically masks personal data and never accesses other accounts.',
+    aiBadge: 'AI',
+    disclaimer: 'Tessy is an AI assistant and can make mistakes. Please double-check cutting figures and markers before production.',
     imgAsk: 'Please check the .json file in the attached image',
     errors: {
       MISSING_PIECE: ['The marker is missing pieces', 'Resolve a missing piece warning'],
