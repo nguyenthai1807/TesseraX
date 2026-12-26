@@ -15,6 +15,7 @@ import type {
 import { Header } from './components/Header';
 import { FabricPhysicsBg } from './components/FabricPhysicsBg';
 import { LandingPage } from './components/LandingPage';
+import { DemoPage } from './demo/DemoPage';
 import { OFFICIAL_SAMPLES, OrderInputPanel, type SampleItem } from './components/OrderInputPanel';
 import { PlanComparison } from './components/PlanComparison';
 import { CadViewer } from './components/CadViewer';
@@ -87,7 +88,7 @@ export const App: React.FC = () => {
   const L = pick(lang);
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => soundEngine.isEnabled());
-  const [activeTab, setActiveTab] = useState<ActiveTab>('home');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => (window.location.hash.startsWith('#demo') ? 'demo' : 'home'));
   const [visitedCad, setVisitedCad] = useState(false);
   const [downloadedResult, setDownloadedResult] = useState(false);
   const [dataset, setDataset] = useState<InputDataset | null>(null);
@@ -171,6 +172,27 @@ export const App: React.FC = () => {
       // Private mode: the choice lasts until reload
     }
   };
+  // #demo, #demo-1..3 and #demo-cases are links that can be shared; other screens have no address of their own
+  useEffect(() => {
+    const onHash = () => {
+      if (window.location.hash.startsWith('#demo')) setActiveTab('demo');
+      else if (!window.location.hash) setActiveTab((tab) => (tab === 'demo' ? 'home' : tab));
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  useEffect(() => {
+    const inDemo = window.location.hash.startsWith('#demo');
+    if (activeTab === 'demo' && !inDemo) window.location.hash = 'demo';
+    if (activeTab !== 'demo' && inDemo) history.replaceState(null, '', window.location.pathname + window.location.search);
+  }, [activeTab]);
+  const tryDirectionMode = (mode: DirectionMode) => {
+    const next = { ...constraints, directionMode: mode };
+    setConstraints(next);
+    setActiveTab('plan');
+    window.scrollTo({ top: 0 });
+    if (dataset) runSolveFor(dataset, next);
+  };
   const requestHelp = (code?: 'BAD_FILE' | 'MISSING_PIECE' | 'OVERLAP' | 'OUT_OF_FABRIC', question?: string) =>
     setHelpRequest((prev) => ({ id: (prev?.id ?? 0) + 1, code, question }));
 
@@ -242,7 +264,7 @@ export const App: React.FC = () => {
         vertices: vertsMap.get(id)!,
       }));
 
-      if (pieces.length === 0) throw new Error('File vòng loại không có chi tiết hợp lệ.');
+      if (pieces.length === 0) throw new LocalError({ vi: 'File vòng loại không có chi tiết hợp lệ.', en: 'The qualifying file has no valid pieces.' });
 
       const converted: InputDataset = {
         W: 1500,
@@ -262,7 +284,7 @@ export const App: React.FC = () => {
       return { dataset: converted, verifiedOutput };
     }
 
-    throw new Error('File JSON thiếu trường { W, order, pieces } hoặc { placements }.');
+    throw new LocalError({ vi: 'File JSON thiếu trường { W, order, pieces } hoặc { placements }.', en: 'The JSON file has neither { W, order, pieces } nor { placements }.' });
   };
 
   const cancelSolve = () => {
@@ -393,9 +415,15 @@ export const App: React.FC = () => {
         cons,
         data.verifiedOutput,
         `qualifying_${sid}`,
-        `Vòng loại #${String(sid).padStart(3, '0')} · Verified Optimal (${data.meta?.util?.toFixed(2) ?? ''}% util)`,
-        'Vòng loại 000–999 · Verified Exact',
-        `Sơ đồ tối ưu đã kiểm định 100% hợp lệ (${data.meta?.n ?? data.dataset.order.M}/${data.meta?.n_upper ?? '?'} bộ · min_gap ${data.meta?.min_gap ?? 1.0} mm).`,
+        {
+          vi: `Vòng loại #${String(sid).padStart(3, '0')} · Đã kiểm định (${num('vi', data.meta?.util ?? 80, 2)}%)`,
+          en: `Qualifying #${String(sid).padStart(3, '0')} · Verified (${num('en', data.meta?.util ?? 80, 2)}%)`,
+        },
+        'Qualifying 000–999 · Verified',
+        {
+          vi: `Sơ đồ tối ưu đã kiểm định 100% hợp lệ (${data.meta?.n ?? data.dataset.order.M}/${data.meta?.n_upper ?? '?'} bộ · min_gap ${data.meta?.min_gap ?? 1.0} mm).`,
+          en: `Optimised marker, checked and 100% valid (${data.meta?.n ?? data.dataset.order.M}/${data.meta?.n_upper ?? '?'} sets · min_gap ${data.meta?.min_gap ?? 1.0} mm).`,
+        },
         120,
         true,
         {
@@ -591,6 +619,7 @@ export const App: React.FC = () => {
       <Header
         activeTab={activeTab}
         onTabChange={(tab) => {
+          if (tab === 'demo') window.location.hash = 'demo';
           setActiveTab(tab);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
@@ -620,20 +649,23 @@ export const App: React.FC = () => {
           }}
         />
       ) : activeTab === 'demo' ? (
-        <main className="main-content">
-          <InteractiveDemoShowcase
-            lang={lang}
-            dataset={dataset}
-            marker={selectedOption?.markers[0] ?? null}
-            soundEnabled={soundEnabled}
-            onToggleSound={handleToggleSound}
-            onOpenScenarioInStudio={handleOpenScenarioInStudio}
-            onExitDemo={() => {
-              setActiveTab('home');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
-        </main>
+        <DemoPage
+          lang={lang}
+          onTryMode={tryDirectionMode}
+          cases={
+            <InteractiveDemoShowcase
+              lang={lang}
+              dataset={dataset}
+              marker={selectedOption?.markers[0] ?? null}
+              soundEnabled={soundEnabled}
+              onToggleSound={handleToggleSound}
+              onOpenScenarioInStudio={handleOpenScenarioInStudio}
+              onExitDemo={() => {
+                window.location.hash = 'demo';
+              }}
+            />
+          }
+        />
       ) : (
         <main className="main-content">
           {selectedOption && activeTab !== 'cad' && (
@@ -838,7 +870,7 @@ export const App: React.FC = () => {
 
       <ChatSlot
         lang={lang}
-        activeTab={activeTab === 'demo' ? 'home' : activeTab}
+        activeTab={activeTab}
         directionMode={constraints.directionMode}
         verification={activeTab === 'cad' && isPreview ? previewVerification : selectedOption?.verification ?? null}
         hasResults={!!selectedOption}

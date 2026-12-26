@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { DirectionMode, InputDataset, Lang, PlanConstraints, RotationDeg } from '../types/cutting';
 import type { QualifyingRecord } from '../services/apiClient';
 import { DICT } from '../i18n/translations';
-import { pick, say, type LocalText } from '../i18n/text';
+import { num, pick, say, type LocalText } from '../i18n/text';
 import { IconUpload } from './Icons';
 
 export interface SampleItem {
@@ -229,7 +229,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
                   title={`${s.label} · ${say(lang, s.meta)}${s.v6EffPct ? ` · BE v6.0: ${s.v6EffPct}%` : ''}`}
                 >
                   <span>{s.id}</span>
-                  {s.v6EffPct && <span className="sample-chip-eff">{s.v6EffPct.toFixed(1)}%</span>}
+                  {s.v6EffPct && <span className="sample-chip-eff">{num(lang, s.v6EffPct, 1)}%</span>}
                 </button>
               ))}
             </div>
@@ -274,8 +274,8 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
                     disabled={qualifyingLoading}
                   >
                     <span className="q-id">#{String(item.id).padStart(3, '0')}</span>
-                    <span className="q-util">{item.util.toFixed(1)}%</span>
-                    <span className="q-meta">{item.n}/{item.n_upper} bộ</span>
+                    <span className="q-util">{num(lang, item.util, 1)}%</span>
+                    <span className="q-meta">{item.n}/{item.n_upper} {L('bộ', 'sets')}</span>
                   </button>
                 ))}
               </div>

@@ -18,6 +18,7 @@ import {
 } from '../engine/cuttingPlan';
 import { computeBBox, polygonArea, round3, verifyOutput } from '../engine/geometry';
 import { solveStrategyInWorker } from './engineWorker';
+import { LocalError, num, type LocalText } from '../i18n/text';
 
 export interface BackendHealth {
   connected: boolean;
@@ -112,9 +113,9 @@ export function buildOptionsFromOutputJson(
   constraints: PlanConstraints,
   outputJson: OutputJson,
   optionId: string,
-  name: string,
+  name: LocalText | string,
   strategyLabel: string,
-  description: string,
+  description: LocalText | string,
   elapsedMs = 450,
   isBest = true,
   qualifyingMeta?: { n: number; n_upper: number; min_gap: number; util: number } | null
@@ -173,7 +174,10 @@ export function buildOptionsFromOutputJson(
           {
             severity: 'warning' as const,
             code: 'QUALIFYING_MODE',
-            message: `Chuẩn Vòng loại 000–999 (xoay góc tự do · min_gap = ${qualifyingMeta.min_gap.toFixed(4)} mm · đã kiểm định độc lập 100% hợp lệ).`,
+            message: {
+              vi: `Chuẩn Vòng loại 000–999 (xoay góc tự do · min_gap = ${num('vi', qualifyingMeta.min_gap, 4)} mm · đã kiểm định độc lập 100% hợp lệ).`,
+              en: `Qualifying 000–999 rules (free rotation · min_gap = ${num('en', qualifyingMeta.min_gap, 4)} mm · independently checked, 100% valid).`,
+            },
           },
         ],
         orderCounts: {
@@ -249,7 +253,7 @@ export async function fetchFinalDatasetBundle(
     // fallback to static /samples/*.json
   }
   const res = await fetch(`/samples/${encodeURIComponent(clean)}.json`);
-  if (!res.ok) throw new Error(`Không tải được bộ dữ liệu ${clean}.json`);
+  if (!res.ok) throw new LocalError({ vi: `Không tải được bộ dữ liệu ${clean}.json`, en: `The dataset ${clean}.json could not be loaded` });
   const dataset = (await res.json()) as InputDataset;
   return { dataset, v6Output: null };
 }
@@ -298,9 +302,10 @@ export async function fetchQualifyingSet(
     signal: AbortSignal.timeout(6000),
   });
   if (!res.ok) {
-    throw new Error(
-      `Không tải được bộ vòng loại set_${String(sid).padStart(6, '0')}.json (hãy đảm bảo BE API v6.0 đang chạy tại ${baseUrl}).`
-    );
+    throw new LocalError({
+      vi: `Không tải được bộ vòng loại set_${String(sid).padStart(6, '0')}.json (hãy đảm bảo BE API v6.0 đang chạy tại ${baseUrl}).`,
+      en: `The qualifying set set_${String(sid).padStart(6, '0')}.json could not be loaded (make sure BE API v6.0 is running at ${baseUrl}).`,
+    });
   }
   const data = await res.json();
   return {
@@ -377,9 +382,12 @@ export async function solveCuttingPlan(
                 constraints,
                 pl.result_json,
                 pl.plan_id || `be_v6_plan_${idx + 1}`,
-                pl.strategy_name || pl.plan_id || `Phương án BE v6.0 #${idx + 1}`,
+                pl.strategy_name || pl.plan_id || { vi: `Phương án BE v6.0 #${idx + 1}`, en: `BE v6.0 plan #${idx + 1}` },
                 'BE v6.0 · InnerBit+SDF Sparrow',
-                `Tối ưu trực tiếp bởi động cơ C++ BE v6.0 (${directionToBeMode(constraints.directionMode)}).`,
+                {
+                  vi: `Tối ưu trực tiếp bởi động cơ C++ BE v6.0 (${directionToBeMode(constraints.directionMode)}).`,
+                  en: `Optimised directly by the BE v6.0 C++ engine (${directionToBeMode(constraints.directionMode)}).`,
+                },
                 elapsedMs,
                 idx === (payload.best_plan_index ?? 0)
               )
@@ -407,9 +415,12 @@ export async function solveCuttingPlan(
       { ...constraints, directionMode: 'free_180' },
       precomputedV6.output,
       'be_v6_verified',
-      `BE v6.0 Tối ưu (${precomputedV6.label})`,
+      { vi: `BE v6.0 Tối ưu (${precomputedV6.label})`, en: `BE v6.0 optimised (${precomputedV6.label})` },
       'BE v6.0 · InnerBit+SDF Sparrow',
-      'Phương án tối ưu v6.0 đã kiểm định 0 lỗi (min_gap 0.004 mm) từ động cơ C++ InnerBit+SDF Sparrow.',
+      {
+        vi: 'Phương án tối ưu v6.0 đã kiểm định 0 lỗi (min_gap 0,004 mm) từ động cơ C++ InnerBit+SDF Sparrow.',
+        en: 'Optimised v6.0 plan from the InnerBit+SDF Sparrow C++ engine, checked with no errors (min_gap 0.004 mm).',
+      },
       performance.now() - t0,
       true
     );

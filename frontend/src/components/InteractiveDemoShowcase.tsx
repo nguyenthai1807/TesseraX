@@ -2,392 +2,395 @@ import React, { useEffect, useState } from 'react';
 import type { DirectionMode, InputDataset, Lang, MarkerSummary, PlanConstraints } from '../types/cutting';
 import { LiveNestingSimulator, type SimStage } from './LiveNestingSimulator';
 import { soundEngine } from '../services/soundEngine';
+import { pick, say, type LocalText } from '../i18n/text';
 
+/** A plain string is a name or a code that reads the same in both languages */
+type Text = LocalText | string;
 type PersonaId = 'director' | 'cad' | 'cutter' | 'engine';
 
 interface DemoStep {
-  shortLabel: string;
+  shortLabel: Text;
   speaker: PersonaId;
-  headline: string;
-  body: string;
+  headline: Text;
+  body: Text;
   simStage: SimStage;
   tag: string;
-  cardTitle: string;
-  cardFootnote: string;
-  metrics: { label: string; value: string }[];
+  cardTitle: Text;
+  cardFootnote: Text;
+  metrics: { label: Text; value: Text }[];
 }
 
 interface DemoScenario {
   id: string;
-  badge: string;
-  title: string;
-  subtitle: string;
+  badge: Text;
+  title: Text;
+  subtitle: Text;
   sampleId: string;
   directionMode: DirectionMode;
   steps: DemoStep[];
 }
 
-const PERSONAS: Record<PersonaId, { name: string; role: string }> = {
-  director: { name: 'Nguyễn Minh Quân', role: 'Giám đốc sản xuất' },
-  cad: { name: 'Trần Thảo Vy', role: 'Kỹ sư giác sơ đồ CAD' },
-  cutter: { name: 'Lê Hoàng Nam', role: 'Tổ trưởng phòng cắt' },
-  engine: { name: 'TesseraX Engine v6.0', role: 'Hệ thống tự động hóa' },
+const PERSONAS: Record<PersonaId, { name: Text; role: Text }> = {
+  director: { name: { vi: 'Nguyễn Minh Quân', en: 'Nguyen Minh Quan' }, role: { vi: 'Giám đốc sản xuất', en: 'Production director' } },
+  cad: { name: { vi: 'Trần Thảo Vy', en: 'Tran Thao Vy' }, role: { vi: 'Kỹ sư giác sơ đồ CAD', en: 'CAD marker engineer' } },
+  cutter: { name: { vi: 'Lê Hoàng Nam', en: 'Le Hoang Nam' }, role: { vi: 'Tổ trưởng phòng cắt', en: 'Cutting room lead' } },
+  engine: { name: 'TesseraX Engine v6.0', role: { vi: 'Hệ thống tự động hóa', en: 'Automation system' } },
 };
 
 const SCENARIOS: DemoScenario[] = [
   {
     id: 'ppj-810',
-    badge: 'TRƯỜNG HỢP 1 · ĐƠN HÀNG ĐA CỠ',
-    title: 'Trường hợp 1 · Xưởng may tối ưu 810 áo sơ mi đa cỡ',
+    badge: { vi: 'TRƯỜNG HỢP 1 · ĐƠN HÀNG ĐA CỠ', en: 'CASE 1 · MULTI-SIZE ORDER' },
+    title: { vi: 'Trường hợp 1 · Xưởng may tối ưu 810 áo sơ mi đa cỡ', en: 'Case 1 · A factory optimises 810 shirts in several sizes' },
     subtitle:
-      'Đơn hàng gồm 4 cỡ S, M, L, XL trên khổ vải 1.500 mm. Xem quy trình từ lúc nhận file rập JSON đến khi máy cắt CNC hạ dao — hoàn toàn trực quan cho nhà quản lý không cần biết lập trình.',
+      { vi: 'Đơn hàng gồm 4 cỡ S, M, L, XL trên khổ vải 1.500 mm. Xem quy trình từ lúc nhận file rập JSON đến khi máy cắt CNC hạ dao — hoàn toàn trực quan cho nhà quản lý không cần biết lập trình.', en: 'The order has 4 sizes, S, M, L and XL, on fabric 1,500 mm wide. Follow the process from receiving the JSON pattern file to the CNC knife coming down. It is fully visual, so managers need no programming knowledge.' },
     sampleId: '228',
     directionMode: 'free_180',
     steps: [
       {
-        shortLabel: 'Nhận đơn',
+        shortLabel: { vi: 'Nhận đơn', en: 'Order' },
         speaker: 'director',
-        headline: 'Tiếp nhận đơn hàng 810 sản phẩm đa cỡ',
-        body: 'Phòng kế hoạch nhận đơn 245 cỡ S, 245 cỡ M, 190 cỡ L và 130 cỡ XL. Nếu giác rời từng cỡ thủ công, hiệu suất chỉ đạt khoảng 73–75%, gây lãng phí hàng trăm mét vải.',
+        headline: { vi: 'Tiếp nhận đơn hàng 810 sản phẩm đa cỡ', en: 'Receiving an order for 810 garments in several sizes' },
+        body: { vi: 'Phòng kế hoạch nhận đơn 245 cỡ S, 245 cỡ M, 190 cỡ L và 130 cỡ XL. Nếu giác rời từng cỡ thủ công, hiệu suất chỉ đạt khoảng 73–75%, gây lãng phí hàng trăm mét vải.', en: 'The planning room receives 245 size S, 245 size M, 190 size L and 130 size XL. Laying out each size separately by hand reaches only about 73–75% efficiency and wastes hundreds of metres of fabric.' },
         simStage: 'scan',
         tag: 'ORDER INPUT',
-        cardTitle: 'THÔNG TIN ĐƠN HÀNG ĐẦU VÀO',
-        cardFootnote: 'Khổ vải W cố định 1.500 mm · Toàn bộ số lượng phải khớp chính xác 100%, không thừa không thiếu.',
+        cardTitle: { vi: 'THÔNG TIN ĐƠN HÀNG ĐẦU VÀO', en: 'INCOMING ORDER' },
+        cardFootnote: { vi: 'Khổ vải W cố định 1.500 mm · Toàn bộ số lượng phải khớp chính xác 100%, không thừa không thiếu.', en: 'Fabric width W is fixed at 1,500 mm · Quantities must match exactly, no more and no less.' },
         metrics: [
-          { label: 'Mã dữ liệu', value: '228.json' },
-          { label: 'Tổng đơn hàng', value: '810 sp' },
-          { label: 'Phân bổ cỡ', value: 'S 245 · M 245 · L 190 · XL 130' },
-          { label: 'Khổ vải cố định', value: '1.500 mm' },
-          { label: 'Chi tiết / bộ', value: '22 chi tiết' },
-          { label: 'Mục tiêu xưởng', value: '≥ 81% hiệu suất' },
+          { label: { vi: 'Mã dữ liệu', en: 'Dataset' }, value: '228.json' },
+          { label: { vi: 'Tổng đơn hàng', en: 'Order total' }, value: { vi: '810 sp', en: '810 pcs' } },
+          { label: { vi: 'Phân bổ cỡ', en: 'Size split' }, value: 'S 245 · M 245 · L 190 · XL 130' },
+          { label: { vi: 'Khổ vải cố định', en: 'Fixed fabric width' }, value: { vi: '1.500 mm', en: '1,500 mm' } },
+          { label: { vi: 'Chi tiết / bộ', en: 'Pieces per set' }, value: { vi: '22 chi tiết', en: '22 pieces' } },
+          { label: { vi: 'Mục tiêu xưởng', en: 'Factory target' }, value: { vi: '≥ 81% hiệu suất', en: '≥ 81% efficiency' } },
         ],
       },
       {
-        shortLabel: 'Quét rập',
+        shortLabel: { vi: 'Quét rập', en: 'Scan patterns' },
         speaker: 'cad',
-        headline: 'Quét laser biên dạng đa giác & điểm gốc vertices[0]',
-        body: 'Hệ thống đọc chính xác tọa độ từng đường cong cổ áo, tay áo, thân áo từ file JSON. Mỗi chi tiết được đánh dấu chấm đỏ tại đỉnh gốc vertices[0] để bảo đảm không bị lật ngược mặt vải.',
+        headline: { vi: 'Quét laser biên dạng đa giác & điểm gốc vertices[0]', en: 'Laser scan of the outlines and the origin point vertices[0]' },
+        body: { vi: 'Hệ thống đọc chính xác tọa độ từng đường cong cổ áo, tay áo, thân áo từ file JSON. Mỗi chi tiết được đánh dấu chấm đỏ tại đỉnh gốc vertices[0] để bảo đảm không bị lật ngược mặt vải.', en: 'The system reads the exact coordinates of every collar, sleeve and body curve from the JSON file. Each piece has a red dot at its origin vertices[0], so it is never flipped to the wrong side of the fabric.' },
         simStage: 'scan',
         tag: 'GEOMETRY SCAN',
-        cardTitle: 'DỮ LIỆU QUÉT RẬP TỰ ĐỘNG',
-        cardFootnote: 'Mọi đa giác lõm phức tạp đều được giữ nguyên hình dạng tuyệt đối, sai số cho phép ≤ 0,01 mm.',
+        cardTitle: { vi: 'DỮ LIỆU QUÉT RẬP TỰ ĐỘNG', en: 'AUTOMATIC PATTERN SCAN' },
+        cardFootnote: { vi: 'Mọi đa giác lõm phức tạp đều được giữ nguyên hình dạng tuyệt đối, sai số cho phép ≤ 0,01 mm.', en: 'Every complex concave outline keeps its exact shape, within a tolerance of 0.01 mm.' },
         metrics: [
-          { label: 'Chống lật gương', value: 'Bật tuyệt đối' },
-          { label: 'Đỉnh gốc đỏ', value: 'vertices[0]' },
-          { label: 'Phân rã đề xuất', value: '3 sơ đồ / 4 bàn trải' },
-          { label: 'Số lớp tối đa', value: '100 lớp / bàn' },
-          { label: 'Chiều dài bàn', value: '≤ 13,1 m' },
-          { label: 'Chế độ hướng', value: 'Tự do 0° / 180°' },
+          { label: { vi: 'Chống lật gương', en: 'No mirroring' }, value: { vi: 'Bật tuyệt đối', en: 'Always on' } },
+          { label: { vi: 'Đỉnh gốc đỏ', en: 'Red origin dot' }, value: 'vertices[0]' },
+          { label: { vi: 'Phân rã đề xuất', en: 'Suggested split' }, value: { vi: '3 sơ đồ / 4 bàn trải', en: '3 markers / 4 spreads' } },
+          { label: { vi: 'Số lớp tối đa', en: 'Maximum layers' }, value: { vi: '100 lớp / bàn', en: '100 layers / spread' } },
+          { label: { vi: 'Chiều dài bàn', en: 'Table length' }, value: { vi: '≤ 13,1 m', en: '≤ 13.1 m' } },
+          { label: { vi: 'Chế độ hướng', en: 'Direction mode' }, value: { vi: 'Tự do 0° / 180°', en: 'Free 0° / 180°' } },
         ],
       },
       {
-        shortLabel: 'Xoay & Xếp',
+        shortLabel: { vi: 'Xoay & Xếp', en: 'Turn & fit' },
         speaker: 'engine',
-        headline: 'Thử xoay 0°/180° & lồng ghép chi tiết bằng BitPocket',
-        body: 'Thay vì xếp tuần tự thô sơ, động cơ BE v6.0 (InnerBit + SDF Sparrow) liên tục thử đảo chiều 180° các chi tiết nhỏ như cổ áo, măng-séc để chèn kín các khoảng trống tự nhiên quanh thân áo.',
+        headline: { vi: 'Thử xoay 0°/180° & lồng ghép chi tiết bằng BitPocket', en: 'Trying 0°/180° turns and fitting pieces with BitPocket' },
+        body: { vi: 'Thay vì xếp tuần tự thô sơ, động cơ BE v6.0 (InnerBit + SDF Sparrow) liên tục thử đảo chiều 180° các chi tiết nhỏ như cổ áo, măng-séc để chèn kín các khoảng trống tự nhiên quanh thân áo.', en: 'Instead of placing pieces one after another, the BE v6.0 engine (InnerBit + SDF Sparrow) keeps trying 180° turns of small pieces such as collars and cuffs to fill the natural gaps around the body pieces.' },
         simStage: 'nest',
         tag: 'SPARROW V6.0',
-        cardTitle: 'HOẠT ĐỘNG ĐỘNG CƠ GIÁC SƠ ĐỒ',
-        cardFootnote: 'Góc xoay chỉ giới hạn 0° và 180° đúng canh sợi dệt dọc — tuyệt đối không xoay chéo làm biến dạng áo.',
+        cardTitle: { vi: 'HOẠT ĐỘNG ĐỘNG CƠ GIÁC SƠ ĐỒ', en: 'LAYOUT ENGINE AT WORK' },
+        cardFootnote: { vi: 'Góc xoay chỉ giới hạn 0° và 180° đúng canh sợi dệt dọc — tuyệt đối không xoay chéo làm biến dạng áo.', en: 'Only 0° and 180° are allowed, along the lengthwise grain. Pieces are never turned at a slant, which would distort the garment.' },
         metrics: [
-          { label: 'Thuật toán lõi', value: 'InnerBit + SDF' },
-          { label: 'Góc xoay hợp lệ', value: '0° hoặc 180°' },
-          { label: 'Khớp khe hẹp', value: 'BitPocket Teleport' },
-          { label: 'Ghép cặp đối xứng', value: 'Chevron Pairs' },
-          { label: 'Khe hở an toàn', value: '0,004 mm' },
-          { label: 'Tốc độ xử lý', value: 'Đa luồng C++' },
+          { label: { vi: 'Thuật toán lõi', en: 'Core algorithm' }, value: 'InnerBit + SDF' },
+          { label: { vi: 'Góc xoay hợp lệ', en: 'Allowed angles' }, value: { vi: '0° hoặc 180°', en: '0° or 180°' } },
+          { label: { vi: 'Khớp khe hẹp', en: 'Narrow gap fitting' }, value: 'BitPocket Teleport' },
+          { label: { vi: 'Ghép cặp đối xứng', en: 'Symmetric pairing' }, value: 'Chevron Pairs' },
+          { label: { vi: 'Khe hở an toàn', en: 'Safety gap' }, value: { vi: '0,004 mm', en: '0.004 mm' } },
+          { label: { vi: 'Tốc độ xử lý', en: 'Processing' }, value: { vi: 'Đa luồng C++', en: 'Multithreaded C++' } },
         ],
       },
       {
-        shortLabel: 'So sánh PA',
+        shortLabel: { vi: 'So sánh PA', en: 'Compare' },
         speaker: 'cad',
-        headline: 'Tự động tạo ≥ 3 phương án để chọn phương án ít vải nhất',
-        body: 'Phần mềm không ép 1 kết quả duy nhất mà xuất đồng thời nhiều phương án (2 sơ đồ ít bàn trải, 3 sơ đồ hiệu suất cao nhất, bàn cắt ngắn) kèm bảng 8 chỉ tiêu để xưởng chọn theo thực tế chuyền may.',
+        headline: { vi: 'Tự động tạo ≥ 3 phương án để chọn phương án ít vải nhất', en: 'At least 3 plans are generated, so you can pick the one using least fabric' },
+        body: { vi: 'Phần mềm không ép 1 kết quả duy nhất mà xuất đồng thời nhiều phương án (2 sơ đồ ít bàn trải, 3 sơ đồ hiệu suất cao nhất, bàn cắt ngắn) kèm bảng 8 chỉ tiêu để xưởng chọn theo thực tế chuyền may.', en: 'The software does not force a single result. It produces several plans at once (2 markers with few spreads, 3 markers with the highest efficiency, a short cutting table) with a table of 8 metrics, so the factory can choose what suits its sewing lines.' },
         simStage: 'nest',
         tag: 'MULTI-PLAN',
-        cardTitle: 'SO SÁNH PHƯƠNG ÁN CẮT TỐI ƯU',
-        cardFootnote: 'Phương án BE v6.0 đạt 81,56% hiệu suất tổng, tiết kiệm hơn 70 m vải so với giác đơn cỡ truyền thống.',
+        cardTitle: { vi: 'SO SÁNH PHƯƠNG ÁN CẮT TỐI ƯU', en: 'CUTTING PLAN COMPARISON' },
+        cardFootnote: { vi: 'Phương án BE v6.0 đạt 81,56% hiệu suất tổng, tiết kiệm hơn 70 m vải so với giác đơn cỡ truyền thống.', en: 'The BE v6.0 plan reaches 81.56% overall efficiency and saves more than 70 m of fabric compared with traditional single-size markers.' },
         metrics: [
-          { label: 'PA tối ưu nhất', value: '81,56% hiệu suất' },
-          { label: 'Tổng vải tiêu hao', value: '735,17 m' },
-          { label: 'Định mức TB', value: '0,908 m / áo' },
-          { label: 'Số sơ đồ cần vẽ', value: '3 sơ đồ' },
-          { label: 'Số bàn trải vải', value: '4 bàn trải' },
-          { label: 'Sai lệch đơn hàng', value: '0 sản phẩm' },
+          { label: { vi: 'PA tối ưu nhất', en: 'Best plan' }, value: { vi: '81,56% hiệu suất', en: '81.56% efficiency' } },
+          { label: { vi: 'Tổng vải tiêu hao', en: 'Total fabric used' }, value: { vi: '735,17 m', en: '735.17 m' } },
+          { label: { vi: 'Định mức TB', en: 'Average consumption' }, value: { vi: '0,908 m / áo', en: '0.908 m / shirt' } },
+          { label: { vi: 'Số sơ đồ cần vẽ', en: 'Markers to draw' }, value: { vi: '3 sơ đồ', en: '3 markers' } },
+          { label: { vi: 'Số bàn trải vải', en: 'Fabric spreads' }, value: { vi: '4 bàn trải', en: '4 spreads' } },
+          { label: { vi: 'Sai lệch đơn hàng', en: 'Order difference' }, value: { vi: '0 sản phẩm', en: '0 garments' } },
         ],
       },
       {
-        shortLabel: 'Cắt CNC',
+        shortLabel: { vi: 'Cắt CNC', en: 'CNC cut' },
         speaker: 'cutter',
-        headline: 'Xuất sơ đồ xuống bàn trải & đầu dao CNC tự động cắt',
-        body: 'Sau khi duyệt sơ đồ, tổ cắt trải đúng số lớp theo phiếu bàn trải. Đầu dao máy cắt CNC chạy theo đúng đường bao chuẩn từ gốc x = 0 mà không lo phạm vào chi tiết liền kề.',
+        headline: { vi: 'Xuất sơ đồ xuống bàn trải & đầu dao CNC tự động cắt', en: 'The marker goes to the table and the CNC knife cuts it' },
+        body: { vi: 'Sau khi duyệt sơ đồ, tổ cắt trải đúng số lớp theo phiếu bàn trải. Đầu dao máy cắt CNC chạy theo đúng đường bao chuẩn từ gốc x = 0 mà không lo phạm vào chi tiết liền kề.', en: 'Once the marker is approved, the cutting team spreads the number of layers on the spread sheet. The CNC knife follows the exact outlines from x = 0 without touching neighbouring pieces.' },
         simStage: 'cut',
         tag: 'CNC CUTTER',
-        cardTitle: 'THÔNG SỐ VẬN HÀNH BÀN CẮT',
-        cardFootnote: 'Chiều dài sơ đồ luôn tính từ gốc x = 0 đến điểm xa nhất bên phải, đồng bộ 100% với thước đo tại xưởng.',
+        cardTitle: { vi: 'THÔNG SỐ VẬN HÀNH BÀN CẮT', en: 'CUTTING TABLE SETTINGS' },
+        cardFootnote: { vi: 'Chiều dài sơ đồ luôn tính từ gốc x = 0 đến điểm xa nhất bên phải, đồng bộ 100% với thước đo tại xưởng.', en: 'Marker length is always measured from x = 0 to the rightmost point, the same way as on the factory floor.' },
         metrics: [
-          { label: 'Điểm gốc bàn', value: 'x = 0,000 mm' },
-          { label: 'Biên khổ vải', value: '0 ≤ y ≤ 1.500 mm' },
-          { label: 'Lớp trải bàn 1', value: '100 + 20 lớp' },
-          { label: 'Tệp bàn giao', value: 'JSON + SVG + In PDF' },
-          { label: 'Chồng lấn dao', value: '0 cặp (Tuyệt đối)' },
-          { label: 'Trạng thái máy', value: 'Sẵn sàng hạ dao' },
+          { label: { vi: 'Điểm gốc bàn', en: 'Table origin' }, value: { vi: 'x = 0,000 mm', en: 'x = 0.000 mm' } },
+          { label: { vi: 'Biên khổ vải', en: 'Fabric edges' }, value: { vi: '0 ≤ y ≤ 1.500 mm', en: '0 ≤ y ≤ 1,500 mm' } },
+          { label: { vi: 'Lớp trải bàn 1', en: 'Layers, marker 1' }, value: { vi: '100 + 20 lớp', en: '100 + 20 layers' } },
+          { label: { vi: 'Tệp bàn giao', en: 'Files handed over' }, value: { vi: 'JSON + SVG + In PDF', en: 'JSON + SVG + PDF print' } },
+          { label: { vi: 'Chồng lấn dao', en: 'Overlapping cuts' }, value: { vi: '0 cặp (Tuyệt đối)', en: '0 pairs' } },
+          { label: { vi: 'Trạng thái máy', en: 'Machine status' }, value: { vi: 'Sẵn sàng hạ dao', en: 'Ready to cut' } },
         ],
       },
       {
-        shortLabel: 'Kiểm định',
+        shortLabel: { vi: 'Kiểm định', en: 'Check' },
         speaker: 'engine',
-        headline: 'Kiểm định độc lập 0,01 mm — Đạt chuẩn bàn giao sản xuất',
-        body: 'Bộ kiểm định hình học độc lập rà soát lại toàn bộ tọa độ: 0 lỗi chồng lấn, 0 lỗi tràn biên, 0 lỗi lật gương, đủ 100% chi tiết từng bộ S·M·L·XL. Sẵn sàng tải file JSON kết quả.',
+        headline: { vi: 'Kiểm định độc lập 0,01 mm — Đạt chuẩn bàn giao sản xuất', en: 'Independent check at 0.01 mm: ready for production' },
+        body: { vi: 'Bộ kiểm định hình học độc lập rà soát lại toàn bộ tọa độ: 0 lỗi chồng lấn, 0 lỗi tràn biên, 0 lỗi lật gương, đủ 100% chi tiết từng bộ S·M·L·XL. Sẵn sàng tải file JSON kết quả.', en: 'The independent geometry checker goes over every coordinate: no overlaps, nothing past the fabric edge, no mirrored pieces, and every S·M·L·XL set complete. The JSON result is ready to download.' },
         simStage: 'verify',
         tag: 'VERIFIED PASS',
-        cardTitle: 'BIÊN BẢN KIỂM ĐỊNH CHẤT LƯỢNG',
-        cardFootnote: 'Bạn có thể nhấn "Mở thật trong Studio" để tự tay kéo di chuyển chi tiết, khóa mảnh và tải file JSON thật.',
+        cardTitle: { vi: 'BIÊN BẢN KIỂM ĐỊNH CHẤT LƯỢNG', en: 'QUALITY CHECK REPORT' },
+        cardFootnote: { vi: 'Bạn có thể nhấn "Mở thật trong Studio" để tự tay kéo di chuyển chi tiết, khóa mảnh và tải file JSON thật.', en: 'Choose "Open in Studio" to drag pieces, lock them and download the real JSON file yourself.' },
         metrics: [
-          { label: 'Trạng thái', value: '✓ HỢP LỆ 100%' },
-          { label: 'Chồng lấn', value: '0 lỗi' },
-          { label: 'Tràn biên vải', value: '0 lỗi' },
-          { label: 'Lật gương / sai góc', value: '0 lỗi' },
-          { label: 'Đủ số lượng đơn', value: '810 / 810 sp' },
-          { label: 'Độ chính xác', value: '± 0,01 mm' },
+          { label: { vi: 'Trạng thái', en: 'Status' }, value: { vi: '✓ HỢP LỆ 100%', en: '✓ 100% VALID' } },
+          { label: { vi: 'Chồng lấn', en: 'Overlaps' }, value: { vi: '0 lỗi', en: '0 errors' } },
+          { label: { vi: 'Tràn biên vải', en: 'Past the fabric edge' }, value: { vi: '0 lỗi', en: '0 errors' } },
+          { label: { vi: 'Lật gương / sai góc', en: 'Mirrored / wrong angle' }, value: { vi: '0 lỗi', en: '0 errors' } },
+          { label: { vi: 'Đủ số lượng đơn', en: 'Order complete' }, value: { vi: '810 / 810 sp', en: '810 / 810 pcs' } },
+          { label: { vi: 'Độ chính xác', en: 'Precision' }, value: { vi: '± 0,01 mm', en: '± 0.01 mm' } },
         ],
       },
     ],
   },
   {
     id: 'ppj-oneway',
-    badge: 'TRƯỜNG HỢP 2 · VẢI KẺ SỌC / 1 CHIỀU',
-    title: 'Trường hợp 2 · Vải tuyết / họa tiết bắt buộc giác 1 chiều',
+    badge: { vi: 'TRƯỜNG HỢP 2 · VẢI KẺ SỌC / 1 CHIỀU', en: 'CASE 2 · STRIPED / ONE-WAY FABRIC' },
+    title: { vi: 'Trường hợp 2 · Vải tuyết / họa tiết bắt buộc giác 1 chiều', en: 'Case 2 · Napped or patterned fabric that must run one way' },
     subtitle:
-      'Với vải nhung, denim wash hoặc vải có hoa văn hướng lên trên, xoay ngược 180° sẽ làm áo bị lệch màu ánh sáng. Xem TesseraX kiểm soát nghiêm ngặt chế độ ALL_ONE_WAY.',
+      { vi: 'Với vải nhung, denim wash hoặc vải có hoa văn hướng lên trên, xoay ngược 180° sẽ làm áo bị lệch màu ánh sáng. Xem TesseraX kiểm soát nghiêm ngặt chế độ ALL_ONE_WAY.', en: 'On velvet, washed denim or fabric with an upward pattern, a 180° turn makes the garment catch the light differently. See how TesseraX strictly controls the ALL_ONE_WAY mode.' },
     sampleId: 'PPJ-QJM-002-100CT',
     directionMode: 'one_way_all',
     steps: [
       {
-        shortLabel: 'Yêu cầu vải',
+        shortLabel: { vi: 'Yêu cầu vải', en: 'Fabric rules' },
         speaker: 'director',
-        headline: 'Đơn hàng 965 sản phẩm PPJ trên chất liệu có hướng tuyết vải',
-        body: 'Khách hàng xuất khẩu yêu cầu mọi chi tiết thân trước, thân sau và tay áo phải cùng chiều canh sợi 0° để khi lên ánh đèn cửa hàng không bị lệch sắc độ.',
+        headline: { vi: 'Đơn hàng 965 sản phẩm PPJ trên chất liệu có hướng tuyết vải', en: 'A PPJ order of 965 garments on fabric with a nap direction' },
+        body: { vi: 'Khách hàng xuất khẩu yêu cầu mọi chi tiết thân trước, thân sau và tay áo phải cùng chiều canh sợi 0° để khi lên ánh đèn cửa hàng không bị lệch sắc độ.', en: 'The export customer requires every front, back and sleeve to run the same way along the grain at 0°, so the shade stays even under shop lighting.' },
         simStage: 'scan',
         tag: 'PPJ ORDER',
-        cardTitle: 'YÊU CẦU KỸ THUẬT CHẤT LIỆU',
-        cardFootnote: 'Mã hàng PPJ-QJM-002-100CT gồm 965 sản phẩm đa cỡ khổ vải 1.500 mm.',
+        cardTitle: { vi: 'YÊU CẦU KỸ THUẬT CHẤT LIỆU', en: 'FABRIC REQUIREMENTS' },
+        cardFootnote: { vi: 'Mã hàng PPJ-QJM-002-100CT gồm 965 sản phẩm đa cỡ khổ vải 1.500 mm.', en: 'Style PPJ-QJM-002-100CT: 965 garments in several sizes on fabric 1,500 mm wide.' },
         metrics: [
-          { label: 'Mã hàng PPJ', value: 'PPJ-QJM-002-100CT' },
-          { label: 'Tổng đơn hàng', value: '965 sản phẩm' },
-          { label: 'Khổ vải W', value: '1.500 mm' },
-          { label: 'Chế độ khóa', value: 'Tất cả 1 chiều (0°)' },
-          { label: 'Cấm xoay 180°', value: 'Kích hoạt' },
-          { label: 'Tiêu chuẩn', value: 'Xuất khẩu ESG' },
+          { label: { vi: 'Mã hàng PPJ', en: 'PPJ style' }, value: 'PPJ-QJM-002-100CT' },
+          { label: { vi: 'Tổng đơn hàng', en: 'Order total' }, value: { vi: '965 sản phẩm', en: '965 garments' } },
+          { label: { vi: 'Khổ vải W', en: 'Fabric width W' }, value: { vi: '1.500 mm', en: '1,500 mm' } },
+          { label: { vi: 'Chế độ khóa', en: 'Locked mode' }, value: { vi: 'Tất cả 1 chiều (0°)', en: 'All one way (0°)' } },
+          { label: { vi: 'Cấm xoay 180°', en: 'No 180° turns' }, value: { vi: 'Kích hoạt', en: 'On' } },
+          { label: { vi: 'Tiêu chuẩn', en: 'Standard' }, value: { vi: 'Xuất khẩu ESG', en: 'ESG export' } },
         ],
       },
       {
-        shortLabel: 'Khóa hướng',
+        shortLabel: { vi: 'Khóa hướng', en: 'Lock direction' },
         speaker: 'cad',
-        headline: 'Kích hoạt chế độ "Tất cả 1 chiều" chỉ với 1 chạm',
-        body: 'Kỹ sư rập chọn chế độ ALL_ONE_WAY. Toàn bộ các chi tiết giữ nguyên góc 0° gốc — nút xoay 180° trên CAD cũng tự động khóa để tránh thao tác nhầm.',
+        headline: { vi: 'Kích hoạt chế độ "Tất cả 1 chiều" chỉ với 1 chạm', en: 'One tap turns on "All one way"' },
+        body: { vi: 'Kỹ sư rập chọn chế độ ALL_ONE_WAY. Toàn bộ các chi tiết giữ nguyên góc 0° gốc — nút xoay 180° trên CAD cũng tự động khóa để tránh thao tác nhầm.', en: 'The pattern engineer selects ALL_ONE_WAY. Every piece stays at its original 0°, and the 180° button in the CAD view is locked to prevent mistakes.' },
         simStage: 'scan',
         tag: 'ONE-WAY LOCK',
-        cardTitle: 'THIẾT LẬP RÀNG BUỘC CHIỀU HƯỚNG',
-        cardFootnote: 'Ngoài ALL_ONE_WAY, TesseraX còn hỗ trợ "Mỗi bộ 1 chiều" (SET_ONE_WAY) cho phép nguyên bộ xoay cùng nhau.',
+        cardTitle: { vi: 'THIẾT LẬP RÀNG BUỘC CHIỀU HƯỚNG', en: 'DIRECTION SETTINGS' },
+        cardFootnote: { vi: 'Ngoài ALL_ONE_WAY, TesseraX còn hỗ trợ "Mỗi bộ 1 chiều" (SET_ONE_WAY) cho phép nguyên bộ xoay cùng nhau.', en: 'Besides ALL_ONE_WAY, TesseraX also supports "One way per set" (SET_ONE_WAY), where a whole set turns together.' },
         metrics: [
-          { label: 'Góc cho phép', value: 'Chỉ 0°' },
-          { label: 'Bảo vệ thao tác', value: 'Khóa nút 180°' },
-          { label: 'Cảnh báo sai hướng', value: 'Kiểm tra tự động' },
-          { label: 'Chống lật gương', value: 'Tuyệt đối' },
-          { label: 'Số phương án', value: '≥ 3 phương án' },
-          { label: 'Hiệu suất v6.0', value: '84,31% (Free)' },
+          { label: { vi: 'Góc cho phép', en: 'Allowed angle' }, value: { vi: 'Chỉ 0°', en: '0° only' } },
+          { label: { vi: 'Bảo vệ thao tác', en: 'Mistake protection' }, value: { vi: 'Khóa nút 180°', en: '180° button locked' } },
+          { label: { vi: 'Cảnh báo sai hướng', en: 'Wrong-way warning' }, value: { vi: 'Kiểm tra tự động', en: 'Automatic check' } },
+          { label: { vi: 'Chống lật gương', en: 'No mirroring' }, value: { vi: 'Tuyệt đối', en: 'Always' } },
+          { label: { vi: 'Số phương án', en: 'Plans' }, value: { vi: '≥ 3 phương án', en: '≥ 3 plans' } },
+          { label: { vi: 'Hiệu suất v6.0', en: 'v6.0 efficiency' }, value: { vi: '84,31% (Free)', en: '84.31% (Free)' } },
         ],
       },
       {
-        shortLabel: 'Giác 1 chiều',
+        shortLabel: { vi: 'Giác 1 chiều', en: 'One-way layout' },
         speaker: 'engine',
-        headline: 'Sắp xếp khít tuyệt đối mà không cần đảo chiều rập',
-        body: 'Dù không được xoay 180°, động cơ vẫn khai thác tối đa đường cong tự nhiên giữa các cỡ S–XL để lồng chi tiết nhỏ vào khe hở của chi tiết lớn.',
+        headline: { vi: 'Sắp xếp khít tuyệt đối mà không cần đảo chiều rập', en: 'A tight fit without turning any pattern' },
+        body: { vi: 'Dù không được xoay 180°, động cơ vẫn khai thác tối đa đường cong tự nhiên giữa các cỡ S–XL để lồng chi tiết nhỏ vào khe hở của chi tiết lớn.', en: 'Even without 180° turns, the engine uses the natural curves of sizes S–XL to slot small pieces into the gaps between large ones.' },
         simStage: 'nest',
         tag: 'NESTING 0°',
-        cardTitle: 'TIẾN TRÌNH GIÁC SƠ ĐỒ 1 CHIỀU',
-        cardFootnote: 'Mọi mảnh đều giữ đúng hướng chấm đỏ vertices[0] đồng nhất toàn bàn vải.',
+        cardTitle: { vi: 'TIẾN TRÌNH GIÁC SƠ ĐỒ 1 CHIỀU', en: 'ONE-WAY LAYOUT PROGRESS' },
+        cardFootnote: { vi: 'Mọi mảnh đều giữ đúng hướng chấm đỏ vertices[0] đồng nhất toàn bàn vải.', en: 'Every piece keeps its red vertices[0] dot on the same side across the whole table.' },
         metrics: [
-          { label: 'Góc thực tế', value: '100% ở 0°' },
-          { label: 'Số mảnh sai hướng', value: '0 mảnh' },
-          { label: 'Khớp khe hẹp', value: 'Bottom-Left + SDF' },
-          { label: 'Khe hở nhỏ nhất', value: '≥ 0,004 mm' },
-          { label: 'Trải vải tối ưu', value: '3 bàn trải chính' },
-          { label: 'Cân bằng khổ', value: 'Sát biên 1.500 mm' },
+          { label: { vi: 'Góc thực tế', en: 'Actual angle' }, value: { vi: '100% ở 0°', en: '100% at 0°' } },
+          { label: { vi: 'Số mảnh sai hướng', en: 'Wrong-way pieces' }, value: { vi: '0 mảnh', en: '0 pieces' } },
+          { label: { vi: 'Khớp khe hẹp', en: 'Narrow gap fitting' }, value: 'Bottom-Left + SDF' },
+          { label: { vi: 'Khe hở nhỏ nhất', en: 'Smallest gap' }, value: { vi: '≥ 0,004 mm', en: '≥ 0.004 mm' } },
+          { label: { vi: 'Trải vải tối ưu', en: 'Spreading' }, value: { vi: '3 bàn trải chính', en: '3 main spreads' } },
+          { label: { vi: 'Cân bằng khổ', en: 'Width use' }, value: { vi: 'Sát biên 1.500 mm', en: 'Up to the 1,500 mm edge' } },
         ],
       },
       {
-        shortLabel: 'Cắt chuẩn',
+        shortLabel: { vi: 'Cắt chuẩn', en: 'Clean cut' },
         speaker: 'cutter',
-        headline: 'Hạ dao cắt CNC — đồng bộ sắc độ vải 100%',
-        body: 'Mọi chi tiết sau khi cắt ra đều thẳng tắp theo đúng một chiều ánh tuyết vải, loại bỏ hoàn toàn hàng lỗi lệch màu phải may lại.',
+        headline: { vi: 'Hạ dao cắt CNC — đồng bộ sắc độ vải 100%', en: 'The CNC knife cuts, and the shade stays the same throughout' },
+        body: { vi: 'Mọi chi tiết sau khi cắt ra đều thẳng tắp theo đúng một chiều ánh tuyết vải, loại bỏ hoàn toàn hàng lỗi lệch màu phải may lại.', en: 'Every cut piece follows the same nap direction, so no garment has to be sewn again because of a shade mismatch.' },
         simStage: 'cut',
         tag: 'ZERO DEFECT',
-        cardTitle: 'KIỂM SOÁT CHẤT LƯỢNG PHÒNG CẮT',
-        cardFootnote: 'Giảm tỷ lệ phế phẩm do cắt ngược chiều xuống 0%.',
+        cardTitle: { vi: 'KIỂM SOÁT CHẤT LƯỢNG PHÒNG CẮT', en: 'CUTTING ROOM QUALITY CONTROL' },
+        cardFootnote: { vi: 'Giảm tỷ lệ phế phẩm do cắt ngược chiều xuống 0%.', en: 'Rejects caused by pieces cut the wrong way drop to 0%.' },
         metrics: [
-          { label: 'Lỗi ngược tuyết vải', value: '0 sản phẩm' },
-          { label: 'Chồng lấn đường cắt', value: '0 lỗi' },
-          { label: 'Độ khớp rập', value: '100% đúng cỡ' },
-          { label: 'Bàn cắt chuẩn', value: 'x = 0 → L_max' },
-          { label: 'Xuất file CAD', value: 'SVG + JSON' },
-          { label: 'Báo cáo in', value: 'Sẵn sàng in A4' },
+          { label: { vi: 'Lỗi ngược tuyết vải', en: 'Reversed nap defects' }, value: { vi: '0 sản phẩm', en: '0 garments' } },
+          { label: { vi: 'Chồng lấn đường cắt', en: 'Overlapping cut lines' }, value: { vi: '0 lỗi', en: '0 errors' } },
+          { label: { vi: 'Độ khớp rập', en: 'Pattern match' }, value: { vi: '100% đúng cỡ', en: '100% correct size' } },
+          { label: { vi: 'Bàn cắt chuẩn', en: 'Table reference' }, value: 'x = 0 → L_max' },
+          { label: { vi: 'Xuất file CAD', en: 'CAD export' }, value: 'SVG + JSON' },
+          { label: { vi: 'Báo cáo in', en: 'Printed report' }, value: { vi: 'Sẵn sàng in A4', en: 'Ready for A4' } },
         ],
       },
       {
-        shortLabel: 'Kiểm định',
+        shortLabel: { vi: 'Kiểm định', en: 'Check' },
         speaker: 'engine',
-        headline: 'Xác thực 0 lỗi hướng & 0 lỗi hình học',
-        body: 'Bộ kiểm định xác nhận từng chi tiết trên mọi sơ đồ đều đạt 0° tuyệt đối và khớp đủ 965 sản phẩm của đơn hàng PPJ.',
+        headline: { vi: 'Xác thực 0 lỗi hướng & 0 lỗi hình học', en: 'No direction errors and no geometry errors' },
+        body: { vi: 'Bộ kiểm định xác nhận từng chi tiết trên mọi sơ đồ đều đạt 0° tuyệt đối và khớp đủ 965 sản phẩm của đơn hàng PPJ.', en: 'The checker confirms that every piece on every marker is at exactly 0° and that all 965 garments of the PPJ order are covered.' },
         simStage: 'verify',
         tag: 'PASS 0.01MM',
-        cardTitle: 'KẾT QUẢ KIỂM ĐỊNH ĐỘC LẬP',
-        cardFootnote: 'Sẵn sàng mở ngay mã hàng PPJ-QJM-002-100CT.json trong Studio để trải nghiệm trực tiếp.',
+        cardTitle: { vi: 'KẾT QUẢ KIỂM ĐỊNH ĐỘC LẬP', en: 'INDEPENDENT CHECK RESULT' },
+        cardFootnote: { vi: 'Sẵn sàng mở ngay mã hàng PPJ-QJM-002-100CT.json trong Studio để trải nghiệm trực tiếp.', en: 'Open PPJ-QJM-002-100CT.json in the Studio to try it yourself.' },
         metrics: [
-          { label: 'Kiểm tra hướng', value: '✓ ĐẠT 100%' },
-          { label: 'Kiểm tra số lượng', value: '965 / 965 sp' },
-          { label: 'Chồng lấn', value: '0 lỗi' },
-          { label: 'Tràn biên W', value: '0 lỗi' },
-          { label: 'Dung sai', value: '0,01 mm' },
-          { label: 'Bàn giao', value: 'Hợp lệ' },
+          { label: { vi: 'Kiểm tra hướng', en: 'Direction check' }, value: { vi: '✓ ĐẠT 100%', en: '✓ 100% PASS' } },
+          { label: { vi: 'Kiểm tra số lượng', en: 'Quantity check' }, value: { vi: '965 / 965 sp', en: '965 / 965 pcs' } },
+          { label: { vi: 'Chồng lấn', en: 'Overlaps' }, value: { vi: '0 lỗi', en: '0 errors' } },
+          { label: { vi: 'Tràn biên W', en: 'Past width W' }, value: { vi: '0 lỗi', en: '0 errors' } },
+          { label: { vi: 'Dung sai', en: 'Tolerance' }, value: { vi: '0,01 mm', en: '0.01 mm' } },
+          { label: { vi: 'Bàn giao', en: 'Handover' }, value: { vi: 'Hợp lệ', en: 'Valid' } },
         ],
       },
       {
-        shortLabel: 'Hoàn tất',
+        shortLabel: { vi: 'Hoàn tất', en: 'Done' },
         speaker: 'director',
-        headline: 'Sẵn sàng chuyển xuống chuyền may xuất khẩu',
-        body: 'Ban lãnh đạo nắm ngay tổng mét vải cần xuất kho và định mức từng cỡ chỉ trong vài giây thay vì chờ hàng giờ vẽ sơ đồ thủ công.',
+        headline: { vi: 'Sẵn sàng chuyển xuống chuyền may xuất khẩu', en: 'Ready for the export sewing line' },
+        body: { vi: 'Ban lãnh đạo nắm ngay tổng mét vải cần xuất kho và định mức từng cỡ chỉ trong vài giây thay vì chờ hàng giờ vẽ sơ đồ thủ công.', en: 'Management sees the total fabric to release and the consumption per size in seconds, instead of waiting hours for hand-drawn markers.' },
         simStage: 'verify',
         tag: 'READY',
-        cardTitle: 'HIỆU QUẢ DOANH NGHIỆP',
-        cardFootnote: 'Nhấn "Mở thật trong Studio" để chạy thực tế với chính file PPJ-QJM-002-100CT.json.',
+        cardTitle: { vi: 'HIỆU QUẢ DOANH NGHIỆP', en: 'BUSINESS RESULTS' },
+        cardFootnote: { vi: 'Nhấn "Mở thật trong Studio" để chạy thực tế với chính file PPJ-QJM-002-100CT.json.', en: 'Choose "Open in Studio" to run it for real with the PPJ-QJM-002-100CT.json file.' },
         metrics: [
-          { label: 'Thời gian lập KH', value: 'Vài giây' },
-          { label: 'Minh bạch định mức', value: '8 chỉ tiêu' },
-          { label: 'Lưu trữ chuẩn', value: 'JSON chuẩn hóa' },
-          { label: 'Hỗ trợ AI Tessy', value: 'Trực tuyến 24/7' },
-          { label: 'Đa nền tảng', value: 'Web & Desktop' },
-          { label: 'Bảo mật rập', value: 'Cô lập hoàn toàn' },
+          { label: { vi: 'Thời gian lập KH', en: 'Planning time' }, value: { vi: 'Vài giây', en: 'Seconds' } },
+          { label: { vi: 'Minh bạch định mức', en: 'Clear consumption' }, value: { vi: '8 chỉ tiêu', en: '8 metrics' } },
+          { label: { vi: 'Lưu trữ chuẩn', en: 'Storage format' }, value: { vi: 'JSON chuẩn hóa', en: 'Standard JSON' } },
+          { label: { vi: 'Hỗ trợ AI Tessy', en: 'Tessy AI help' }, value: { vi: 'Trực tuyến 24/7', en: 'Online 24/7' } },
+          { label: { vi: 'Đa nền tảng', en: 'Platforms' }, value: 'Web & Desktop' },
+          { label: { vi: 'Bảo mật rập', en: 'Pattern security' }, value: { vi: 'Cô lập hoàn toàn', en: 'Fully isolated' } },
         ],
       },
     ],
   },
   {
     id: 'human-in-loop',
-    badge: 'TRƯỜNG HỢP 3 · KỸ SƯ KHÓA & GIÁC LẠI',
-    title: 'Trường hợp 3 · Kỹ sư rập chỉnh tay, khóa chi tiết & giác lại',
+    badge: { vi: 'TRƯỜNG HỢP 3 · KỸ SƯ KHÓA & GIÁC LẠI', en: 'CASE 3 · ENGINEER LOCKS & RE-NESTS' },
+    title: { vi: 'Trường hợp 3 · Kỹ sư rập chỉnh tay, khóa chi tiết & giác lại', en: 'Case 3 · A pattern engineer adjusts by hand, locks a piece and re-nests' },
     subtitle:
-      'Máy móc tối ưu toán học, nhưng kỹ sư rập mới hiểu lỗi biên vải thực tế. Xem cách kỹ sư kéo giữ vị trí một chi tiết quan trọng rồi để TesseraX tự giác lại toàn bộ phần còn lại.',
+      { vi: 'Máy móc tối ưu toán học, nhưng kỹ sư rập mới hiểu lỗi biên vải thực tế. Xem cách kỹ sư kéo giữ vị trí một chi tiết quan trọng rồi để TesseraX tự giác lại toàn bộ phần còn lại.', en: 'The machine handles the maths, but the pattern engineer knows the real flaws near the fabric edge. See how the engineer fixes one important piece in place and lets TesseraX arrange all the others again.' },
     sampleId: 'dev3-105-pcs',
     directionMode: 'free_180',
     steps: [
       {
-        shortLabel: 'Nạp sơ đồ',
+        shortLabel: { vi: 'Nạp sơ đồ', en: 'Load marker' },
         speaker: 'cad',
-        headline: 'Mở đơn hàng 105 sản phẩm trên bàn cắt nhanh (dev3-105-pcs)',
-        body: 'Đơn hàng 105 sản phẩm cỡ M với hiệu suất BE v6.0 đạt kỷ lục 95,15% — gần sát giới hạn vật lý của mảnh vải.',
+        headline: { vi: 'Mở đơn hàng 105 sản phẩm trên bàn cắt nhanh (dev3-105-pcs)', en: 'Opening a quick order of 105 garments (dev3-105-pcs)' },
+        body: { vi: 'Đơn hàng 105 sản phẩm cỡ M với hiệu suất BE v6.0 đạt kỷ lục 95,15% — gần sát giới hạn vật lý của mảnh vải.', en: 'An order of 105 size M garments, where BE v6.0 reaches a record 95.15% efficiency, close to the physical limit of the fabric.' },
         simStage: 'scan',
         tag: '95.15% RECORD',
-        cardTitle: 'THÔNG SỐ BỘ DỮ LIỆU DEV3-105',
-        cardFootnote: 'Đơn hàng tinh gọn, lý tưởng để trình diễn thao tác chỉnh tay CAD & khóa vị trí tức thì.',
+        cardTitle: { vi: 'THÔNG SỐ BỘ DỮ LIỆU DEV3-105', en: 'DEV3-105 DATASET' },
+        cardFootnote: { vi: 'Đơn hàng tinh gọn, lý tưởng để trình diễn thao tác chỉnh tay CAD & khóa vị trí tức thì.', en: 'A small order, ideal for showing manual CAD edits and instant locking.' },
         metrics: [
-          { label: 'Mã dữ liệu', value: 'dev3-105-pcs.json' },
-          { label: 'Số lượng', value: '105 sp (Cỡ M)' },
-          { label: 'Hiệu suất v6.0', value: '95,15%' },
-          { label: 'Tổng vải dùng', value: '39,41 m' },
-          { label: 'Vải thừa', value: 'Chỉ 1,91 m' },
-          { label: 'Số sơ đồ', value: '1 sơ đồ duy nhất' },
+          { label: { vi: 'Mã dữ liệu', en: 'Dataset' }, value: 'dev3-105-pcs.json' },
+          { label: { vi: 'Số lượng', en: 'Quantity' }, value: { vi: '105 sp (Cỡ M)', en: '105 pcs (size M)' } },
+          { label: { vi: 'Hiệu suất v6.0', en: 'v6.0 efficiency' }, value: { vi: '95,15%', en: '95.15%' } },
+          { label: { vi: 'Tổng vải dùng', en: 'Fabric used' }, value: { vi: '39,41 m', en: '39.41 m' } },
+          { label: { vi: 'Vải thừa', en: 'Wasted fabric' }, value: { vi: 'Chỉ 1,91 m', en: 'Only 1.91 m' } },
+          { label: { vi: 'Số sơ đồ', en: 'Markers' }, value: { vi: '1 sơ đồ duy nhất', en: 'Just 1 marker' } },
         ],
       },
       {
-        shortLabel: 'Khóa mảnh',
+        shortLabel: { vi: 'Khóa mảnh', en: 'Lock a piece' },
         speaker: 'cad',
-        headline: 'Kỹ sư kéo chi tiết tránh lỗi vải & nhấn Khóa (Lock)',
-        body: 'Trên bản vẽ CAD tương tác, kỹ sư chọn chi tiết cần cố định, kéo sang vị trí an toàn (có nam châm tự hút sát biên 20 mm) rồi nhấn biểu tượng Khóa. Chi tiết bị khóa sẽ hiển thị viền đứt nét nổi bật.',
+        headline: { vi: 'Kỹ sư kéo chi tiết tránh lỗi vải & nhấn Khóa (Lock)', en: 'The engineer drags a piece away from a fabric flaw and locks it' },
+        body: { vi: 'Trên bản vẽ CAD tương tác, kỹ sư chọn chi tiết cần cố định, kéo sang vị trí an toàn (có nam châm tự hút sát biên 20 mm) rồi nhấn biểu tượng Khóa. Chi tiết bị khóa sẽ hiển thị viền đứt nét nổi bật.', en: 'In the interactive CAD drawing, the engineer selects the piece, drags it to a safe place (it snaps to edges within 20 mm) and presses the lock icon. A locked piece is shown with a clear dashed outline.' },
         simStage: 'nest',
         tag: 'HUMAN-IN-LOOP',
-        cardTitle: 'THAO TÁC CHỈNH TAY TRÊN CAD VIEWER',
-        cardFootnote: 'Mọi chỉnh sửa đều có Undo (Ctrl+Z) và chế độ Dark Blueprint nhìn cực rõ trên máy chiếu.',
+        cardTitle: { vi: 'THAO TÁC CHỈNH TAY TRÊN CAD VIEWER', en: 'MANUAL EDITS IN THE CAD VIEWER' },
+        cardFootnote: { vi: 'Mọi chỉnh sửa đều có Undo (Ctrl+Z) và chế độ Dark Blueprint nhìn cực rõ trên máy chiếu.', en: 'Every edit can be undone (Ctrl+Z), and the Dark Blueprint view reads clearly on a projector.' },
         metrics: [
-          { label: 'Kéo thả mượt', value: '60fps + Snap 20mm' },
-          { label: 'Khóa vị trí', value: 'Lock / Unlock' },
-          { label: 'Hoàn tác nhanh', value: 'Ctrl + Z' },
-          { label: 'Chế độ nhìn', value: 'Sáng / Blueprint' },
-          { label: 'Phóng to bản vẽ', value: 'Minimap tự hiện' },
-          { label: 'Lọc theo bộ', value: 'Isolate Set' },
+          { label: { vi: 'Kéo thả mượt', en: 'Smooth dragging' }, value: '60fps + Snap 20mm' },
+          { label: { vi: 'Khóa vị trí', en: 'Lock position' }, value: 'Lock / Unlock' },
+          { label: { vi: 'Hoàn tác nhanh', en: 'Quick undo' }, value: 'Ctrl + Z' },
+          { label: { vi: 'Chế độ nhìn', en: 'View mode' }, value: { vi: 'Sáng / Blueprint', en: 'Light / Blueprint' } },
+          { label: { vi: 'Phóng to bản vẽ', en: 'Zooming in' }, value: { vi: 'Minimap tự hiện', en: 'Minimap appears' } },
+          { label: { vi: 'Lọc theo bộ', en: 'Filter by set' }, value: 'Isolate Set' },
         ],
       },
       {
-        shortLabel: 'Giác phần còn lại',
+        shortLabel: { vi: 'Giác phần còn lại', en: 'Re-nest the rest' },
         speaker: 'engine',
-        headline: 'Gọi API /api/renest-locked — Giác lại phần chưa khóa',
-        body: 'TesseraX giữ nguyên tuyệt đối tọa độ các chi tiết kỹ sư đã khóa (dung sai 0,02 mm), sau đó tự động sắp xếp lại toàn bộ các mảnh còn lại xung quanh sao cho gọn nhất.',
+        headline: { vi: 'Gọi API /api/renest-locked — Giác lại phần chưa khóa', en: 'Calling /api/renest-locked to arrange the unlocked pieces again' },
+        body: { vi: 'TesseraX giữ nguyên tuyệt đối tọa độ các chi tiết kỹ sư đã khóa (dung sai 0,02 mm), sau đó tự động sắp xếp lại toàn bộ các mảnh còn lại xung quanh sao cho gọn nhất.', en: 'TesseraX keeps the exact position of the pieces the engineer locked (tolerance 0.02 mm), then arranges all the others around them as compactly as possible.' },
         simStage: 'nest',
         tag: 'RENEST LOCKED',
-        cardTitle: 'KẾT HỢP NGƯỜI & THUẬT TOÁN',
-        cardFootnote: 'Không bao giờ ghi đè quyết định của kỹ sư rập — thuật toán thích nghi quanh phần đã khóa.',
+        cardTitle: { vi: 'KẾT HỢP NGƯỜI & THUẬT TOÁN', en: 'PEOPLE AND ALGORITHM TOGETHER' },
+        cardFootnote: { vi: 'Không bao giờ ghi đè quyết định của kỹ sư rập — thuật toán thích nghi quanh phần đã khóa.', en: 'The engineer’s decision is never overwritten. The algorithm works around the locked pieces.' },
         metrics: [
-          { label: 'API xử lý', value: 'POST /api/renest-locked' },
-          { label: 'Giữ mảnh khóa', value: 'Cố định 100%' },
-          { label: 'Tự xếp phần dư', value: 'Tối ưu chiều dài L' },
-          { label: 'Chống va chạm', value: 'Tránh mảnh khóa' },
-          { label: 'Cập nhật tức thì', value: '8 chỉ tiêu tự tính' },
-          { label: 'Kiểm định lại', value: 'Tự động sau mỗi lần kéo' },
+          { label: { vi: 'API xử lý', en: 'API used' }, value: 'POST /api/renest-locked' },
+          { label: { vi: 'Giữ mảnh khóa', en: 'Locked pieces' }, value: { vi: 'Cố định 100%', en: 'Stay in place' } },
+          { label: { vi: 'Tự xếp phần dư', en: 'Other pieces' }, value: { vi: 'Tối ưu chiều dài L', en: 'Shortest length L' } },
+          { label: { vi: 'Chống va chạm', en: 'Collisions' }, value: { vi: 'Tránh mảnh khóa', en: 'Avoids locked pieces' } },
+          { label: { vi: 'Cập nhật tức thì', en: 'Instant update' }, value: { vi: '8 chỉ tiêu tự tính', en: '8 metrics recalculated' } },
+          { label: { vi: 'Kiểm định lại', en: 'Checked again' }, value: { vi: 'Tự động sau mỗi lần kéo', en: 'After every drag' } },
         ],
       },
       {
-        shortLabel: 'Cắt thử',
+        shortLabel: { vi: 'Cắt thử', en: 'Trial cut' },
         speaker: 'cutter',
-        headline: 'Chạy mô phỏng đầu dao CNC kiểm tra đường cắt cuối',
-        body: 'Trước khi gửi lệnh xuống máy cắt thật, tổ trưởng xem trước mô phỏng đầu dao chạy qua toàn bộ sơ đồ để chắc chắn không có điểm thắt cổ chai.',
+        headline: { vi: 'Chạy mô phỏng đầu dao CNC kiểm tra đường cắt cuối', en: 'Simulating the CNC knife to check the final cut path' },
+        body: { vi: 'Trước khi gửi lệnh xuống máy cắt thật, tổ trưởng xem trước mô phỏng đầu dao chạy qua toàn bộ sơ đồ để chắc chắn không có điểm thắt cổ chai.', en: 'Before sending the job to the real cutter, the team lead watches the simulated knife run through the whole marker to make sure there are no bottlenecks.' },
         simStage: 'cut',
         tag: 'DRY RUN CNC',
-        cardTitle: 'KIỂM TRA ĐƯỜNG DAO TRƯỚC KHI CẮT',
-        cardFootnote: 'Tiết kiệm thời gian chạy thử trên máy cắt thật tại phân xưởng.',
+        cardTitle: { vi: 'KIỂM TRA ĐƯỜNG DAO TRƯỚC KHI CẮT', en: 'KNIFE PATH CHECK BEFORE CUTTING' },
+        cardFootnote: { vi: 'Tiết kiệm thời gian chạy thử trên máy cắt thật tại phân xưởng.', en: 'Saves trial time on the real cutter in the workshop.' },
         metrics: [
-          { label: 'Độ chính xác', value: '0,01 mm' },
-          { label: 'Khe hở thực tế', value: '0,0041 mm' },
-          { label: 'Đường cắt gọn', value: 'Sát biên rập' },
-          { label: 'Trạng thái', value: 'Không va chạm' },
-          { label: 'Xuất SVG', value: '1 chạm tải ngay' },
-          { label: 'Xuất JSON', value: 'Chuẩn {markers, placements}' },
+          { label: { vi: 'Độ chính xác', en: 'Precision' }, value: { vi: '0,01 mm', en: '0.01 mm' } },
+          { label: { vi: 'Khe hở thực tế', en: 'Actual gap' }, value: { vi: '0,0041 mm', en: '0.0041 mm' } },
+          { label: { vi: 'Đường cắt gọn', en: 'Cut line' }, value: { vi: 'Sát biên rập', en: 'Along the pattern edge' } },
+          { label: { vi: 'Trạng thái', en: 'Status' }, value: { vi: 'Không va chạm', en: 'No collisions' } },
+          { label: { vi: 'Xuất SVG', en: 'SVG export' }, value: { vi: '1 chạm tải ngay', en: 'One tap to download' } },
+          { label: { vi: 'Xuất JSON', en: 'JSON export' }, value: { vi: 'Chuẩn {markers, placements}', en: '{markers, placements} format' } },
         ],
       },
       {
-        shortLabel: 'Kiểm định',
+        shortLabel: { vi: 'Kiểm định', en: 'Check' },
         speaker: 'engine',
-        headline: 'Kiểm định 0 lỗi sau chỉnh tay — Sẵn sàng xuất xưởng',
-        body: 'Mọi chỉnh sửa thủ công đều được kiểm tra lại toàn diện trước khi cho phép tải file kết quả chính thức.',
+        headline: { vi: 'Kiểm định 0 lỗi sau chỉnh tay — Sẵn sàng xuất xưởng', en: 'No errors after the manual edits: ready to release' },
+        body: { vi: 'Mọi chỉnh sửa thủ công đều được kiểm tra lại toàn diện trước khi cho phép tải file kết quả chính thức.', en: 'Every manual edit is fully checked again before the final result file can be downloaded.' },
         simStage: 'verify',
         tag: 'VERIFIED',
-        cardTitle: 'KẾT QUẢ KIỂM ĐỊNH SAU CHỈNH TAY',
-        cardFootnote: 'Đạt chuẩn 8/8 tiêu chí sản xuất và xuất file JSON trực tiếp.',
+        cardTitle: { vi: 'KẾT QUẢ KIỂM ĐỊNH SAU CHỈNH TAY', en: 'CHECK AFTER MANUAL EDITS' },
+        cardFootnote: { vi: 'Đạt chuẩn 8/8 tiêu chí sản xuất và xuất file JSON trực tiếp.', en: 'Meets all 8 production criteria and exports the JSON file directly.' },
         metrics: [
-          { label: 'Tiêu chí đạt', value: '8 / 8 tiêu chuẩn' },
-          { label: 'Chồng lấn', value: '0 lỗi' },
-          { label: 'Tràn khổ vải', value: '0 lỗi' },
-          { label: 'Đủ chi tiết', value: '100%' },
-          { label: 'Định dạng JSON', value: 'Hợp lệ' },
-          { label: 'Hiệu suất', value: '95,15%' },
+          { label: { vi: 'Tiêu chí đạt', en: 'Criteria met' }, value: { vi: '8 / 8 tiêu chuẩn', en: '8 / 8 criteria' } },
+          { label: { vi: 'Chồng lấn', en: 'Overlaps' }, value: { vi: '0 lỗi', en: '0 errors' } },
+          { label: { vi: 'Tràn khổ vải', en: 'Past the fabric width' }, value: { vi: '0 lỗi', en: '0 errors' } },
+          { label: { vi: 'Đủ chi tiết', en: 'Pieces complete' }, value: '100%' },
+          { label: { vi: 'Định dạng JSON', en: 'JSON format' }, value: { vi: 'Hợp lệ', en: 'Valid' } },
+          { label: { vi: 'Hiệu suất', en: 'Efficiency' }, value: { vi: '95,15%', en: '95.15%' } },
         ],
       },
       {
-        shortLabel: 'Trải nghiệm',
+        shortLabel: { vi: 'Trải nghiệm', en: 'Try it' },
         speaker: 'director',
-        headline: 'Thử tự tay kéo, khóa & cắt trên chính sơ đồ này!',
-        body: 'Bấm "Mở thật trong Studio" để chuyển thẳng sang bản vẽ CAD và tự tay trải nghiệm kéo thả, xoay 180°, khóa chi tiết và xuất JSON.',
+        headline: { vi: 'Thử tự tay kéo, khóa & cắt trên chính sơ đồ này!', en: 'Drag, lock and cut on this very marker yourself!' },
+        body: { vi: 'Bấm "Mở thật trong Studio" để chuyển thẳng sang bản vẽ CAD và tự tay trải nghiệm kéo thả, xoay 180°, khóa chi tiết và xuất JSON.', en: 'Choose "Open in Studio" to go to the CAD drawing and try dragging, turning 180°, locking pieces and exporting JSON.' },
         simStage: 'verify',
         tag: 'TRY IT LIVE',
-        cardTitle: 'SẴN SÀNG TRẢI NGHIỆM THẬT',
-        cardFootnote: 'Ngoài 11 bộ vòng chung kết, bạn còn có thể mở bất kỳ bộ nào trong kho 1.000 bộ dữ liệu vòng loại!',
+        cardTitle: { vi: 'SẴN SÀNG TRẢI NGHIỆM THẬT', en: 'READY TO TRY FOR REAL' },
+        cardFootnote: { vi: 'Ngoài 11 bộ vòng chung kết, bạn còn có thể mở bất kỳ bộ nào trong kho 1.000 bộ dữ liệu vòng loại!', en: 'Besides the 11 final-round datasets, you can open any of the 1,000 qualifying-round datasets.' },
         metrics: [
-          { label: 'Kho vòng chung kết', value: '11 bộ (84,43% TB)' },
-          { label: 'Kho vòng loại', value: '1.000 bộ (000–999)' },
-          { label: 'Upload JSON riêng', value: 'Hỗ trợ kéo thả' },
-          { label: 'Âm thanh máy cắt', value: 'Đồng bộ Web Audio' },
-          { label: 'Giao diện', value: 'Sáng & Tối (Dark)' },
-          { label: 'Trợ lý Tessy', value: 'Giải đáp mọi lúc' },
+          { label: { vi: 'Kho vòng chung kết', en: 'Final-round library' }, value: { vi: '11 bộ (84,43% TB)', en: '11 sets (84.43% avg)' } },
+          { label: { vi: 'Kho vòng loại', en: 'Qualifying library' }, value: { vi: '1.000 bộ (000–999)', en: '1,000 sets (000–999)' } },
+          { label: { vi: 'Upload JSON riêng', en: 'Your own JSON' }, value: { vi: 'Hỗ trợ kéo thả', en: 'Drag and drop' } },
+          { label: { vi: 'Âm thanh máy cắt', en: 'Cutter sound' }, value: { vi: 'Đồng bộ Web Audio', en: 'Synced Web Audio' } },
+          { label: { vi: 'Giao diện', en: 'Theme' }, value: { vi: 'Sáng & Tối (Dark)', en: 'Light & dark' } },
+          { label: { vi: 'Trợ lý Tessy', en: 'Tessy assistant' }, value: { vi: 'Giải đáp mọi lúc', en: 'Answers any time' } },
         ],
       },
     ],
@@ -470,6 +473,7 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
   onOpenScenarioInStudio,
   onExitDemo,
 }) => {
+  const L = pick(lang);
   const [scenarioIdx, setScenarioIdx] = useState(0);
   const [phase, setPhase] = useState<'intro' | 'playing'>('intro');
   const [stepIdx, setStepIdx] = useState(0);
@@ -530,7 +534,7 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
   const speakerInfo = PERSONAS[step.speaker];
 
   return (
-    <section className="demo-showcase-wrap" aria-label="Trải nghiệm tình huống thực tế TesseraX">
+    <section className="demo-showcase-wrap" aria-label={L('Trải nghiệm tình huống thực tế TesseraX', 'TesseraX factory scenarios')}>
       {/* Scenario Switcher Strip */}
       <div className="demo-scenario-tabs">
         {SCENARIOS.map((sc, i) => (
@@ -546,7 +550,7 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
             }}
           >
             <span className="demo-tab-num">0{i + 1}</span>
-            <span>{sc.title.replace(/^Trường hợp \d+ · /, '')}</span>
+            <span>{say(lang, sc.title).replace(/^.*? · /, '')}</span>
           </button>
         ))}
       </div>
@@ -557,28 +561,28 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
           <div className="demo-intro-top">
             <span className="demo-pill-badge">
               <span className="demo-pill-dot" />
-              {scenario.badge}
+              {say(lang, scenario.badge)}
             </span>
             <button
               type="button"
               className="demo-close-circle"
               onClick={onExitDemo}
-              aria-label="Thoát chế độ Demo"
+              aria-label={L('Quay lại danh sách demo', 'Back to the demo list')}
             >
               ×
             </button>
           </div>
 
-          <h1 className="demo-intro-title">{scenario.title}</h1>
-          <p className="demo-intro-sub">{scenario.subtitle}</p>
+          <h1 className="demo-intro-title">{say(lang, scenario.title)}</h1>
+          <p className="demo-intro-sub">{say(lang, scenario.subtitle)}</p>
 
           <div className="demo-persona-grid">
             {(['director', 'cad', 'cutter', 'engine'] as PersonaId[]).map((pid) => (
               <div key={pid} className="demo-persona-item">
                 <PersonaAvatar id={pid} size={46} />
                 <div>
-                  <div className="demo-persona-name">{PERSONAS[pid].name}</div>
-                  <div className="demo-persona-role">{PERSONAS[pid].role}</div>
+                  <div className="demo-persona-name">{say(lang, PERSONAS[pid].name)}</div>
+                  <div className="demo-persona-role">{say(lang, PERSONAS[pid].role)}</div>
                 </div>
               </div>
             ))}
@@ -621,8 +625,8 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
           <div className="demo-stage-left">
             <div className="demo-machine-bezel">
               <div className="demo-bezel-top">
-                <span className="demo-bezel-time">TesseraX Machine</span>
-                <span className="demo-bezel-pill">{scenario.sampleId}.json</span>
+                <span className="demo-bezel-time">{L('Máy cắt TesseraX', 'TesseraX machine')}</span>
+                <span className="demo-bezel-pill">{`${scenario.sampleId}.json`}</span>
               </div>
               {demoDataset ? (
                 <LiveNestingSimulator
@@ -636,11 +640,11 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
                   onToggleSound={onToggleSound}
                   compact
                   forcedStage={step.simStage}
-                  stageHeadline={`${step.shortLabel} · ${step.tag}`}
+                  stageHeadline={`${say(lang, step.shortLabel)} · ${step.tag}`}
                 />
               ) : (
                 <div style={{ padding: 40, textAlign: 'center', color: 'var(--ink-2)' }}>
-                  Đang nạp mô phỏng bàn cắt…
+                  {L('Đang nạp mô phỏng bàn cắt…', 'Loading the cutting table…')}
                 </div>
               )}
               <div className="demo-bezel-footer">
@@ -668,14 +672,14 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
                   <div
                     key={pid}
                     className={`demo-avatar-chip ${step.speaker === pid ? 'is-speaking' : ''}`}
-                    title={`${PERSONAS[pid].name} · ${PERSONAS[pid].role}`}
+                    title={`${say(lang, PERSONAS[pid].name)} · ${say(lang, PERSONAS[pid].role)}`}
                   >
                     <PersonaAvatar id={pid} size={38} />
                   </div>
                 ))}
               </div>
               <div className="demo-step-counter">
-                BƯỚC {stepIdx + 1}/{scenario.steps.length}
+                {L('BƯỚC', 'STEP')} {stepIdx + 1}/{scenario.steps.length}
               </div>
             </div>
 
@@ -683,7 +687,7 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
             <div className="demo-step-bars" role="tablist">
               {scenario.steps.map((st, idx) => (
                 <button
-                  key={st.shortLabel}
+                  key={idx}
                   type="button"
                   role="tab"
                   aria-selected={idx === stepIdx}
@@ -695,7 +699,7 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
                   }}
                 >
                   <span className="demo-step-seg-line" />
-                  <span className="demo-step-seg-label">{st.shortLabel}</span>
+                  <span className="demo-step-seg-label">{say(lang, st.shortLabel)}</span>
                 </button>
               ))}
             </div>
@@ -705,28 +709,28 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
               <PersonaAvatar id={step.speaker} size={46} />
               <div>
                 <div className="demo-speaker-meta">
-                  {speakerInfo.name} · {speakerInfo.role}
+                  {say(lang, speakerInfo.name)} · {say(lang, speakerInfo.role)}
                 </div>
-                <h2 className="demo-step-headline">{step.headline}</h2>
-                <p className="demo-step-body">{step.body}</p>
+                <h2 className="demo-step-headline">{say(lang, step.headline)}</h2>
+                <p className="demo-step-body">{say(lang, step.body)}</p>
               </div>
             </div>
 
             {/* Structured Telemetry Card (2x3 grid just like Innate's API payload panel) */}
             <div className="demo-telemetry-box">
               <div className="demo-telemetry-head">
-                <span>{step.cardTitle}</span>
+                <span>{say(lang, step.cardTitle)}</span>
                 <span className="demo-telemetry-tag">{step.tag}</span>
               </div>
               <div className="demo-telemetry-grid">
                 {step.metrics.map((m) => (
-                  <div key={m.label} className="demo-telemetry-tile">
-                    <div className="demo-telemetry-label">{m.label}</div>
-                    <div className="demo-telemetry-val">{m.value}</div>
+                  <div key={say('vi', m.label)} className="demo-telemetry-tile">
+                    <div className="demo-telemetry-label">{say(lang, m.label)}</div>
+                    <div className="demo-telemetry-val">{say(lang, m.value)}</div>
                   </div>
                 ))}
               </div>
-              <div className="demo-telemetry-foot">{step.cardFootnote}</div>
+              <div className="demo-telemetry-foot">{say(lang, step.cardFootnote)}</div>
             </div>
 
             {/* Bottom Controls Bar */}

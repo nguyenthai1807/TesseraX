@@ -259,8 +259,8 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             className="nav-circle-btn"
             onClick={onToggleSound}
-            title={soundEnabled ? 'Tắt âm thanh mô phỏng' : 'Bật âm thanh mô phỏng'}
-            aria-label={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
+            title={soundEnabled ? L('Tắt âm thanh mô phỏng', 'Turn simulation sound off') : L('Bật âm thanh mô phỏng', 'Turn simulation sound on')}
+            aria-label={soundEnabled ? L('Tắt âm thanh', 'Turn sound off') : L('Bật âm thanh', 'Turn sound on')}
           >
             {soundEnabled ? (
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -282,8 +282,8 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             className="nav-circle-btn"
             onClick={onToggleTheme}
-            title={theme === 'dark' ? 'Chuyển sang Giao diện Sáng (Light Mode)' : 'Chuyển sang Giao diện Tối (Dark Mode)'}
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? L('Chuyển sang giao diện sáng', 'Switch to light mode') : L('Chuyển sang giao diện tối', 'Switch to dark mode')}
+            aria-label={theme === 'dark' ? L('Chuyển sang giao diện sáng', 'Switch to light mode') : L('Chuyển sang giao diện tối', 'Switch to dark mode')}
           >
             {theme === 'dark' ? (
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -337,7 +337,7 @@ export const Header: React.FC<HeaderProps> = ({
             className={`nav-demo-pill ${activeTab === 'demo' ? 'active' : ''}`}
             onClick={() => go(() => onTabChange('demo'))}
           >
-            Demo
+            {L('Demo', 'Demo')}
           </button>
 
           {/* DeepSeek-style crisp white CTA pill that smoothly glides in when scrolled */}

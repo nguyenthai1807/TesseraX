@@ -501,7 +501,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
         className="mascot-walker-gpu"
         // On work screens Tessy must not cover the drawing or swallow clicks meant for buttons
         style={{
-          display: activeTab === 'cad' && !open ? 'none' : undefined,
+          display: (activeTab === 'cad' || activeTab === 'demo') && !open ? 'none' : undefined,
           pointerEvents: activeTab === 'home' ? undefined : 'none',
         }}
         onClick={toggleChat}
@@ -520,7 +520,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
         />
       </div>
 
-      {showWelcome && !open && (
+      {showWelcome && !open && activeTab !== 'demo' && (
         <div className="mascot-welcome-floating" role="dialog" aria-label={L('Lời chào từ Tessy', 'Welcome from Tessy')}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

@@ -109,7 +109,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               className="btn btn-emerald btn-lg"
               onClick={() => onStartStudio('demo')}
             >
-              ▶ {lang === 'vi' ? 'Xem Demo tình huống' : 'Interactive Demo'}
+              ▶ {lang === 'vi' ? 'Xem demo cắt vải (1 phút)' : 'Watch the cutting demo (1 min)'}
             </button>
             <button
               type="button"

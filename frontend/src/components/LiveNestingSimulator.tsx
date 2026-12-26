@@ -7,6 +7,7 @@ import type {
   UIPlacement,
 } from '../types/cutting';
 import { soundEngine } from '../services/soundEngine';
+import { num } from '../i18n/text';
 
 export type SimStage = 'scan' | 'nest' | 'cut' | 'verify';
 
@@ -794,7 +795,7 @@ export const LiveNestingSimulator: React.FC<LiveNestingSimulatorProps> = ({
   };
 
   return (
-    <section className={`live-sim-card ${compact ? 'is-compact' : ''}`} aria-label="Mô phỏng vận hành máy cắt & giác sơ đồ">
+    <section className={`live-sim-card ${compact ? 'is-compact' : ''}`} aria-label={lang === 'vi' ? 'Mô phỏng vận hành máy cắt & giác sơ đồ' : 'Cutter and layout simulation'}>
       <div className="live-sim-head">
         <div className="live-sim-title-wrap">
           <span className="live-sim-dot" aria-hidden="true" />
@@ -837,10 +838,10 @@ export const LiveNestingSimulator: React.FC<LiveNestingSimulatorProps> = ({
             <strong>{placedCount}</strong> / {totalPieces} {lang === 'vi' ? 'chi tiết' : 'pcs'}
           </span>
           <span>
-            L = <strong>{liveLengthM.toFixed(2)} m</strong>
+            L = <strong>{num(lang, liveLengthM, 2)} m</strong>
           </span>
           <span>
-            {lang === 'vi' ? 'Hiệu suất' : 'Eff'}: <strong>{liveEffPct.toFixed(1)}%</strong>
+            {lang === 'vi' ? 'Hiệu suất' : 'Eff'}: <strong>{num(lang, liveEffPct, 1)}%</strong>
           </span>
           <span>
             W = <strong>{dataset.W} mm</strong>
@@ -878,7 +879,7 @@ export const LiveNestingSimulator: React.FC<LiveNestingSimulatorProps> = ({
               ↺ {lang === 'vi' ? 'Chạy lại' : 'Replay'}
             </button>
 
-            <div className="live-speed-group" aria-label="Tốc độ mô phỏng">
+            <div className="live-speed-group" aria-label={lang === 'vi' ? 'Tốc độ mô phỏng' : 'Simulation speed'}>
               {[0.5, 1, 2, 4].map((sp) => (
                 <button
                   key={sp}
