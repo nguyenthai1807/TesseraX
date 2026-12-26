@@ -1,4 +1,5 @@
 ﻿*.exe
+!marker_solver.exe
 *.o
 *.obj
 __pycache__/

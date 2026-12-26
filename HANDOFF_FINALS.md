@@ -35,7 +35,7 @@ python src/cutting_plan.py dataset/9968.json --mode FREE_180 --time 260 --out o.
 python src/run_all_datasets.py --mode FREE_180 --time 260.0 --version <ver> --prefix <prefix> --note "<note>"
 python src/seed_marker_cache.py
 ```
-`marker_solver.exe` bị `.gitignore` loại trừ (`*.exe`), nên **phải build lại sau khi clone.**
+`marker_solver.exe` đã được commit sẵn trên nhánh này (ngoại lệ `!marker_solver.exe` trong `.gitignore`). Nếu sửa `src/marker_solver.cpp` hoặc máy khác thiếu DLL MinGW (`libgcc_s_seh-1.dll`, `libstdc++-6.dll`, `libwinpthread-1.dll`), build lại bằng lệnh `g++` ở trên.
 
 ---
 
