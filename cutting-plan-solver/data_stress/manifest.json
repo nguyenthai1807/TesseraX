@@ -1,0 +1,305 @@
+[
+ {
+  "file": "w_narrow_V3207-BLUE.json",
+  "group": "W hẹp",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "w_narrow_228.json",
+  "group": "W hẹp",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "w_narrow_9968.json",
+  "group": "W hẹp",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "w_wide_Z80252.json",
+  "group": "W rộng",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "w_wide_PPJ-QJM-002-100CT.json",
+  "group": "W rộng",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "w_exact_piece.json",
+  "group": "W hẹp",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "table_1set_V3207-BLUE.json",
+  "group": "Bàn ngắn",
+  "expect": "valid",
+  "limits": {
+   "max_length": 831
+  }
+ },
+ {
+  "file": "table_2sets_228.json",
+  "group": "Bàn ngắn",
+  "expect": "valid",
+  "limits": {
+   "max_length": 2325
+  }
+ },
+ {
+  "file": "table_1set_44720.json",
+  "group": "Bàn ngắn",
+  "expect": "valid",
+  "limits": {
+   "max_length": 2077
+  }
+ },
+ {
+  "file": "table_2sets_9968.json",
+  "group": "Bàn ngắn",
+  "expect": "valid",
+  "limits": {
+   "max_length": 2276
+  }
+ },
+ {
+  "file": "table_edge_44720.json",
+  "group": "Bàn ngắn",
+  "expect": "either",
+  "limits": {
+   "max_length": 1840
+  }
+ },
+ {
+  "file": "table_edge_V3207.json",
+  "group": "Bàn ngắn",
+  "expect": "either",
+  "limits": {
+   "max_length": 696
+  }
+ },
+ {
+  "file": "table_long_Z80252.json",
+  "group": "Bàn dài",
+  "expect": "valid",
+  "limits": {
+   "max_length": 8213
+  }
+ },
+ {
+  "file": "table_long_54304.json",
+  "group": "Bàn dài",
+  "expect": "valid",
+  "limits": {
+   "max_length": 9985
+  }
+ },
+ {
+  "file": "table_impossible_44720.json",
+  "group": "Không khả thi",
+  "expect": "infeasible",
+  "limits": {
+   "max_length": 1000
+  }
+ },
+ {
+  "file": "table_short_piece_dev3.json",
+  "group": "Không khả thi",
+  "expect": "infeasible",
+  "limits": {
+   "max_length": 1400
+  }
+ },
+ {
+  "file": "w_impossible_V3207.json",
+  "group": "Không khả thi",
+  "expect": "infeasible",
+  "limits": {}
+ },
+ {
+  "file": "order_prime_PPJ.json",
+  "group": "Đơn lẻ/nguyên tố",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "order_prime_skew_IN51.json",
+  "group": "Đơn lẻ/nguyên tố",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "order_tiny_228.json",
+  "group": "Đơn rất nhỏ",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "order_single_282626.json",
+  "group": "Đơn rất nhỏ",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "order_dominant_54304.json",
+  "group": "Một cỡ áp đảo",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "sizes_2_9968.json",
+  "group": "Bộ cỡ lạ",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "sizes_5_custom_54304.json",
+  "group": "Bộ cỡ lạ",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "sizes_7_custom_Z80252.json",
+  "group": "Bộ cỡ lạ",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "mode_per_set_one_way_V3207-BLUE.json",
+  "group": "Chế độ xoay",
+  "expect": "valid",
+  "limits": {
+   "mode": "per_set_one_way"
+  }
+ },
+ {
+  "file": "mode_per_set_one_way_228.json",
+  "group": "Chế độ xoay",
+  "expect": "valid",
+  "limits": {
+   "mode": "per_set_one_way"
+  }
+ },
+ {
+  "file": "mode_all_one_way_V3207-BLUE.json",
+  "group": "Chế độ xoay",
+  "expect": "valid",
+  "limits": {
+   "mode": "all_one_way"
+  }
+ },
+ {
+  "file": "mode_all_one_way_44720.json",
+  "group": "Chế độ xoay",
+  "expect": "valid",
+  "limits": {
+   "mode": "all_one_way"
+  }
+ },
+ {
+  "file": "limit_plies_7_232161.json",
+  "group": "Giới hạn lớp/bộ",
+  "expect": "valid",
+  "limits": {
+   "max_plies": 7
+  }
+ },
+ {
+  "file": "limit_sets_1_V3207.json",
+  "group": "Giới hạn lớp/bộ",
+  "expect": "valid",
+  "limits": {
+   "max_sets": 1
+  }
+ },
+ {
+  "file": "limit_all_Z80252.json",
+  "group": "Giới hạn lớp/bộ",
+  "expect": "valid",
+  "limits": {
+   "max_sets": 3,
+   "max_plies": 50,
+   "max_length": 2081,
+   "mode": "per_set_one_way"
+  }
+ },
+ {
+  "file": "limit_1set_1ply_282626.json",
+  "group": "Giới hạn lớp/bộ",
+  "expect": "valid",
+  "limits": {
+   "max_sets": 1,
+   "max_plies": 1
+  }
+ },
+ {
+  "file": "legacy_set_000268.json",
+  "group": "Hình học bộ cũ",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "legacy_set_000902.json",
+  "group": "Hình học bộ cũ",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "legacy_set_000244.json",
+  "group": "Hình học bộ cũ",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "legacy_set_000536.json",
+  "group": "Hình học bộ cũ",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "legacy_set_000066.json",
+  "group": "Hình học bộ cũ",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "geometry_cw_offset_dev3.json",
+  "group": "Hình học lạ",
+  "expect": "valid",
+  "limits": {}
+ },
+ {
+  "file": "locked_228.json",
+  "group": "Khóa chi tiết",
+  "expect": "locked",
+  "limits": {
+   "locks": 5
+  }
+ },
+ {
+  "file": "locked_9968.json",
+  "group": "Khóa chi tiết",
+  "expect": "locked",
+  "limits": {
+   "locks": 5
+  }
+ },
+ {
+  "file": "fixed_ratio_228.json",
+  "group": "Tỷ lệ cố định",
+  "expect": "ratio",
+  "limits": {
+   "fixed_ratio": {
+    "S": 1,
+    "M": 2,
+    "L": 2,
+    "XL": 1
+   }
+  }
+ }
+]

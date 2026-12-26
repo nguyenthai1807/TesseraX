@@ -10,21 +10,21 @@ export interface SampleItem {
   label: string;
   file: string;
   meta: LocalText;
-  v6EffPct?: number;
+  optimalEffPct?: number;
 }
 
 export const OFFICIAL_SAMPLES: SampleItem[] = [
-  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: { vi: 'Khổ 1500 mm · 965 áo (S–XL)', en: 'W=1500 mm · 965 pcs (S–XL)' }, v6EffPct: 86.25 },
-  { id: '228', label: '228.json', file: '/samples/228.json', meta: { vi: 'Khổ 1500 mm · 810 áo (S–XL)', en: 'W=1500 mm · 810 pcs (S–XL)' }, v6EffPct: 82.63 },
-  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: { vi: 'Khổ 1390 mm · 860 áo (S–XL)', en: 'W=1390 mm · 860 pcs (S–XL)' }, v6EffPct: 83.51 },
-  { id: 'dev3-105-pcs', label: 'dev3-105-pcs.json', file: '/samples/dev3-105-pcs.json', meta: { vi: 'Khổ 1500 mm · 105 áo', en: 'W=1500 mm · 105 pcs' }, v6EffPct: 96.21 },
-  { id: '282626', label: '282626.json', file: '/samples/282626.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, v6EffPct: 89.77 },
-  { id: 'Z80252', label: 'Z80252.json', file: '/samples/Z80252.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, v6EffPct: 90.28 },
-  { id: '44720', label: '44720.json', file: '/samples/44720.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, v6EffPct: 88.74 },
-  { id: 'IN51', label: 'IN51.json', file: '/samples/IN51.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, v6EffPct: 86.76 },
-  { id: '232161', label: '232161.json', file: '/samples/232161.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, v6EffPct: 87.01 },
-  { id: '54304', label: '54304.json', file: '/samples/54304.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, v6EffPct: 88.03 },
-  { id: 'V3207-BLUE', label: 'V3207-BLUE.json', file: '/samples/V3207-BLUE.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, v6EffPct: 85.03 },
+  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: { vi: 'Khổ 1500 mm · 965 áo (S–XL)', en: 'W=1500 mm · 965 pcs (S–XL)' }, optimalEffPct: 86.74 },
+  { id: '228', label: '228.json', file: '/samples/228.json', meta: { vi: 'Khổ 1500 mm · 810 áo (S–XL)', en: 'W=1500 mm · 810 pcs (S–XL)' }, optimalEffPct: 86.48 },
+  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: { vi: 'Khổ 1390 mm · 860 áo (S–XL)', en: 'W=1390 mm · 860 pcs (S–XL)' }, optimalEffPct: 83.58 },
+  { id: 'dev3-105-pcs', label: 'dev3-105-pcs.json', file: '/samples/dev3-105-pcs.json', meta: { vi: 'Khổ 1500 mm · 105 áo', en: 'W=1500 mm · 105 pcs' }, optimalEffPct: 95.15 },
+  { id: '282626', label: '282626.json', file: '/samples/282626.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 90.34 },
+  { id: 'Z80252', label: 'Z80252.json', file: '/samples/Z80252.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 90.64 },
+  { id: '44720', label: '44720.json', file: '/samples/44720.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 89.58 },
+  { id: 'IN51', label: 'IN51.json', file: '/samples/IN51.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 89.12 },
+  { id: '232161', label: '232161.json', file: '/samples/232161.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 86.44 },
+  { id: '54304', label: '54304.json', file: '/samples/54304.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 87.77 },
+  { id: 'V3207-BLUE', label: 'V3207-BLUE.json', file: '/samples/V3207-BLUE.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 86.35 },
 ];
 
 interface OrderInputPanelProps {

@@ -34,7 +34,7 @@ const PERSONAS: Record<PersonaId, { name: Text; role: Text }> = {
   director: { name: { vi: 'Nguyễn Minh Quân', en: 'Nguyen Minh Quan' }, role: { vi: 'Giám đốc sản xuất', en: 'Production director' } },
   cad: { name: { vi: 'Trần Thảo Vy', en: 'Tran Thao Vy' }, role: { vi: 'Kỹ sư giác sơ đồ CAD', en: 'CAD marker engineer' } },
   cutter: { name: { vi: 'Lê Hoàng Nam', en: 'Le Hoang Nam' }, role: { vi: 'Tổ trưởng phòng cắt', en: 'Cutting room lead' } },
-  engine: { name: 'TesseraX Engine v6.0', role: { vi: 'Hệ thống tự động hóa', en: 'Automation system' } },
+  engine: { name: 'TesseraX Cutting-Plan Solver', role: { vi: 'Hệ thống tự động hóa', en: 'Automation system' } },
 };
 
 const SCENARIOS: DemoScenario[] = [
@@ -89,7 +89,7 @@ const SCENARIOS: DemoScenario[] = [
         headline: { vi: 'Thử xoay 0°/180° và lồng ghép chi tiết kín khe hở', en: 'Testing 0°/180° Turns to Fit Tight Fabric Gaps' },
         body: { vi: 'Thay vì xếp thủ công rời rạc, hệ thống TesseraX liên tục thử đảo chiều 180° các chi tiết nhỏ như cổ áo, măng-séc để lồng khít vào các khoảng trống tự nhiên quanh thân áo.', en: 'Instead of manual trial and error, TesseraX continuously evaluates 180° turns of smaller parts like collars and cuffs to fit tightly into natural gaps around body panels.' },
         simStage: 'nest',
-        tag: 'SPARROW V6.0',
+        tag: 'TESSERAX SOLVER',
         cardTitle: { vi: 'HOẠT ĐỘNG ĐỘNG CƠ GIÁC SƠ ĐỒ', en: 'LAYOUT ENGINE AT WORK' },
         cardFootnote: { vi: 'Góc xoay chỉ giới hạn 0° và 180° đúng canh sợi dệt dọc — tuyệt đối không xoay chéo làm biến dạng áo.', en: 'Only 0° and 180° are allowed, along the lengthwise grain. Pieces are never turned at a slant, which would distort the garment.' },
         metrics: [
@@ -109,13 +109,13 @@ const SCENARIOS: DemoScenario[] = [
         simStage: 'nest',
         tag: 'MULTI-PLAN',
         cardTitle: { vi: 'SO SÁNH PHƯƠNG ÁN CẮT TỐI ƯU', en: 'CUTTING PLAN COMPARISON' },
-        cardFootnote: { vi: 'Phương án BE v6.0 đạt 81,56% hiệu suất tổng, tiết kiệm hơn 70 m vải so với giác đơn cỡ truyền thống.', en: 'The BE v6.0 plan reaches 81.56% overall efficiency and saves more than 70 m of fabric compared with traditional single-size markers.' },
+        cardFootnote: { vi: 'Thuật toán TesseraX đạt 86,48% hiệu suất tổng, tiết kiệm hơn 100 m vải so với giác đơn cỡ truyền thống.', en: 'The TesseraX solver reaches 86.48% overall efficiency and saves more than 100 m of fabric compared with traditional single-size markers.' },
         metrics: [
-          { label: { vi: 'PA tối ưu nhất', en: 'Best plan' }, value: { vi: '81,56% hiệu suất', en: '81.56% efficiency' } },
-          { label: { vi: 'Tổng vải tiêu hao', en: 'Total fabric used' }, value: { vi: '735,17 m', en: '735.17 m' } },
-          { label: { vi: 'Định mức TB', en: 'Average consumption' }, value: { vi: '0,908 m / áo', en: '0.908 m / shirt' } },
+          { label: { vi: 'PA tối ưu nhất', en: 'Best plan' }, value: { vi: '86,48% hiệu suất', en: '86.48% efficiency' } },
+          { label: { vi: 'Tổng vải tiêu hao', en: 'Total fabric used' }, value: { vi: '693,34 m', en: '693.34 m' } },
+          { label: { vi: 'Định mức TB', en: 'Average consumption' }, value: { vi: '0,856 m / áo', en: '0.856 m / shirt' } },
           { label: { vi: 'Số sơ đồ cần vẽ', en: 'Markers to draw' }, value: { vi: '3 sơ đồ', en: '3 markers' } },
-          { label: { vi: 'Số bàn trải vải', en: 'Fabric spreads' }, value: { vi: '4 bàn trải', en: '4 spreads' } },
+          { label: { vi: 'Số bàn trải vải', en: 'Fabric spreads' }, value: { vi: '3 bàn trải', en: '3 spreads' } },
           { label: { vi: 'Sai lệch đơn hàng', en: 'Order difference' }, value: { vi: '0 sản phẩm', en: '0 garments' } },
         ],
       },
@@ -199,7 +199,7 @@ const SCENARIOS: DemoScenario[] = [
           { label: { vi: 'Cảnh báo sai hướng', en: 'Wrong-way warning' }, value: { vi: 'Kiểm tra tự động', en: 'Automatic check' } },
           { label: { vi: 'Chống lật gương', en: 'No mirroring' }, value: { vi: 'Tuyệt đối', en: 'Always' } },
           { label: { vi: 'Số phương án', en: 'Plans' }, value: { vi: '≥ 3 phương án', en: '≥ 3 plans' } },
-          { label: { vi: 'Hiệu suất v6.0', en: 'v6.0 efficiency' }, value: { vi: '84,31% (Free)', en: '84.31% (Free)' } },
+          { label: { vi: 'Hiệu suất tối ưu', en: 'Optimal efficiency' }, value: { vi: '86,74% (Tự do)', en: '86.74% (Free)' } },
         ],
       },
       {
@@ -289,7 +289,7 @@ const SCENARIOS: DemoScenario[] = [
         shortLabel: { vi: 'Nạp sơ đồ', en: 'Load marker' },
         speaker: 'cad',
         headline: { vi: 'Mở đơn hàng 105 sản phẩm trên bàn cắt nhanh (dev3-105-pcs)', en: 'Opening a quick order of 105 garments (dev3-105-pcs)' },
-        body: { vi: 'Đơn hàng 105 sản phẩm cỡ M với hiệu suất BE v6.0 đạt kỷ lục 95,15% — gần sát giới hạn vật lý của mảnh vải.', en: 'An order of 105 size M garments, where BE v6.0 reaches a record 95.15% efficiency, close to the physical limit of the fabric.' },
+        body: { vi: 'Đơn hàng 105 sản phẩm cỡ M với hiệu suất thuật toán TesseraX đạt kỷ lục 95,15% — gần sát giới hạn vật lý của mảnh vải.', en: 'An order of 105 size M garments, where the TesseraX solver reaches a record 95.15% efficiency, close to the physical limit of the fabric.' },
         simStage: 'scan',
         tag: '95.15% RECORD',
         cardTitle: { vi: 'THÔNG SỐ BỘ DỮ LIỆU DEV3-105', en: 'DEV3-105 DATASET' },
@@ -297,7 +297,7 @@ const SCENARIOS: DemoScenario[] = [
         metrics: [
           { label: { vi: 'Mã dữ liệu', en: 'Dataset' }, value: 'dev3-105-pcs.json' },
           { label: { vi: 'Số lượng', en: 'Quantity' }, value: { vi: '105 sp (Cỡ M)', en: '105 pcs (size M)' } },
-          { label: { vi: 'Hiệu suất v6.0', en: 'v6.0 efficiency' }, value: { vi: '95,15%', en: '95.15%' } },
+          { label: { vi: 'Hiệu suất tối ưu', en: 'Optimal efficiency' }, value: { vi: '95,15%', en: '95.15%' } },
           { label: { vi: 'Tổng vải dùng', en: 'Fabric used' }, value: { vi: '39,41 m', en: '39.41 m' } },
           { label: { vi: 'Vải thừa', en: 'Wasted fabric' }, value: { vi: 'Chỉ 1,91 m', en: 'Only 1.91 m' } },
           { label: { vi: 'Số sơ đồ', en: 'Markers' }, value: { vi: '1 sơ đồ duy nhất', en: 'Just 1 marker' } },
@@ -385,7 +385,7 @@ const SCENARIOS: DemoScenario[] = [
         cardTitle: { vi: 'SẴN SÀNG TRẢI NGHIỆM THẬT', en: 'READY TO TRY FOR REAL' },
         cardFootnote: { vi: 'Ngoài 11 bộ vòng chung kết, bạn còn có thể mở bất kỳ bộ nào trong kho 1.000 bộ dữ liệu vòng loại!', en: 'Besides the 11 final-round datasets, you can open any of the 1,000 qualifying-round datasets.' },
         metrics: [
-          { label: { vi: 'Kho vòng chung kết', en: 'Final-round library' }, value: { vi: '11 bộ (84,43% TB)', en: '11 sets (84.43% avg)' } },
+          { label: { vi: 'Kho vòng chung kết', en: 'Final-round library' }, value: { vi: '11 bộ (87,35% TB)', en: '11 sets (87.35% avg)' } },
           { label: { vi: 'Kho vòng loại', en: 'Qualifying library' }, value: { vi: '1.000 bộ (000–999)', en: '1,000 sets (000–999)' } },
           { label: { vi: 'Upload JSON riêng', en: 'Your own JSON' }, value: { vi: 'Hỗ trợ kéo thả', en: 'Drag and drop' } },
           { label: { vi: 'Âm thanh máy cắt', en: 'Cutter sound' }, value: { vi: 'Đồng bộ Web Audio', en: 'Synced Web Audio' } },

@@ -435,7 +435,7 @@ export const App: React.FC = () => {
     ds: InputDataset,
     cons: PlanConstraints,
     launchSim = true,
-    precomputedV6?: { output: OutputJson; label: string } | null,
+    precomputedPlan?: { output: OutputJson; label: string } | null,
     notifyStatus = true,
     labelName?: string
   ) => {
@@ -466,7 +466,7 @@ export const App: React.FC = () => {
         useRemoteApi && backend.connected,
         job.signal,
         undefined,
-        precomputedV6
+        precomputedPlan
       );
       if (job.signal.aborted) return;
       cancelPack();
@@ -526,7 +526,7 @@ export const App: React.FC = () => {
     name: string,
     autoSolve: boolean,
     launchSim = true,
-    precomputedV6?: { output: OutputJson; label: string } | null,
+    precomputedPlan?: { output: OutputJson; label: string } | null,
     notifyStatus = true
   ) => {
     const parsed = parseAndValidateJson(raw);
@@ -552,7 +552,7 @@ export const App: React.FC = () => {
     }
 
     const pre =
-      precomputedV6 ??
+      precomputedPlan ??
       (parsed.verifiedOutput
         ? { output: parsed.verifiedOutput, label: 'Verified Qualifying Layout' }
         : null);
@@ -566,8 +566,8 @@ export const App: React.FC = () => {
     try {
       const bundle = await fetchFinalDatasetBundle(sample.id);
       if (request !== loadRequest.current) return;
-      const pre = bundle.v6Output
-        ? { output: bundle.v6Output, label: bundle.v6BestName || 'BE v6.0 Optimal' }
+      const pre = bundle.cachedOutput
+        ? { output: bundle.cachedOutput, label: bundle.bestPlanName || 'TesseraX Optimal' }
         : null;
       await openDataset(bundle.dataset, sample.label, autoSolve, launchSim, pre, launchSim);
     } catch (err) {

@@ -28,7 +28,7 @@ export interface BackendHealth {
   qualifyingCount?: number;
 }
 
-export interface FinalV6Record {
+export interface FinalBenchmarkRecord {
   dataset: string;
   valid: boolean;
   best_plan: string;
@@ -42,7 +42,7 @@ export interface FinalV6Record {
   elapsed_sec: number;
 }
 
-export interface FinalV6Report {
+export interface FinalBenchmarkReport {
   version: string;
   rotation_mode: string;
   valid_count: number;
@@ -50,7 +50,7 @@ export interface FinalV6Report {
   global_efficiency_pct: number;
   mean_efficiency_pct: number;
   total_fabric_m: number;
-  records: FinalV6Record[];
+  records: FinalBenchmarkRecord[];
 }
 
 export interface QualifyingRecord {
@@ -88,7 +88,7 @@ export async function checkBackendHealth(baseUrl = DEFAULT_API_BASE): Promise<Ba
       if (data.status === 'ok') {
         return {
           connected: true,
-          engineLabel: data.engine || 'BE v6.0 Sparrow',
+          engineLabel: data.engine || 'TesseraX Cutting-Plan Solver',
           baseUrl,
           solverExists: Boolean(data.solver_exists),
           qualifyingCount: typeof data.qualifying_count === 'number' ? data.qualifying_count : 1000,
@@ -96,7 +96,7 @@ export async function checkBackendHealth(baseUrl = DEFAULT_API_BASE): Promise<Ba
       }
     }
   } catch {
-    // Expected when running standalone without BE v6.0 FastAPI online
+    // Expected when running standalone without TesseraX Solver API online
   }
   return {
     connected: false,
@@ -142,7 +142,7 @@ function inferPlacementPose(
   return { rotation: 0, tx: round3(tx0), ty: round3(ty0) };
 }
 
-/** Convert raw OutputJson placements from BE v6.0 or Qualifying JSON into rich UIPlacement objects */
+/** Convert raw OutputJson placements from the Cutting-Plan Solver or Qualifying JSON into rich UIPlacement objects */
 export function buildOptionsFromOutputJson(
   dataset: InputDataset,
   constraints: PlanConstraints,
@@ -246,32 +246,32 @@ export function buildOptionsFromOutputJson(
   };
 }
 
-/** Load Final Round v6.0 benchmark report (tries BE first, falls back to bundled /samples/final_v6_report.json) */
-export async function fetchFinalV6Report(baseUrl = DEFAULT_API_BASE): Promise<FinalV6Report | null> {
+/** Load Final Round benchmark report (tries Solver API first, falls back to bundled static report) */
+export async function fetchFinalBenchmarkReport(baseUrl = DEFAULT_API_BASE): Promise<FinalBenchmarkReport | null> {
   try {
     const res = await fetch(`${baseUrl}/api/final/index`, { signal: AbortSignal.timeout(2000) });
-    if (res.ok) return (await res.json()) as FinalV6Report;
+    if (res.ok) return (await res.json()) as FinalBenchmarkReport;
   } catch {
     // fallback to static bundled report
   }
   try {
     const res = await fetch('/samples/final_v6_report.json');
-    if (res.ok) return (await res.json()) as FinalV6Report;
+    if (res.ok) return (await res.json()) as FinalBenchmarkReport;
   } catch {
     // ignore
   }
   return null;
 }
 
-/** Fetch a Final Round dataset along with its precomputed BE v6.0 verified solution when available */
+/** Fetch a Final Round dataset along with its precomputed verified solution when available */
 export async function fetchFinalDatasetBundle(
   datasetId: string,
   baseUrl = DEFAULT_API_BASE
 ): Promise<{
   dataset: InputDataset;
-  v6Output: OutputJson | null;
-  v6BestName?: string;
-  v6EffPct?: number;
+  cachedOutput: OutputJson | null;
+  bestPlanName?: string;
+  bestEffPct?: number;
 }> {
   const clean = datasetId.replace(/\.json$/i, '');
   try {
@@ -280,13 +280,15 @@ export async function fetchFinalDatasetBundle(
     });
     if (res.ok) {
       const data = await res.json();
-      const bestIdx = data.v6_summary?.best_plan_index ?? 0;
-      const bestPlan = data.v6_summary?.plans?.[bestIdx];
+      const summary = data.summary ?? data.v6_summary;
+      const resultJson = data.result_json ?? data.v6_result_json;
+      const bestIdx = summary?.best_plan_index ?? 0;
+      const bestPlan = summary?.plans?.[bestIdx];
       return {
         dataset: data.dataset as InputDataset,
-        v6Output: (data.v6_result_json as OutputJson) ?? null,
-        v6BestName: bestPlan?.strategy_name || bestPlan?.plan_id || 'BE v6.0 InnerBit+SDF Sparrow',
-        v6EffPct: bestPlan?.metrics?.overall_efficiency_pct,
+        cachedOutput: (resultJson as OutputJson) ?? null,
+        bestPlanName: bestPlan?.strategy_name || bestPlan?.plan_id || 'TesseraX Cutting-Plan Solver',
+        bestEffPct: bestPlan?.metrics?.overall_efficiency_pct,
       };
     }
   } catch {
@@ -295,7 +297,7 @@ export async function fetchFinalDatasetBundle(
   const res = await fetch(`/samples/${encodeURIComponent(clean)}.json`);
   if (!res.ok) throw new LocalError({ vi: `Không tải được bộ dữ liệu ${clean}.json`, en: `The dataset ${clean}.json could not be loaded` });
   const dataset = (await res.json()) as InputDataset;
-  return { dataset, v6Output: null };
+  return { dataset, cachedOutput: null };
 }
 
 /** Load index of all 1,000 Qualifying Round datasets (set_000000 .. set_000999) */
@@ -343,8 +345,8 @@ export async function fetchQualifyingSet(
   });
   if (!res.ok) {
     throw new LocalError({
-      vi: `Không tải được bộ vòng loại set_${String(sid).padStart(6, '0')}.json (hãy đảm bảo BE API v6.0 đang chạy tại ${baseUrl}).`,
-      en: `The qualifying set set_${String(sid).padStart(6, '0')}.json could not be loaded (make sure BE API v6.0 is running at ${baseUrl}).`,
+      vi: `Không tải được bộ vòng loại set_${String(sid).padStart(6, '0')}.json (hãy đảm bảo máy chủ TesseraX Solver đang chạy tại ${baseUrl}).`,
+      en: `The qualifying set set_${String(sid).padStart(6, '0')}.json could not be loaded (make sure the TesseraX Solver API is running at ${baseUrl}).`,
     });
   }
   const data = await res.json();
@@ -358,9 +360,8 @@ export async function fetchQualifyingSet(
 }
 
 /**
- * Solves the full Cutting Plan (>= 3 options).
- * Calls BE v6.0 FastAPI (POST /api/plan) when enabled & connected,
- * adapting its multi-plan response cleanly into CuttingPlanOption[],
+ * Solves the full Cutting Plan using the latest TesseraX Cutting-Plan Solver API (POST /api/plan)
+ * when enabled & connected, adapting its optimal response cleanly into CuttingPlanOption[],
  * and transparently falls back to the local multi-worker exact engine if unavailable.
  */
 export async function solveCuttingPlan(
@@ -369,13 +370,12 @@ export async function solveCuttingPlan(
   useRemoteApi: boolean,
   signal?: AbortSignal,
   baseUrl = DEFAULT_API_BASE,
-  precomputedV6?: { output: OutputJson; label: string } | null
-): Promise<{ options: CuttingPlanOption[]; source: 'remote' | 'local' | 'v6_cache' }> {
+  precomputedPlan?: { output: OutputJson; label: string } | null
+): Promise<{ options: CuttingPlanOption[]; source: 'remote' | 'local' | 'solver_cache' }> {
   const t0 = performance.now();
 
-  // If we have a verified precomputed BE v6.0 solution for unconstrained FREE_180, include it alongside local comparative options so judges see both the 84.43% BE v6.0 optimum AND >= 3 comparative plans instantly!
   const canUsePrecomputed =
-    !!precomputedV6 &&
+    !!precomputedPlan &&
     constraints.maxLayers === null &&
     constraints.maxSetsPerMarker === null &&
     constraints.maxMarkerLengthMm === null &&
@@ -437,11 +437,11 @@ export async function solveCuttingPlan(
     }
   }
 
-  if (canUsePrecomputed && precomputedV6) {
+  if (canUsePrecomputed && precomputedPlan) {
     const optimal = buildOptionsFromOutputJson(
       dataset,
       { ...constraints, directionMode: 'free_180' },
-      precomputedV6.output,
+      precomputedPlan.output,
       'tesserax_optimal',
       { vi: 'Phương án tối ưu TesseraX', en: 'TesseraX Optimal Plan' },
       'TesseraX Optimal Engine',
@@ -452,7 +452,7 @@ export async function solveCuttingPlan(
       performance.now() - t0,
       true
     );
-    return { options: [optimal], source: 'v6_cache' };
+    return { options: [optimal], source: 'solver_cache' };
   }
 
   // Fallback when offline: run local solver and keep ONLY the single best plan
@@ -468,7 +468,7 @@ export async function solveCuttingPlan(
   return { options: bestLocal, source: 'local' };
 }
 
-/** Remote BE v6.0 locked re-nesting helper (POST /api/renest-locked) */
+/** Remote Cutting-Plan Solver locked re-nesting helper (POST /api/renest-locked) */
 export async function renestLockedRemote(
   dataset: InputDataset,
   marker: MarkerSummary,
