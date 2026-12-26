@@ -113,19 +113,24 @@ class ValidateRequest(BaseModel):
 def health():
     return {
         "status": "ok",
-        "version": "6.0.0",
-        "engine": "TesseraX BE v6.0 (InnerBit+SDF Sparrow)",
+        "version": "9.0.0",
+        "engine": "TesseraX BE v9.0-turbo (85.76% Global, <10s)",
         "solver_exists": os.path.exists(SOLVER_BIN),
         "qualifying_count": len(_load_qualifying_index()),
-        "final_report_exists": (OUTPUTS_DIR / "v6_full_all11_report.json").is_file(),
+        "final_report_exists": (
+            (OUTPUTS_DIR / "v9_fast_all11_report.json").is_file()
+            or (OUTPUTS_DIR / "v6_full_all11_report.json").is_file()
+        ),
     }
 
 
 @app.get("/api/final/index")
 def api_final_index():
-    report_path = OUTPUTS_DIR / "v6_full_all11_report.json"
+    report_path = OUTPUTS_DIR / "v9_fast_all11_report.json"
     if not report_path.is_file():
-        raise HTTPException(status_code=404, detail="Final v6 report not found")
+        report_path = OUTPUTS_DIR / "v6_full_all11_report.json"
+    if not report_path.is_file():
+        raise HTTPException(status_code=404, detail="Final report not found")
     with report_path.open("r", encoding="utf-8") as f:
         return json.load(f)
 
@@ -147,8 +152,12 @@ def api_final_dataset(dataset_id: str):
 
     summary = None
     result_json = None
-    sum_path = OUTPUTS_DIR / f"v6_full_{clean}_summary.json"
-    out_path = OUTPUTS_DIR / f"v6_full_{clean}_out.json"
+    sum_path = OUTPUTS_DIR / f"v9_fast_{clean}_summary.json"
+    if not sum_path.is_file():
+        sum_path = OUTPUTS_DIR / f"v6_full_{clean}_summary.json"
+    out_path = OUTPUTS_DIR / f"v9_fast_{clean}_out.json"
+    if not out_path.is_file():
+        out_path = OUTPUTS_DIR / f"v6_full_{clean}_out.json"
     if sum_path.is_file():
         with sum_path.open("r", encoding="utf-8") as f:
             summary = json.load(f)
