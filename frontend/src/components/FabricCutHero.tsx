@@ -215,6 +215,8 @@ export const FabricCutHero: React.FC = () => {
     let cycleStart = performance.now();
     const CYCLE_MS = 9000;
     let rafId = 0;
+    let inView = true;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     const render = (now: number) => {
       const elapsed = now - cycleStart;
@@ -365,8 +367,35 @@ export const FabricCutHero: React.FC = () => {
       rafId = window.requestAnimationFrame(render);
     };
 
-    rafId = window.requestAnimationFrame(render);
-    return () => window.cancelAnimationFrame(rafId);
+    const syncAnimation = () => {
+      window.cancelAnimationFrame(rafId);
+      if (motion.matches) {
+        if (img.complete && img.naturalWidth > 0) {
+          ctx.clearRect(0, 0, CW, CH);
+          ctx.drawImage(img, PAD, PAD, W, H);
+        }
+        return;
+      }
+      if (document.hidden || !inView) return;
+      cycleStart = performance.now();
+      rafId = window.requestAnimationFrame(render);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      syncAnimation();
+    });
+    observer.observe(canvas);
+    img.addEventListener('load', syncAnimation);
+    motion.addEventListener('change', syncAnimation);
+    document.addEventListener('visibilitychange', syncAnimation);
+    syncAnimation();
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer.disconnect();
+      img.removeEventListener('load', syncAnimation);
+      motion.removeEventListener('change', syncAnimation);
+      document.removeEventListener('visibilitychange', syncAnimation);
+    };
   }, []);
 
   return (

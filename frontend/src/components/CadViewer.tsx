@@ -25,6 +25,7 @@ interface CadViewerProps {
   onRelayoutRemaining: (markerId: number, lockedPlacements: UIPlacement[]) => void;
   onResetMarker: (markerId: number) => void;
   onDownloadSvg: (svgEl: SVGSVGElement | null, markerId: number) => void;
+  onAskVerification: () => void;
 }
 
 export const SIZE_STROKE: Record<string, string> = {
@@ -54,6 +55,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
   onRelayoutRemaining,
   onResetMarker,
   onDownloadSvg,
+  onAskVerification,
 }) => {
   const t = DICT[lang];
   const pan=useRef<number[]|null>(null);
@@ -238,9 +240,15 @@ export const CadViewer: React.FC<CadViewerProps> = ({
             x = 0 → {marker.lengthM.toFixed(3)} m ({marker.lengthMm.toFixed(1)} mm)
           </span>
           <span className="badge badge-pass">{lang==='vi'?'Hiệu suất':'Efficiency'} {marker.efficiencyPct.toFixed(2)}%</span>
-          <span className="badge badge-navy">{lang==='vi'?'Đã khóa':'Locked'} {lockedCount}</span>
         </div>
       </div>
+
+      <details className="cad-extra-stats">
+        <summary>{lang === 'vi' ? 'Thông tin sơ đồ & bộ lọc' : 'Marker details & filters'}</summary>
+        <span className="badge badge-navy">{lang==='vi'?'Đã khóa':'Locked'} {lockedCount}</span>
+        <span className="badge badge-navy">W = {dataset.W} mm</span>
+        <span className="badge badge-navy">{marker.placements.length} {lang === 'vi' ? 'chi tiết' : 'pieces'}</span>
+      </details>
 
       {/* Marker selector + CAD Controls */}
       <div className="cad-toolbar">
@@ -321,6 +329,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
       {/* Live Verification Alert Banner */}
       {markerErrors.length > 0 ? (
         <div
+          className="cad-verification"
           style={{
             marginBottom: 10,
             padding: '10px 12px',
@@ -340,9 +349,13 @@ export const CadViewer: React.FC<CadViewerProps> = ({
               <li key={i}>{err.message}</li>
             ))}
           </ul>
+          <button type="button" className="btn btn-sm" onClick={onAskVerification}>
+            {lang === 'vi' ? 'Hỏi Tessy cách xử lý' : 'Ask Tessy for help'}
+          </button>
         </div>
       ) : (
         <div
+          className="cad-verification"
           style={{
             marginBottom: 10,
             padding: '8px 12px',
@@ -379,6 +392,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
       {/* Selected piece inspector bar */}
       {selectedPiece && (
         <div
+          className="cad-selection"
           style={{
             marginBottom: 10,
             padding: '8px 12px',

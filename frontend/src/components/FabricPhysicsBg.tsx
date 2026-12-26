@@ -187,10 +187,24 @@ export const FabricPhysicsBg: React.FC = () => {
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const syncAnimation = () => {
+      window.cancelAnimationFrame(rafId);
+      if (motion.matches || document.hidden) {
+        ctx.clearRect(0, 0, vw, vh);
+        swatches.forEach(drawSwatch);
+        return;
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    syncAnimation();
+    motion.addEventListener('change', syncAnimation);
+    document.addEventListener('visibilitychange', syncAnimation);
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      motion.removeEventListener('change', syncAnimation);
+      document.removeEventListener('visibilitychange', syncAnimation);
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerleave', onLeave);

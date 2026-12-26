@@ -12,6 +12,9 @@ interface ChatSlotProps {
   activeTab: ActiveTab;
   directionMode: DirectionMode;
   verification: VerificationReport | null;
+  hasResults: boolean;
+  uploadError?: string | null;
+  helpRequest?: { id: number; code?: 'BAD_FILE' | 'MISSING_PIECE' | 'OVERLAP' | 'OUT_OF_FABRIC'; question?: string } | null;
   onNavigate?: (tab: ActiveTab) => void;
 }
 
@@ -181,9 +184,9 @@ const DenimMascotFigure: React.FC<{
   );
 };
 
-function mapTabToScreen(tab: ActiveTab): Screen {
+function mapTabToScreen(tab: ActiveTab, hasResults = false): Screen {
   if (tab === 'cad') return 'so-do';
-  if (tab === 'export') return 'ke-hoach';
+  if (tab === 'export' || (tab === 'plan' && hasResults)) return 'ke-hoach';
   return 'nhap-don';
 }
 
@@ -198,6 +201,9 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
   activeTab,
   directionMode,
   verification,
+  hasResults,
+  uploadError,
+  helpRequest,
   onNavigate,
 }) => {
   const t = DICT[lang];
@@ -233,7 +239,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
     if (!host) return;
 
     const el = document.createElement('tx-chat') as TxChat;
-    el.screen = mapTabToScreen(activeTab);
+    el.screen = mapTabToScreen(activeTab, hasResults);
 
     const baseAdapter = createMockAdapter();
     el.adapter = {
@@ -305,8 +311,9 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
   useEffect(() => {
     const el = chatElRef.current;
     if (!el) return;
-    el.screen = mapTabToScreen(activeTab);
+    el.screen = mapTabToScreen(activeTab, hasResults && !uploadError);
     const errorCodes: string[] = [];
+    if (uploadError) errorCodes.push('BAD_FILE');
     if (verification) {
       if (verification.missingSetDetails.length > 0) errorCodes.push('MISSING_PIECE');
       if (verification.overlapPairs > 0) errorCodes.push('OVERLAP');
@@ -316,7 +323,18 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
       mode: mapDirectionToMode(directionMode),
       errorCodes,
     };
-  }, [activeTab, directionMode, verification]);
+  }, [activeTab, hasResults, directionMode, verification, uploadError]);
+
+  useEffect(() => {
+    const el = chatElRef.current;
+    if (!el || !helpRequest) return;
+    setShowWelcome(false);
+    setWelcomeDismissed(true);
+    el.screen = mapTabToScreen(activeTab, hasResults && !uploadError);
+    if (helpRequest.code) void el.explainError(helpRequest.code);
+    else if (helpRequest.question) void el.ask(helpRequest.question);
+    else el.open();
+  }, [helpRequest]);
 
   // Welcome greeting shortly after page load + auto-dismiss gracefully
   useEffect(() => {
@@ -353,6 +371,16 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
   // Continuous 60fps physics loop driving position, smooth body tilt, AND smooth leg stride amplitude!
   useEffect(() => {
     let rafId = 0;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const resume = () => {
+      window.cancelAnimationFrame(rafId);
+      physicsRef.current.lastTs = 0;
+      if (motion.matches || document.hidden) {
+        walkerRef.current?.style.setProperty('transform', 'translate3d(24px, 0, 0)');
+        return;
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
 
     const tick = (ts: number) => {
       const p = physicsRef.current;
@@ -432,8 +460,14 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    resume();
+    document.addEventListener('visibilitychange', resume);
+    motion.addEventListener('change', resume);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', resume);
+      motion.removeEventListener('change', resume);
+    };
   }, []);
 
   const toggleChat = () => {

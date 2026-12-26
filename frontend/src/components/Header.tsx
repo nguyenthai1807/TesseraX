@@ -244,7 +244,7 @@ export const Header: React.FC<HeaderProps> = ({
             <span>{backend.connected && useRemoteApi ? 'Rust API' : 'Local'}</span>
           </button>
 
-          {/* Multi-language glass dropdown (6 languages) */}
+          {/* Show only languages supported across the full studio. */}
           <div className="lang-picker-wrap">
             <button
               type="button"
@@ -259,7 +259,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
             {langOpen && (
               <div className="lang-dropdown" role="menu">
-                {LANG_OPTIONS.map((opt) => (
+                {LANG_OPTIONS.filter((opt) => opt.code === 'vi' || opt.code === 'en').map((opt) => (
                   <button
                     key={opt.code}
                     type="button"

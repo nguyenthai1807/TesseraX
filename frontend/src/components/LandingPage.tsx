@@ -276,7 +276,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="impact-glass-card reveal-block">
           <div className="impact-head">
             <div>
-              <div className="section-kicker">MÔ PHỎNG HIỆU QUẢ THỰC TẾ</div>
+              <div className="section-kicker">MÔ PHỎNG MINH HỌA · KHÔNG PHẢI KẾT QUẢ ĐO THỰC TẾ</div>
               <h2 className="section-heading" style={{ fontSize: 'clamp(22px, 2.8vw, 32px)', marginBottom: 6 }}>
                 Kéo thanh quy mô đơn hàng để thấy lượng vải tiết kiệm.
               </h2>
@@ -314,6 +314,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               <small style={{ color: 'var(--ink-2)', fontSize: 'var(--fs-small)' }}>Giảm ước tính ~{savedCo2Kg.toLocaleString('vi-VN')} kg CO₂ phế liệu dệt</small>
             </div>
           </div>
+          <p className="impact-assumptions">
+            Giả định minh họa: giác thủ công 1,48 m/sp; TesseraX 1,32 m/sp; quy đổi 2,4 kg CO₂ cho mỗi mét vải tiết kiệm. Các hệ số cố định này không lấy từ bộ dữ liệu đang chọn. Để xem kết quả tính toán thực tế, hãy chạy giải và xem bảng 8 chỉ tiêu.
+          </p>
         </div>
       </section>
 

@@ -24,6 +24,7 @@ interface OrderInputPanelProps {
   constraints: PlanConstraints;
   solving: boolean;
   uploadError: string | null;
+  onAskUploadError: () => void;
   onLoadFile: (file: File) => void;
   onLoadSample: (sample: SampleItem) => void;
   onChangeConstraints: (next: PlanConstraints) => void;
@@ -38,6 +39,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
   constraints,
   solving,
   uploadError,
+  onAskUploadError,
   onLoadFile,
   onLoadSample,
   onChangeConstraints,
@@ -135,8 +137,11 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
           </div>
 
           {uploadError && (
-            <div className="badge badge-fail" style={{ marginTop: 10, display: 'inline-flex' }}>
-              {uploadError}
+            <div className="upload-error-help" role="alert">
+              <span>{uploadError}</span>
+              <button type="button" className="btn btn-sm" onClick={onAskUploadError}>
+                {lang === 'vi' ? 'Hỏi Tessy cách sửa JSON' : 'Ask Tessy about JSON'}
+              </button>
             </div>
           )}
 

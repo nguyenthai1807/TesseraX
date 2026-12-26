@@ -50,9 +50,12 @@ const DEFAULT_TEAM: TeamMember[] = [
 export const App: React.FC = () => {
   const [lang, setLang] = useState<Lang>('vi');
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
+  const [visitedCad, setVisitedCad] = useState(false);
+  const [downloadedResult, setDownloadedResult] = useState(false);
   const [dataset, setDataset] = useState<InputDataset | null>(null);
   const [datasetName, setDatasetName] = useState<string>('');
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [helpRequest, setHelpRequest] = useState<{ id: number; code?: 'BAD_FILE' | 'MISSING_PIECE' | 'OVERLAP' | 'OUT_OF_FABRIC'; question?: string } | null>(null);
   const [constraints, setConstraints] = useState<PlanConstraints>(DEFAULT_CONSTRAINTS);
   // Limits the shown plan was solved with: manual edits are checked against these, not unsaved form values
   const [solvedConstraints, setSolvedConstraints] = useState<PlanConstraints>(DEFAULT_CONSTRAINTS);
@@ -75,6 +78,11 @@ export const App: React.FC = () => {
   });
 
   const selectedOption = options.find((o) => o.id === selectedOptionId) ?? options[0] ?? null;
+  useEffect(() => {
+    if (activeTab === 'cad' && selectedOption) setVisitedCad(true);
+  }, [activeTab, selectedOption]);
+  const requestHelp = (code?: 'BAD_FILE' | 'MISSING_PIECE' | 'OVERLAP' | 'OUT_OF_FABRIC', question?: string) =>
+    setHelpRequest((prev) => ({ id: (prev?.id ?? 0) + 1, code, question }));
 
   useEffect(() => {
     checkBackendHealth().then((h) => {
@@ -146,6 +154,8 @@ export const App: React.FC = () => {
     cancelSolve();
     cancelPack();
     setOptions([]);
+    setVisitedCad(false);
+    setDownloadedResult(false);
     setRatioMarkerPreview(null);
     // Per-piece rotations refer to the previous order's pieces
     const cons = { ...constraints, pieceRotOverrides: {} };
@@ -256,6 +266,7 @@ export const App: React.FC = () => {
     a.href = url;
     a.download = `output_${cleanName}.json`;
     a.click();
+    setDownloadedResult(true);
     URL.revokeObjectURL(url);
   };
 
@@ -299,6 +310,16 @@ export const App: React.FC = () => {
         : null,
     [dataset, ratioMarkerPreview, constraints]
   );
+  const currentVerification = activeTab === 'cad' && isPreview
+    ? previewVerification
+    : selectedOption?.verification ?? null;
+  const verificationHelpCode = currentVerification?.missingSetDetails.length
+    ? 'MISSING_PIECE'
+    : currentVerification?.overlapPairs
+      ? 'OVERLAP'
+      : currentVerification?.outOfBoundsCount
+        ? 'OUT_OF_FABRIC'
+        : undefined;
 
   return (
     <div className="app-shell">
@@ -333,7 +354,7 @@ export const App: React.FC = () => {
       ) : (
         <main className="main-content">
           {/* Frosted Glass Studio Summary Bar */}
-          {selectedOption && (
+          {selectedOption && activeTab !== 'cad' && (
             <div className="studio-topbar">
               <div>
                 <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: 'var(--red)' }}>
@@ -360,11 +381,41 @@ export const App: React.FC = () => {
           {solveError && (
             <div className="card" role="alert" style={{ color: 'var(--fail)' }}>
               {lang === 'vi' ? 'Không tính được' : 'Calculation failed'}: {solveError}
+              <button type="button" className="btn btn-sm" onClick={() => requestHelp(undefined, 'Cách xử lý khi không tính được kế hoạch cắt?')}>
+                {lang === 'vi' ? 'Hỏi Tessy cách xử lý' : 'Ask Tessy for help'}
+              </button>
             </div>
           )}
 
           {activeTab === 'plan' && (
             <>
+              <nav className="demo-journey card" aria-label={lang === 'vi' ? 'Tiến trình demo' : 'Demo progress'}>
+                <div className="demo-journey-heading">
+                  <strong>{lang === 'vi' ? 'Hành trình demo' : 'Demo journey'}</strong>
+                  <span>{lang === 'vi' ? 'Theo dõi từng bước từ dữ liệu đến kết quả' : 'Follow each step from data to output'}</span>
+                </div>
+                <ol>
+                  {[
+                    { label: lang === 'vi' ? 'Chọn đề' : 'Choose data', done: !!dataset, active: !dataset || !!uploadError },
+                    { label: lang === 'vi' ? 'Chạy giải' : 'Solve', done: !!selectedOption, active: !!dataset && (solving || !selectedOption) },
+                    { label: lang === 'vi' ? 'Kiểm định' : 'Validate', done: !!selectedOption?.verification.valid, active: !!selectedOption && !selectedOption.verification.valid },
+                    { label: lang === 'vi' ? 'Xem CAD' : 'View CAD', done: visitedCad, active: !!selectedOption?.verification.valid && !visitedCad },
+                    { label: lang === 'vi' ? 'Tải kết quả' : 'Export', done: downloadedResult, active: visitedCad && !downloadedResult },
+                  ].map((step, i) => (
+                    <li key={i} className={step.done ? 'done' : step.active ? 'current' : ''}>
+                      <button type="button" disabled={i > 2 && !selectedOption} onClick={() => setActiveTab(i === 3 ? 'cad' : i === 4 ? 'export' : 'plan')} aria-current={step.active ? 'step' : undefined}>
+                        <span className="demo-journey-number">{step.done ? '✓' : i + 1}</span>
+                        <span>{step.label}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+                {selectedOption && !selectedOption.verification.valid && (
+                  <button type="button" className="btn btn-sm" onClick={() => requestHelp(verificationHelpCode, 'Cách xử lý lỗi kiểm định sơ đồ cắt?')}>
+                    {lang === 'vi' ? 'Hỏi Tessy về lỗi kiểm định' : 'Ask Tessy about validation'}
+                  </button>
+                )}
+              </nav>
               <OrderInputPanel
                 lang={lang}
                 dataset={dataset}
@@ -372,6 +423,7 @@ export const App: React.FC = () => {
                 constraints={constraints}
                 solving={solving}
                 uploadError={uploadError}
+                onAskUploadError={() => requestHelp('BAD_FILE')}
                 onLoadFile={handleUploadFile}
                 onLoadSample={(s) => loadSample(s, true)}
                 onChangeConstraints={setConstraints}
@@ -411,6 +463,7 @@ export const App: React.FC = () => {
               onRelayoutRemaining={repackMarker}
               onResetMarker={(id) => repackMarker(id, [])}
               onDownloadSvg={handleDownloadSvg}
+              onAskVerification={() => requestHelp(verificationHelpCode, 'Cách xử lý lỗi kiểm định sơ đồ cắt?')}
             />
           )}
 
@@ -442,14 +495,17 @@ export const App: React.FC = () => {
       )}
 
       {activeTab === 'export' && dataset && selectedOption && (
-        <PrintReport dataset={dataset} datasetName={datasetName} option={selectedOption} />
+        <PrintReport dataset={dataset} datasetName={datasetName} option={selectedOption} lang={lang} />
       )}
 
       <ChatSlot
         lang={lang}
         activeTab={activeTab}
         directionMode={constraints.directionMode}
-        verification={selectedOption?.verification ?? null}
+        verification={activeTab === 'cad' && isPreview ? previewVerification : selectedOption?.verification ?? null}
+        hasResults={!!selectedOption}
+        uploadError={uploadError}
+        helpRequest={helpRequest}
         onNavigate={(tab) => {
           setActiveTab(tab);
           window.scrollTo({ top: 0, behavior: 'smooth' });
