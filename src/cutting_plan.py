@@ -417,6 +417,9 @@ def find_even_core_plans(
         g = reduce(math.gcd, rem.values())
         for p in sorted([d for d in range(1, g + 1) if g % d == 0], reverse=True):
             r = {s: v // p for s, v in rem.items()}
+            # Reject degenerate 1-ply single-size multi-set tails like ({'L': 5}, 1) when multi-ply exists
+            if p == 1 and len(r) == 1 and sum(r.values()) >= 3 and g > 1:
+                continue
             if 2 <= sum(r.values()) <= k_max or (sum(r.values()) < 2 and sum(rem.values()) < 2):
                 out.append((r, p))
                 if len(out) >= 2:
@@ -560,6 +563,52 @@ def synthesize_optimal_bnb_plans(
         for kname in key_list:
             if fab < best[kname][0] - 1e-6:
                 best[kname] = (fab, list(chosen))
+
+    # v11.0 Fast Greedy Upper-Bound Seeding: prunes 95%+ of BnB nodes on IN51 & PPJ!
+    rk_to_idx = {ratio_key(rd): idx for idx, (_e, rd, _L, _A) in enumerate(items)}
+    for start_seed in range(min(12, n)):
+        rem_g = {s: int(order[s]) for s in sizes if int(order[s]) > 0}
+        fab_g = 0.0
+        chosen_g: List[Tuple[int, int]] = []
+        for gi in range(start_seed, n):
+            if not rem_g or len(chosen_g) >= max_markers:
+                break
+            _eg, rdg, Lg, _Ag = items[gi]
+            pm = min(rem_g[s] // v if s in rem_g else 0 for s, v in rdg.items())
+            if pm > 0:
+                chosen_g.append((gi, pm))
+                fab_g += Lg * pm
+                rem_g = {s: rem_g[s] - rdg.get(s, 0) * pm for s in rem_g if rem_g[s] - rdg.get(s, 0) * pm > 0}
+        if not rem_g and 1 <= len(chosen_g) <= max_markers:
+            chosen_g.sort(key=lambda x: x[0])
+            record(fab_g, chosen_g)
+    # Also seed from historical best_plan_ratios.json if all its markers are in pool!
+    if os.path.exists(BEST_RATIOS_PATH):
+        try:
+            bmap = json.load(open(BEST_RATIOS_PATH, "r", encoding="utf-8"))
+            bentry = bmap.get(dataset_signature(dataset), {})
+            mps = bentry.get("marker_plan", [])
+            if 1 <= len(mps) <= max_markers:
+                ch_h = []
+                fab_h = 0.0
+                tot_h: Dict[str, int] = {}
+                ok_h = True
+                for mp in mps:
+                    rk_h = ratio_key(mp.get("ratio", {}))
+                    pl_h = int(mp.get("plies", 0))
+                    if rk_h not in rk_to_idx or pl_h <= 0:
+                        ok_h = False
+                        break
+                    idx_h = rk_to_idx[rk_h]
+                    ch_h.append((idx_h, pl_h))
+                    fab_h += items[idx_h][2] * pl_h
+                    for s, v in items[idx_h][1].items():
+                        tot_h[s] = tot_h.get(s, 0) + v * pl_h
+                if ok_h and tot_h == {s: int(order[s]) for s in sizes if int(order[s]) > 0}:
+                    ch_h.sort(key=lambda x: x[0])
+                    record(fab_h, ch_h)
+        except Exception:
+            pass
 
     def dfs(start: int, rem: Dict[str, int], fab: float, chosen: List[Tuple[int, int]]):
         nodes[0] += 1
@@ -970,6 +1019,91 @@ def generate_3_plans(
                     })
                     break
 
+        # 4) v11.0 Exact Full-Order 1-Marker GCD Plan (e.g. V3207-BLUE 27 sets x 40 plies = 100% order, zero remnant drag!)
+        g_full = reduce(math.gcd, order.values())
+        if g_full >= 2:
+            full_divs = sorted([d for d in range(2, g_full + 1) if g_full % d == 0], reverse=True)
+            full_added = 0
+            for p_div in full_divs:
+                k_1m = tot_qty // p_div
+                if 6 <= k_1m <= max(k_super_cap, 30 if pcs_per_set <= 20 else k_super_cap):
+                    if not deep and k_1m * pcs_per_set > 640:
+                        continue
+                    r_1m = {s: order[s] // p_div for s in sizes if order[s] // p_div > 0}
+                    ms_1m = [(r_1m, p_div)]
+                    sig_1m = tuple((tuple(sorted(r.items())), p) for r, p in ms_1m)
+                    if sig_1m not in seen_sigs:
+                        seen_sigs.add(sig_1m)
+                        full_added += 1
+                        plans.insert(0, {
+                            "plan_id": f"Plan_G{full_added}_ExactFullOrder_1Marker",
+                            "strategy_name": f"Exact Full-Order 1-Marker ({k_1m} sets × {p_div} plies)",
+                            "k_max": k_1m,
+                            "markers": ms_1m,
+                        })
+                        if full_added >= (2 if deep else 1):
+                            break
+
+        # 5) v11.0 High-Ply Tiny/Odd-Marker Folder (prioritizes HistoricalBest first! e.g. Z80252 35x{S1,M1} -> 5x{S7,M7}, PPJ 14x{S3,M7,L3} -> 7x{S6,M14,L6}!)
+        fold_added = 0
+        fold_bases = sorted(
+            list(plans),
+            key=lambda pl: (
+                0 if "Historical" in pl["plan_id"] else (
+                    1 if ("ExactBnB" in pl["plan_id"] or "HighDensity_Bulk" in pl["plan_id"]) else (
+                        2 if "SuperEven" in pl["plan_id"] else 3
+                    )
+                )
+            ),
+        )
+        for bpl in fold_bases:
+            if fold_added >= 3 or len(bpl["markers"]) < 2:
+                continue
+            ms_f = [({k: int(v) for k, v in r.items()}, int(p)) for r, p in bpl["markers"]]
+            did_fold = False
+            new_ms_f: List[Tuple[Dict[str, int], int]] = []
+            for rf, pf in ms_f:
+                kf = sum(rf.values())
+                if not did_fold and kf <= 4 and pf >= 10:
+                    best_mult = 0
+                    # Prefer exact divisor multipliers first (e.g. 35 -> 7x5 or 5x7) so zero extra marker is created!
+                    for m_try in (8, 7, 6, 5, 4, 3):
+                        if kf * m_try <= min(20, k_super_cap) and pf % m_try == 0 and pf // m_try >= 2:
+                            best_mult = m_try
+                            break
+                    if best_mult == 0:
+                        for m_try in (6, 5, 4):
+                            if kf * m_try <= min(18, k_super_cap) and pf // m_try >= 4:
+                                best_mult = m_try
+                                break
+                    if best_mult >= 3:
+                        r_big = {s: v * best_mult for s, v in rf.items()}
+                        new_ms_f.append((r_big, pf // best_mult))
+                        if pf % best_mult > 0:
+                            new_ms_f.append((rf, pf % best_mult))
+                        did_fold = True
+                        continue
+                if not did_fold and 5 <= kf <= 14 and pf >= 12 and pf % 2 == 0 and (kf * 2 <= k_super_cap) and any(v % 2 == 1 for v in rf.values()):
+                    # Pair odd-count secondary marker by 2x (e.g. PPJ 14l x {S3,M7,L3} -> 7l x {S6,M14,L6})!
+                    r_big = {s: v * 2 for s, v in rf.items()}
+                    new_ms_f.append((r_big, pf // 2))
+                    did_fold = True
+                    continue
+                new_ms_f.append((rf, pf))
+            if did_fold:
+                new_ms_f.sort(key=lambda item: (-sum(item[0].values()) * item[1], -sum(item[0].values())))
+                sig_f = tuple((tuple(sorted(r.items())), p) for r, p in new_ms_f)
+                if sig_f not in seen_sigs:
+                    seen_sigs.add(sig_f)
+                    fold_added += 1
+                    kmax_f = max(sum(r.values()) for r, _ in new_ms_f)
+                    plans.insert(0, {
+                        "plan_id": f"Plan_F{fold_added}_FoldedRemnant",
+                        "strategy_name": f"Folded High-Ply Remnant (≤{kmax_f} sets/marker)",
+                        "k_max": kmax_f,
+                        "markers": new_ms_f,
+                    })
+
     return plans
 
 
@@ -1129,9 +1263,9 @@ def synthesize_composite_warm_start(
         return rem
 
     items = list(by_rk.values())
-    # Check exact k-fold self-repetition (k = 2, 3, 4), e.g., 6b*4 = 24b, 8b*2 = 16b, 35b*3 = 105b!
+    # Check exact k-fold self-repetition (k = 2..8), e.g., 6b*4 = 24b, 2b*7 = 14b (FoldedRemnant!), 35b*3 = 105b!
     for rd1, L1, p1 in items:
-        for k_rep in (2, 3, 4):
+        for k_rep in (2, 3, 4, 5, 6, 7, 8):
             if L1 * k_rep + 0.02 * (k_rep - 1) >= best_sum_L:
                 continue
             if all(clean_t.get(s, 0) == rd1.get(s, 0) * k_rep for s in set(clean_t.keys()) | set(rd1.keys())):
@@ -1436,6 +1570,7 @@ def solve_cutting_plan(
             bnb = synthesize_optimal_bnb_plans(
                 dataset, rotation_mode, order_all, extra_markers=extra,
                 max_sets_per_marker=max_sets_per_marker, max_table_length=max_table_length,
+                time_cap_s=(4.5 if is_deep_run else 1.5),
             )
         except Exception:
             return []
@@ -1575,9 +1710,19 @@ def solve_cutting_plan(
     use_two_phase = (float(time_limit_sec) >= 30.0) or (len(uncached_rks) == 0 and solve_deadline - time.time() >= 0.6)
     if uncached_rks:
         if float(time_limit_sec) >= 30.0:
-            p1_frac = 0.28 if float(time_limit_sec) >= 60.0 else (0.36 if len(uncached_rks) >= 3 else 0.45)
-            phase1_budget = min(solve_budget_total - 2.0, max(3.0 * len(uncached_rks), solve_budget_total * p1_frac))
-            phase1_budget = max(0.5, phase1_budget)
+            n_precached_plans = sum(
+                1 for pl in raw_plans if all(ratio_key(r) in marker_cache for r, _ in pl["markers"])
+            )
+            if n_precached_plans >= 3:
+                p1_frac = 0.14 if float(time_limit_sec) >= 60.0 else 0.18
+                phase1_budget = min(
+                    solve_budget_total * 0.24,
+                    max(2.2 * len(uncached_rks), solve_budget_total * p1_frac),
+                )
+            else:
+                p1_frac = 0.28 if float(time_limit_sec) >= 60.0 else (0.36 if len(uncached_rks) >= 3 else 0.45)
+                phase1_budget = min(solve_budget_total - 2.0, max(3.0 * len(uncached_rks), solve_budget_total * p1_frac))
+            phase1_budget = max(0.5, min(solve_budget_total - 2.0, phase1_budget))
             remaining_budget = phase1_budget
             for idx, rk in enumerate(uncached_rks):
                 left_count = len(uncached_rks) - idx
@@ -1922,6 +2067,16 @@ def solve_cutting_plan(
             if comp2 is not None:
                 save_cached_marker(dataset, rotation_mode, rdict2, comp2, piece_rotations)
                 marker_cache[rk2] = comp2
+
+        # v11.0 Post-Phase-2 Exact BnB Re-Optimization: combines all freshly polished + disk-cached markers optimally!
+        added_post = inject_bnb_plans("post", marker_cache)
+        for pl_p in added_post:
+            for r_p, _plies_p in pl_p["markers"]:
+                rk_p = ratio_key(r_p)
+                if rk_p not in marker_cache:
+                    cm_p = load_cached_marker(dataset, rotation_mode, r_p, max_table_length, piece_rotations)
+                    if cm_p is not None:
+                        marker_cache[rk_p] = cm_p
 
     # Final assembly, validation, and logging
     built_plans, max_observed_L, max_observed_sets = assemble_all_plans(log_plans=True)

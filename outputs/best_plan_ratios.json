@@ -1,7 +1,7 @@
 {
   "W1500_P4_A535678": {
     "dataset_file": "dev3-105-pcs.json",
-    "eff_pct": 96.2143,
+    "eff_pct": 96.2193,
     "source_summary": "cutting_plan_live",
     "plan_id": "Plan_S_ExactDiv_SuperFull",
     "marker_plan": [
@@ -15,18 +15,18 @@
   },
   "W1500_P64_A4548751": {
     "dataset_file": "228.json",
-    "eff_pct": 82.6281,
+    "eff_pct": 82.751,
     "source_summary": "cutting_plan_live",
-    "plan_id": "Plan_EC2_AllEvenCore",
+    "plan_id": "Plan_S1_SuperEven_2xBulk",
     "marker_plan": [
       {
         "ratio": {
-          "S": 4,
-          "M": 4,
-          "L": 2,
-          "XL": 2
+          "S": 8,
+          "M": 8,
+          "L": 4,
+          "XL": 4
         },
-        "plies": 60
+        "plies": 30
       },
       {
         "ratio": {
@@ -151,7 +151,7 @@
   },
   "W1500_P72_A3637151": {
     "dataset_file": "54304.json",
-    "eff_pct": 88.0323,
+    "eff_pct": 88.0368,
     "source_summary": "cutting_plan_live",
     "plan_id": "Plan_E_HistoricalBest_Ratio",
     "marker_plan": [
@@ -186,9 +186,9 @@
   },
   "W1390_P76_A4227515": {
     "dataset_file": "9968.json",
-    "eff_pct": 83.5118,
+    "eff_pct": 84.2458,
     "source_summary": "cutting_plan_live",
-    "plan_id": "Plan_OPT2_ExactBnB_pre",
+    "plan_id": "Plan_E_HistoricalBest_Ratio",
     "marker_plan": [
       {
         "ratio": {
@@ -212,7 +212,7 @@
   },
   "W1500_P92_A6487148": {
     "dataset_file": "IN51.json",
-    "eff_pct": 86.7616,
+    "eff_pct": 86.8626,
     "source_summary": "cutting_plan_live",
     "plan_id": "Plan_E_HistoricalBest_Ratio",
     "marker_plan": [
@@ -238,9 +238,9 @@
   },
   "W1500_P52_A3737074": {
     "dataset_file": "PPJ-QJM-002-100CT.json",
-    "eff_pct": 86.2475,
+    "eff_pct": 86.3677,
     "source_summary": "cutting_plan_live",
-    "plan_id": "Plan_E_HistoricalBest_Ratio",
+    "plan_id": "Plan_F1_FoldedRemnant",
     "marker_plan": [
       {
         "ratio": {
@@ -253,11 +253,11 @@
       },
       {
         "ratio": {
-          "S": 3,
-          "M": 7,
-          "L": 3
+          "S": 6,
+          "M": 14,
+          "L": 6
         },
-        "plies": 14
+        "plies": 7
       },
       {
         "ratio": {
@@ -271,7 +271,7 @@
   },
   "W1500_P72_A3310949": {
     "dataset_file": "V3207-BLUE.json",
-    "eff_pct": 85.0281,
+    "eff_pct": 85.1881,
     "source_summary": "cutting_plan_live",
     "plan_id": "Plan_C_HighDensity_Bulk",
     "marker_plan": [
@@ -296,17 +296,17 @@
   },
   "W1500_P84_A2991763": {
     "dataset_file": "Z80252.json",
-    "eff_pct": 90.2832,
+    "eff_pct": 90.3672,
     "source_summary": "cutting_plan_live",
-    "plan_id": "Plan_OPT1_ExactBnB_pre",
+    "plan_id": "Plan_E_HistoricalBest_Ratio",
     "marker_plan": [
       {
         "ratio": {
-          "S": 2,
-          "M": 2,
-          "L": 2
+          "S": 8,
+          "M": 8,
+          "L": 8
         },
-        "plies": 132
+        "plies": 33
       },
       {
         "ratio": {
@@ -319,10 +319,10 @@
       },
       {
         "ratio": {
-          "S": 1,
-          "M": 1
+          "S": 7,
+          "M": 7
         },
-        "plies": 35
+        "plies": 5
       },
       {
         "ratio": {
