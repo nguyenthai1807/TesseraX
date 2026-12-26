@@ -199,9 +199,10 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
           </div>
           <p style={{ fontSize: 'var(--fs-ui)', color: 'var(--ink-2)', marginBottom: 10 }}>{t.aiNoticeBody}</p>
           <ul style={{ marginLeft: 18, fontSize: 'var(--fs-small)', color: 'var(--ink-2)', display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <li>{L(<><strong>Gắn nhãn minh bạch:</strong> mọi phương án đều hiển thị rõ nguồn tính toán và công thức hiệu suất.</>, <><strong>Transparent labelling:</strong> every plan shows where it was computed and the efficiency formula.</>)}</li>
-            <li>{L(<><strong>Bảo vệ dữ liệu rập:</strong> tọa độ rập cô lập hoàn toàn trong phiên làm việc, không gửi qua trợ lý AI.</>, <><strong>Pattern data protection:</strong> pattern coordinates stay isolated in the session and are never sent to the AI assistant.</>)}</li>
-            <li>{L(<><strong>Tuân thủ giấy phép:</strong> giấy phép MIT, Raleway & Roboto (OFL/Apache 2.0), ghi rõ trong <code>THIRD_PARTY_NOTICES.md</code>.</>, <><strong>License compliance:</strong> MIT License, Raleway & Roboto (OFL/Apache 2.0), listed in <code>THIRD_PARTY_NOTICES.md</code>.</>)}</li>
+            <li>{L(<><strong>Gắn nhãn & Cảnh báo sai sót AI:</strong> Trợ lý Tessy là AI và có thể mắc sai sót; mọi sơ đồ cắt luôn cần kỹ sư rập kiểm tra và xác nhận lần cuối trước khi sản xuất.</>, <><strong>AI labelling & limitation notice:</strong> Tessy is an AI assistant and can make mistakes; a cutting engineer always reviews and signs off before production.</>)}</li>
+            <li>{L(<><strong>Bảo vệ dữ liệu cá nhân & rập:</strong> tự động che thông tin nhạy cảm trên thiết bị; tệp rập cô lập hoàn toàn trong phiên làm việc, không chia sẻ chéo.</>, <><strong>Personal & pattern data protection:</strong> sensitive fields are redacted on-device; pattern files stay strictly isolated per session with no cross-tenant sharing.</>)}</li>
+            <li>{L(<><strong>Không thiên lệch & Minh bạch thuật toán:</strong> tối ưu thuần hình học Exact-NFP 0,01 mm, không thiên vị theo cỡ hay đơn hàng, đề xuất nhiều phương án đối chiếu.</>, <><strong>Fairness & non-bias:</strong> pure Exact-NFP geometry (0.01 mm) with zero size or client bias, presenting multiple comparable plans.</>)}</li>
+            <li>{L(<><strong>Tuân thủ giấy phép bên thứ ba:</strong> mã nguồn MIT, Clipper2 (BSL-1.0), FastAPI/React/Vite (MIT), Raleway & Roboto (SIL OFL / Apache 2.0), ghi đầy đủ trong <code>THIRD_PARTY_NOTICES.md</code>.</>, <><strong>Third-party license compliance:</strong> MIT source, Clipper2 (BSL-1.0), FastAPI/React/Vite (MIT), Raleway & Roboto (SIL OFL / Apache 2.0), documented in <code>THIRD_PARTY_NOTICES.md</code>.</>)}</li>
           </ul>
         </section>
 

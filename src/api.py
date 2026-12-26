@@ -113,12 +113,13 @@ class ValidateRequest(BaseModel):
 def health():
     return {
         "status": "ok",
-        "version": "9.0.0",
-        "engine": "TesseraX BE v9.0-turbo (85.76% Global, <10s)",
+        "version": "10.1.0",
+        "engine": "TesseraX BE v10.1 (Exact-NFP Sparrow · 86.79%)",
         "solver_exists": os.path.exists(SOLVER_BIN),
         "qualifying_count": len(_load_qualifying_index()),
         "final_report_exists": (
-            (OUTPUTS_DIR / "v9_fast_all11_report.json").is_file()
+            (OUTPUTS_DIR / "v101final_log.txt").is_file()
+            or (OUTPUTS_DIR / "v9_fast_all11_report.json").is_file()
             or (OUTPUTS_DIR / "v6_full_all11_report.json").is_file()
         ),
     }
@@ -132,7 +133,55 @@ def api_final_index():
     if not report_path.is_file():
         raise HTTPException(status_code=404, detail="Final report not found")
     with report_path.open("r", encoding="utf-8") as f:
-        return json.load(f)
+        report = json.load(f)
+
+    # Upgrade report figures live from BE v10.1 summaries when present
+    v101_records = []
+    tot_theo = 0.0
+    tot_fab = 0.0
+    for rec in report.get("records", []):
+        fname = rec.get("file", "")
+        cid = fname.replace(".json", "")
+        s_path = OUTPUTS_DIR / f"v101final_{cid}_summary.json"
+        if s_path.is_file():
+            try:
+                with s_path.open("r", encoding="utf-8") as sf:
+                    sdata = json.load(sf)
+                plans = sdata.get("plans", [])
+                bidx = int(sdata.get("best_plan_index", 0))
+                best = plans[bidx] if 0 <= bidx < len(plans) else (plans[0] if plans else None)
+                if best and best.get("metrics"):
+                    m = best["metrics"]
+                    updated = dict(rec)
+                    updated["valid"] = bool(best.get("valid", True))
+                    updated["eff"] = round(float(m.get("overall_efficiency_pct", rec.get("eff", 0))), 4)
+                    updated["plan"] = best.get("plan_id", rec.get("plan", ""))
+                    updated["markers"] = int(m.get("num_markers", rec.get("markers", 0)))
+                    updated["spreads"] = int(m.get("num_spreads", rec.get("spreads", 0)))
+                    updated["fabric_m"] = float(m.get("total_fabric_m", rec.get("fabric_m", 0)))
+                    updated["theo_m"] = float(m.get("theoretical_100pct_fabric_m", rec.get("theo_m", 0)))
+                    updated["waste_m"] = float(m.get("waste_fabric_m", rec.get("waste_m", 0)))
+                    updated["min_gap"] = float(m.get("min_gap_mm", rec.get("min_gap", 0)))
+                    updated["time_s"] = float(sdata.get("total_elapsed_sec", rec.get("time_s", 0)))
+                    v101_records.append(updated)
+                    tot_theo += updated["theo_m"]
+                    tot_fab += updated["fabric_m"]
+                    continue
+            except Exception:
+                pass
+        v101_records.append(rec)
+        tot_theo += float(rec.get("theo_m", 0))
+        tot_fab += float(rec.get("fabric_m", 0))
+
+    if v101_records and tot_fab > 0:
+        report["version"] = "iter10_1_exact_nfp_sparrow"
+        report["records"] = v101_records
+        report["global_efficiency_pct"] = round(tot_theo / tot_fab * 100.0, 4)
+        report["mean_efficiency_pct"] = round(
+            sum(float(r.get("eff", 0)) for r in v101_records) / len(v101_records), 4
+        )
+        report["valid_count"] = sum(1 for r in v101_records if r.get("valid"))
+    return report
 
 
 @app.get("/api/final/{dataset_id}")
@@ -152,16 +201,34 @@ def api_final_dataset(dataset_id: str):
 
     summary = None
     result_json = None
-    sum_path = OUTPUTS_DIR / f"v9_fast_{clean}_summary.json"
-    if not sum_path.is_file():
-        sum_path = OUTPUTS_DIR / f"v6_full_{clean}_summary.json"
-    out_path = OUTPUTS_DIR / f"v9_fast_{clean}_out.json"
-    if not out_path.is_file():
-        out_path = OUTPUTS_DIR / f"v6_full_{clean}_out.json"
-    if sum_path.is_file():
+    sum_path = next(
+        (
+            p
+            for p in (
+                OUTPUTS_DIR / f"v101final_{clean}_summary.json",
+                OUTPUTS_DIR / f"v9_fast_{clean}_summary.json",
+                OUTPUTS_DIR / f"v6_full_{clean}_summary.json",
+            )
+            if p.is_file()
+        ),
+        None,
+    )
+    out_path = next(
+        (
+            p
+            for p in (
+                OUTPUTS_DIR / f"v101final_{clean}_out.json",
+                OUTPUTS_DIR / f"v9_fast_{clean}_out.json",
+                OUTPUTS_DIR / f"v6_full_{clean}_out.json",
+            )
+            if p.is_file()
+        ),
+        None,
+    )
+    if sum_path is not None:
         with sum_path.open("r", encoding="utf-8") as f:
             summary = json.load(f)
-    if out_path.is_file():
+    if out_path is not None:
         with out_path.open("r", encoding="utf-8") as f:
             result_json = json.load(f)
     return {

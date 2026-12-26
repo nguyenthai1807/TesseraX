@@ -76,9 +76,9 @@ export class TxChat extends HTMLElement {
   }
   #label() {
     const e = this.#els, t = this.#t, tip = (n, label, title = label) => { n.setAttribute('aria-label', label); n.title = title; };
-    e.fab.lastChild.textContent = t.fab; e.title.data = t.title; e.sub.textContent = t.screen(this.#kb.SCREENS[this.screen].name);
+    e.fab.lastChild.textContent = t.fab; e.title.data = t.title; e.aiBadge.textContent = t.aiBadge; e.sub.textContent = t.screen(this.#kb.SCREENS[this.screen].name);
     tip(e.clear, t.clear); tip(e.x, t.closeChat, t.close); tip(e.send, t.sendQ, t.send); tip(e.clip, t.clip);
-    e.mock.textContent = t.mock; e.note.data = t.label; e.log.setAttribute('aria-label', t.log);
+    e.mock.textContent = t.mock; e.note.data = t.label; e.disclaimer.textContent = t.disclaimer; e.log.setAttribute('aria-label', t.log);
     e.input.placeholder = t.placeholder; e.input.setAttribute('aria-label', t.input);
     e.toDown.textContent = t.toDown; e.toast.firstChild.textContent = t.cleared; e.toast.lastChild.textContent = t.undo;
     e.root.lang = this.#lang;
@@ -99,9 +99,9 @@ export class TxChat extends HTMLElement {
     const e = this.#els;
     e.fab = h('button', { cls: 'fab', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: () => this.open() }, icon('chat'), h('span'));
     e.scrim = h('div', { cls: 'scrim', hidden: true, onclick: () => this.close() });
-    e.sub = h('small'); e.title = document.createTextNode(''); e.note = document.createTextNode('');
+    e.sub = h('small'); e.title = document.createTextNode(''); e.aiBadge = h('span', { cls: 'ai-badge', 'aria-label': 'AI' }); e.note = document.createTextNode(''); e.disclaimer = h('p', { cls: 'ai-disclaimer' });
     e.clear = h('button', { type: 'button', disabled: true, onclick: () => this.clear() }, icon('trash'));
-    e.head = h('header', { cls: 'head' }, h('span', { cls: 'grip', 'aria-hidden': 'true' }), h('h2', { id: 't' }, e.title, e.sub), e.clear,
+    e.head = h('header', { cls: 'head' }, h('span', { cls: 'grip', 'aria-hidden': 'true' }), h('h2', { id: 't' }, h('span', { cls: 'title-row' }, e.title, e.aiBadge), e.sub), e.clear,
       e.x = h('button', { type: 'button', onclick: () => this.close() }, icon('close')));
     e.mock = h('b', { hidden: true });
     e.log = h('div', { cls: 'log', tabindex: '0', role: 'log', 'aria-live': 'off' });
@@ -116,7 +116,7 @@ export class TxChat extends HTMLElement {
     e.toDown = h('button', { cls: 'down-btn', type: 'button', hidden: true, onclick: () => { const l = this.#els.log; l.scrollTop = l.scrollHeight; e.toDown.hidden = true; } });
     e.toast = h('div', { cls: 'toast', hidden: true }, h('span'), h('button', { type: 'button', onclick: () => this.#restore() }));
     const form = h('form', { cls: 'ask', onsubmit: ev => { ev.preventDefault(); this.#abort ? this.stop() : this.#submit(); } },
-      e.toDown, e.toast, e.warn, e.att, e.file, h('div', { cls: 'box' }, e.clip, e.input, e.send), e.cnt);
+      e.toDown, e.toast, e.warn, e.att, e.file, h('div', { cls: 'box' }, e.clip, e.input, e.send), e.cnt, e.disclaimer);
     e.panel = h('section', { cls: 'panel', role: 'dialog', tabindex: '-1', 'aria-labelledby': 't' }, e.head, h('p', { cls: 'note' }, e.mock, e.note), e.log, form, e.live);
     e.root = h('div', { hidden: true }, e.scrim, e.panel);
     e.tour = h('div', { hidden: true });

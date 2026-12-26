@@ -90,6 +90,8 @@ background:var(--tx-accent);color:#fff;border-radius:999px;font:600 15px var(--f
 /* Modern iOS Frosted Header */
 .head{position:relative;flex:none;background:var(--tx-head-bg);color:var(--tx-ink);border-bottom:1px solid var(--tx-border);padding:14px 12px 14px 18px;display:flex;align-items:center;gap:6px}
 .head h2{flex:1;font:700 17px/1.25 var(--ff-d);letter-spacing:-0.015em;color:var(--tx-ink);min-width:0}
+.title-row{display:inline-flex;align-items:center;gap:7px}
+.ai-badge{display:inline-flex;align-items:center;justify-content:center;padding:2px 7px;border-radius:999px;font:700 10.5px/1.1 var(--ff);letter-spacing:.05em;background:var(--tx-accent-soft);color:var(--tx-accent);border:1px solid var(--tx-accent)}
 .head h2 small{display:block;font:500 12.5px/1.35 var(--ff);color:var(--tx-ink3);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .head button{width:34px;height:34px;display:grid;place-items:center;border-radius:999px;background:var(--tx-surface);color:var(--tx-ink2);transition:background-color .16s,color .16s,transform .16s}
 .head button:hover:not(:disabled){background:var(--tx-surface-hover);color:var(--tx-ink);transform:scale(1.04)}.head button:disabled{opacity:.38}
@@ -176,6 +178,7 @@ textarea::placeholder{color:var(--tx-ink3);opacity:1}
 .send:hover:not(:disabled){background:var(--tx-accent-hover);transform:scale(1.04)}.send:disabled{background:var(--tx-surface-hover);color:var(--tx-ink3)}.send.stop{background:var(--tx-danger)}
 .warn{font-size:13px;color:var(--tx-danger);padding:0 4px 6px}
 .cnt{font-size:12px;color:var(--tx-ink3);text-align:right;padding-top:4px}
+.ai-disclaimer{margin-top:7px;text-align:center;font-size:11.5px;line-height:1.4;color:var(--tx-ink3);padding:0 4px}
 .toast{position:absolute;left:14px;right:14px;bottom:100%;margin-bottom:10px;background:var(--tx-card);color:var(--tx-ink);border:1px solid var(--tx-border-strong);border-radius:16px;display:flex;align-items:center;justify-content:space-between;padding:4px 6px 4px 14px;font-size:14px;box-shadow:0 10px 28px rgba(0,0,0,.22)}
 .toast button{min-height:36px;padding:0 12px;font-weight:600;color:var(--tx-accent)}
 

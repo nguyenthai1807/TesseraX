@@ -45,19 +45,23 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
       ],
     },
     ai: {
-      title: L('AI an toàn & có trách nhiệm', 'Responsible & Safe AI'),
+      title: L('AI an toàn, minh bạch & có trách nhiệm', 'Responsible, Transparent & Safe AI'),
       items: [
         L(
-          'Minh bạch kết quả: mọi phương án cắt và định mức vải đều được tính toán trực tiếp từ mẫu rập thực tế của đơn hàng.',
-          'Transparent outputs: every cutting plan and fabric yield figure is computed directly from your actual garment patterns.'
+          'Gắn nhãn & Lưu ý sai sót: Trợ lý Tessy được gắn nhãn AI rõ ràng trong mọi hội thoại. Tessy là AI và có thể mắc sai sót — kỹ sư rập luôn kiểm tra lại số liệu và sơ đồ cắt trước khi đưa vào sản xuất (Human-in-the-loop).',
+          'AI Labelling & Mistake Notice: Tessy is clearly labelled as an AI assistant across every conversation. Tessy can make mistakes — cutting engineers always review figures and layouts before production (Human-in-the-loop).'
         ),
         L(
-          'Trợ lý Tessy có ranh giới rõ ràng: chỉ hỗ trợ hướng dẫn thao tác và giải thích kết quả, không truy cập dữ liệu mật của tài khoản khác.',
-          'Clear assistant boundaries: Tessy only provides guidance and explains results, with zero access to confidential data from other accounts.'
+          'Bảo vệ dữ liệu cá nhân: Hệ thống tự động che thông tin nhạy cảm (email, số điện thoại, khóa truy cập) ngay trên thiết bị trước khi xử lý; tệp rập được kiểm tra cục bộ và cô lập theo phiên.',
+          'Personal Data Protection: Sensitive fields (emails, phone numbers, access keys) are automatically masked on-device before processing; pattern files are validated locally within an isolated session.'
         ),
         L(
-          'Kiểm định độc lập: mọi sơ đồ trước khi xuất xưởng đều qua bước kiểm tra tự động với độ chính xác 0,01 mm.',
-          'Independent verification: every exported layout passes an automated geometric check to 0.01 mm precision.'
+          'An toàn & Ranh giới rõ ràng: Tessy chỉ hỗ trợ hướng dẫn sử dụng và giải thích kết quả, tự động từ chối yêu cầu truy cập dữ liệu tài khoản khác hoặc cấu hình bảo mật.',
+          'Safety & Strict Boundaries: Tessy only explains usage and results, automatically refusing requests for other accounts’ data or system security settings.'
+        ),
+        L(
+          'Không thiên lệch & Minh bạch thuật toán: Bộ giải giác sơ đồ thuần toán học hình học (Exact-NFP), không thiên vị theo cỡ S/M/L/XL hay khách hàng; luôn đề xuất nhiều phương án để kỹ sư tự chọn và kiểm định độc lập sai số 0,01 mm.',
+          'Fairness & Non-Bias: Our marker engine relies purely on exact geometry (Exact-NFP) without bias toward any garment size or client, always presenting multiple transparent plans verified independently to 0.01 mm.'
         ),
       ],
     },
@@ -65,16 +69,20 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
       title: L('Điều khoản sử dụng & Giấy phép nguồn mở', 'Terms of Use & Open-Source Licenses'),
       items: [
         L(
-          'Mã nguồn TesseraX phát hành theo giấy phép MIT License.',
-          'TesseraX source code is released under the MIT License.'
+          'Mã nguồn TesseraX phát hành theo giấy phép MIT License (tệp LICENSE ở thư mục gốc).',
+          'TesseraX source code is released under the MIT License (see LICENSE in repository root).'
         ),
         L(
-          'Phông chữ sử dụng: Raleway (SIL Open Font License) và Roboto (Apache 2.0).',
-          'Typography: Raleway (SIL Open Font License) and Roboto (Apache 2.0).'
+          'Thư viện mã nguồn mở tương thích: React 19 & Vite 6 (MIT), Clipper2 (BSL-1.0), nlohmann/json (MIT), FastAPI (MIT), Uvicorn & NumPy (BSD-3-Clause), PyWebView (BSD-3-Clause), mẫu giao diện Open UI & Fragma UI (MIT).',
+          'Compatible open-source libraries: React 19 & Vite 6 (MIT), Clipper2 (BSL-1.0), nlohmann/json (MIT), FastAPI (MIT), Uvicorn & NumPy (BSD-3-Clause), PyWebView (BSD-3-Clause), Open UI & Fragma UI patterns (MIT).'
         ),
         L(
-          'Chi tiết giấy phép các thành phần bên thứ ba được ghi nhận đầy đủ trong tài liệu THIRD_PARTY_NOTICES.md.',
-          'Complete third-party component notices are documented in THIRD_PARTY_NOTICES.md.'
+          'Phông chữ: Raleway (SIL Open Font License 1.1) và Roboto (Apache License 2.0).',
+          'Typography: Raleway (SIL Open Font License 1.1) and Roboto (Apache License 2.0).'
+        ),
+        L(
+          'Chi tiết đầy đủ bản quyền bên thứ ba được ghi nhận tại THIRD_PARTY_NOTICES.md.',
+          'Full third-party license attributions are documented in THIRD_PARTY_NOTICES.md.'
         ),
       ],
     },
@@ -170,8 +178,8 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
                   <span className={`status-dot ${backend.connected && useRemoteApi ? '' : 'local'}`} />
                   <span>
                     {backend.connected && useRemoteApi
-                      ? L('Động cơ: BE v6.0 (Đang kết nối)', 'Engine: BE v6.0 (Connected)')
-                      : L('Động cơ: BE v6.0 (Chạy trên máy)', 'Engine: BE v6.0 (Local)')}
+                      ? L('Động cơ: BE v10.1 (Đang kết nối)', 'Engine: BE v10.1 (Connected)')
+                      : L('Động cơ: BE v10.1 (Chạy trên máy)', 'Engine: BE v10.1 (Local)')}
                   </span>
                 </button>
               </li>
@@ -193,7 +201,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({
               <button type="button" onClick={() => setPolicyModal('ai')}>{L('An toàn AI', 'AI Safety')}</button>
               <span aria-hidden="true">|</span>
               <button type="button" onClick={onToggleRemoteApi}>
-                {backend.connected && useRemoteApi ? 'BE v6.0 · Online' : 'BE v6.0 · Local'}
+                {backend.connected && useRemoteApi ? 'BE v10.1 · Online' : 'BE v10.1 · Local'}
               </button>
             </div>
           </div>
