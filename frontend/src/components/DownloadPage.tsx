@@ -18,10 +18,24 @@ function detectPlatform(): PlatformKey {
   return 'windows';
 }
 
-// shortcut: macOS (.dmg) and Linux (.AppImage) binaries require macOS/Linux build hosts; Windows .exe is built and served locally from /downloads/
+// shortcut: macOS (.dmg) and Linux (.AppImage) binaries require macOS/Linux build hosts; Windows .exe checks local /downloads/ first and falls back to GitHub Releases v2.0.0
 const RELEASES_URL = 'https://github.com/nguyenthai1807/TesseraX/releases';
-const WIN_DOWNLOAD_URL = '/downloads/TesseraX-2.0.0-win-x64.exe';
 const WIN_FILE_NAME = 'TesseraX-2.0.0-win-x64.exe';
+const WIN_LOCAL_URL = `/downloads/${WIN_FILE_NAME}`;
+const WIN_RELEASE_URL = `https://github.com/nguyenthai1807/TesseraX/releases/download/v2.0.0/${WIN_FILE_NAME}`;
+
+async function resolveWindowsDownloadUrl(): Promise<string> {
+  try {
+    const res = await fetch(WIN_LOCAL_URL, { method: 'HEAD', cache: 'no-store' });
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    if (res.ok && !contentType.includes('text/html')) {
+      return WIN_LOCAL_URL;
+    }
+  } catch {
+    // Fall back to GitHub Releases when local /downloads/ is unavailable
+  }
+  return WIN_RELEASE_URL;
+}
 
 export const DownloadPage: React.FC<DownloadPageProps> = ({ lang, onNavigate }) => {
   const L = pick(lang);
@@ -45,7 +59,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ lang, onNavigate }) 
       arch: L('Windows 10 / 11 (64-bit) · Chạy ngay', 'Windows 10 / 11 (64-bit) · Standalone'),
       size: L('14,5 MB', '14.5 MB'),
       req: L('Windows 10 / 11 trở lên', 'Windows 10 / 11 or later'),
-      downloadUrl: WIN_DOWNLOAD_URL,
+      downloadUrl: WIN_LOCAL_URL,
       fileName: WIN_FILE_NAME,
       icon: (
         <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -86,11 +100,12 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ lang, onNavigate }) 
 
   const activePlatform = platforms.find((p) => p.key === selected) ?? platforms[0];
 
-  const handleDownloadClick = (plat: (typeof platforms)[number]) => {
+  const handleDownloadClick = async (plat: (typeof platforms)[number]) => {
     setSelected(plat.key);
     if (plat.downloadUrl && plat.fileName) {
+      const targetUrl = plat.key === 'windows' ? await resolveWindowsDownloadUrl() : plat.downloadUrl;
       const a = document.createElement('a');
-      a.href = plat.downloadUrl;
+      a.href = targetUrl;
       a.download = plat.fileName;
       document.body.appendChild(a);
       a.click();

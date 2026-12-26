@@ -1,6 +1,7 @@
 # Compiled C++ binaries & build artifacts
 *.exe
 !marker_solver.exe
+!frontend/public/downloads/TesseraX-2.0.0-win-x64.exe
 *.out
 *.o
 *.obj
