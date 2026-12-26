@@ -4,6 +4,7 @@ import { DICT } from '../i18n/translations';
 import { pick } from '../i18n/text';
 import { FabricCutHero } from './FabricCutHero';
 import { ScrollCodeShowcase } from './ScrollCodeShowcase';
+import { AlgorithmExplainer } from './AlgorithmExplainer';
 
 interface LandingPageProps {
   lang: Lang;
@@ -50,6 +51,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       {/* ===== 01 · CÁCH HOẠT ĐỘNG (Innate-style Scroll + Code Showcase) ===== */}
       <ScrollCodeShowcase lang={lang} />
+
+      {/* ===== 02 · THUẬT TOÁN XẾP VẢI (Visual Step-by-Step Example) ===== */}
+      <AlgorithmExplainer lang={lang} />
     </div>
   );
 };

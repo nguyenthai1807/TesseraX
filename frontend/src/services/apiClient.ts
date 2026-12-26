@@ -410,30 +410,25 @@ export async function solveCuttingPlan(
         const payload = await res.json();
         if (Array.isArray(payload.plans) && payload.plans.length >= 1) {
           const elapsedMs = (payload.total_elapsed_sec ?? (performance.now() - t0) / 1000) * 1000;
-          const adapted: CuttingPlanOption[] = payload.plans
-            .filter((pl: { result_json?: OutputJson }) => pl.result_json?.markers?.length)
-            .map((pl: {
-              plan_id?: string;
-              strategy_name?: string;
-              result_json: OutputJson;
-            }, idx: number) =>
-              buildOptionsFromOutputJson(
-                dataset,
-                constraints,
-                pl.result_json,
-                pl.plan_id || `be_v6_plan_${idx + 1}`,
-                pl.strategy_name || pl.plan_id || { vi: `Phương án BE v6.0 #${idx + 1}`, en: `BE v6.0 plan #${idx + 1}` },
-                'BE v6.0 · InnerBit+SDF Sparrow',
-                {
-                  vi: `Tối ưu trực tiếp bởi động cơ C++ BE v6.0 (${directionToBeMode(constraints.directionMode)}).`,
-                  en: `Optimised directly by the BE v6.0 C++ engine (${directionToBeMode(constraints.directionMode)}).`,
-                },
-                elapsedMs,
-                idx === (payload.best_plan_index ?? 0)
-              )
+          const validPlans = payload.plans.filter((pl: { result_json?: OutputJson }) => pl.result_json?.markers?.length);
+          const bestIdx = Math.min(Math.max(0, payload.best_plan_index ?? 0), Math.max(0, validPlans.length - 1));
+          const bestPl = validPlans[bestIdx] ?? validPlans[0];
+          if (bestPl) {
+            const singleBest = buildOptionsFromOutputJson(
+              dataset,
+              constraints,
+              bestPl.result_json,
+              bestPl.plan_id || 'tesserax_optimal',
+              { vi: 'Phương án tối ưu TesseraX', en: 'TesseraX Optimal Plan' },
+              'TesseraX Optimal Engine',
+              {
+                vi: 'Phương án tối ưu tính trực tiếp bởi thuật toán TesseraX.',
+                en: 'Optimal cutting plan computed by the TesseraX engine.',
+              },
+              elapsedMs,
+              true
             );
-          if (adapted.length >= 1) {
-            return { options: rankOptions(adapted, elapsedMs), source: 'remote' };
+            return { options: [singleBest], source: 'remote' };
           }
         }
       }
@@ -442,35 +437,35 @@ export async function solveCuttingPlan(
     }
   }
 
-  // Run the local exact TypeScript solver off the page thread, one worker per strategy
+  if (canUsePrecomputed && precomputedV6) {
+    const optimal = buildOptionsFromOutputJson(
+      dataset,
+      { ...constraints, directionMode: 'free_180' },
+      precomputedV6.output,
+      'tesserax_optimal',
+      { vi: 'Phương án tối ưu TesseraX', en: 'TesseraX Optimal Plan' },
+      'TesseraX Optimal Engine',
+      {
+        vi: 'Phương án tối ưu tính bởi thuật toán TesseraX, đã kiểm tra 0 lỗi.',
+        en: 'Optimal plan from the TesseraX engine, verified with 0 errors.',
+      },
+      performance.now() - t0,
+      true
+    );
+    return { options: [optimal], source: 'v6_cache' };
+  }
+
+  // Fallback when offline: run local solver and keep ONLY the single best plan
   const localOptions = await Promise.all(
     Array.from({ length: STRATEGY_COUNT }, (_, i) =>
       solveStrategyInWorker(dataset, constraints, i, signal)
     )
   );
-
-  if (canUsePrecomputed && precomputedV6) {
-    const v6Opt = buildOptionsFromOutputJson(
-      dataset,
-      { ...constraints, directionMode: 'free_180' },
-      precomputedV6.output,
-      'be_v6_verified',
-      { vi: `BE v6.0 Tối ưu (${precomputedV6.label})`, en: `BE v6.0 optimised (${precomputedV6.label})` },
-      'BE v6.0 · InnerBit+SDF Sparrow',
-      {
-        vi: 'Phương án tối ưu v6.0 đã kiểm định 0 lỗi (min_gap 0,004 mm) từ động cơ C++ InnerBit+SDF Sparrow.',
-        en: 'Optimised v6.0 plan from the InnerBit+SDF Sparrow C++ engine, checked with no errors (min_gap 0.004 mm).',
-      },
-      performance.now() - t0,
-      true
-    );
-    return {
-      options: rankOptions([v6Opt, ...localOptions], performance.now() - t0),
-      source: 'v6_cache',
-    };
-  }
-
-  return { options: rankOptions(localOptions, performance.now() - t0), source: 'local' };
+  const ranked = rankOptions(localOptions, performance.now() - t0);
+  const bestLocal = ranked[0]
+    ? [{ ...ranked[0], name: { vi: 'Phương án tối ưu TesseraX', en: 'TesseraX Optimal Plan' }, isBest: true }]
+    : [];
+  return { options: bestLocal, source: 'local' };
 }
 
 /** Remote BE v6.0 locked re-nesting helper (POST /api/renest-locked) */

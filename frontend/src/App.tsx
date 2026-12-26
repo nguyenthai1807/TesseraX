@@ -141,6 +141,7 @@ export const App: React.FC = () => {
   const SECTION_DOM_IDS: Record<Exclude<NavSectionId, 'demo'>, string> = {
     home: 'sec-home',
     how: 'sec-how',
+    algo: 'sec-algo',
     plan: 'sec-plan',
     ratio: 'sec-ratio',
     export: 'sec-export',
@@ -204,7 +205,7 @@ export const App: React.FC = () => {
       setActiveNavSection('demo');
       return;
     }
-    const order: Exclude<NavSectionId, 'demo'>[] = ['home', 'how', 'plan', 'ratio', 'export', 'download'];
+    const order: Exclude<NavSectionId, 'demo'>[] = ['home', 'how', 'algo', 'plan', 'ratio', 'export', 'download'];
     const onScrollSpy = () => {
       if (Date.now() < navScrollLockRef.current) return;
       const probeY = window.scrollY + window.innerHeight * 0.3;
@@ -330,9 +331,7 @@ export const App: React.FC = () => {
     fetchQualifyingIndex().then((list) => {
       if (list.length > 0) setQualifyingList(list);
     });
-    // Preload flagship 4-size S/M/L/XL order silently so all 4 sizes appear immediately
-    loadSample(OFFICIAL_SAMPLES[0], true, false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Keep workspace empty until the user uploads a file or clicks a sample order
   }, []);
 
   /** Supports BOTH Final Round JSON ({ W, order, pieces }) AND Qualifying Round JSON ({ placements: [...] }) */
@@ -866,10 +865,10 @@ export const App: React.FC = () => {
           />
 
           <main className="main-content single-page-studio">
-            {/* ===== SECTION 02: TÍNH VẢI & SƠ ĐỒ CẮT ===== */}
+            {/* ===== SECTION 03: TÍNH VẢI & SƠ ĐỒ CẮT ===== */}
             <section id="sec-plan" className="studio-flow-section">
               <div className="flow-section-head">
-                <span className="flow-eyebrow">{L('02 · TÍNH VẢI & SƠ ĐỒ CẮT', '02 · CUTTING PLAN & MARKERS')}</span>
+                <span className="flow-eyebrow">{L('03 · TÍNH VẢI & SƠ ĐỒ CẮT', '03 · CUTTING PLAN & MARKERS')}</span>
                 <h2>{L('Chọn đơn hàng, xếp sơ đồ và kéo chỉnh từng mảnh', 'Pick an order, pack markers, and adjust pieces')}</h2>
               </div>
 
@@ -997,10 +996,10 @@ export const App: React.FC = () => {
               />
             </section>
 
-            {/* ===== SECTION 03: PHỐI CỠ S–XL ===== */}
+            {/* ===== SECTION 04: PHỐI CỠ S–XL ===== */}
             <section id="sec-ratio" className="studio-flow-section">
               <div className="flow-section-head">
-                <span className="flow-eyebrow">{L('03 · PHỐI CỠ S · M · L · XL', '03 · SIZE MIX')}</span>
+                <span className="flow-eyebrow">{L('04 · PHỐI CỠ S · M · L · XL', '04 · SIZE MIX')}</span>
                 <h2>{L('Thử gộp bốn cỡ S, M, L, XL trên một bàn cắt', 'Mix S, M, L, and XL on a single marker')}</h2>
               </div>
               <RatioNestingPanel
@@ -1015,10 +1014,10 @@ export const App: React.FC = () => {
               />
             </section>
 
-            {/* ===== SECTION 04: XUẤT PHIẾU CẮT ===== */}
+            {/* ===== SECTION 05: XUẤT PHIẾU CẮT ===== */}
             <section id="sec-export" className="studio-flow-section">
               <div className="flow-section-head">
-                <span className="flow-eyebrow">{L('04 · XUẤT PHIẾU CẮT', '04 · EXPORT CUTTING SHEETS')}</span>
+                <span className="flow-eyebrow">{L('05 · XUẤT PHIẾU CẮT', '05 · EXPORT CUTTING SHEETS')}</span>
                 <h2>{L('In phiếu trải vải và tải tệp cho máy cắt', 'Print spread sheets and download cutting files')}</h2>
               </div>
               <ExportAndChecklist

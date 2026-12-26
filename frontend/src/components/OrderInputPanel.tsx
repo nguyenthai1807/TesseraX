@@ -55,6 +55,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
   uploadError,
   onAskUploadError,
   onLoadFile,
+  onLoadSample,
   onChangeConstraints,
   onRunSolve,
   onCancelSolve,
@@ -207,10 +208,27 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               {t.uploadDrop}
             </div>
             <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ink-3)' }}>
-              {lang === 'vi'
-                ? 'Hỗ trợ đầy đủ tệp hồ sơ rập chuẩn — tự động chạy mô phỏng máy cắt ngay khi nạp'
-                : 'Supports standard garment pattern files — launches live machine simulation automatically'}
+              {L(
+                'Chọn tệp đơn hàng trên máy tính để bắt đầu xếp sơ đồ',
+                'Choose an order file from your computer to start nesting'
+              )}
             </div>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)', fontWeight: 600 }}>
+              {L('Hoặc thử nhanh đơn mẫu:', 'Or try a sample order:')}
+            </span>
+            {OFFICIAL_SAMPLES.slice(0, 3).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className="btn btn-sm"
+                onClick={() => onLoadSample(s)}
+              >
+                {s.id}
+              </button>
+            ))}
           </div>
 
           {uploadError && (

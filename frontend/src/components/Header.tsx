@@ -3,7 +3,7 @@ import type { Lang, ThemeMode } from '../types/cutting';
 import { pick } from '../i18n/text';
 import { TesseraXLogo } from './BrandLogo';
 
-export type NavSectionId = 'home' | 'how' | 'plan' | 'ratio' | 'export' | 'download' | 'demo';
+export type NavSectionId = 'home' | 'how' | 'algo' | 'plan' | 'ratio' | 'export' | 'download' | 'demo';
 
 interface HeaderProps {
   activeSection: NavSectionId;
@@ -44,6 +44,7 @@ export const Header: React.FC<HeaderProps> = ({
   const navItems: { id: NavSectionId; label: string }[] = [
     { id: 'home', label: L('Trang chủ', 'Overview') },
     { id: 'how', label: L('Cơ chế', 'How it works') },
+    { id: 'algo', label: L('Thuật toán', 'Algorithm') },
     { id: 'plan', label: L('Tính vải & Sơ đồ', 'Cutting Plan') },
     { id: 'ratio', label: L('Phối cỡ', 'Size Mix') },
     { id: 'export', label: L('Phiếu cắt', 'Export') },

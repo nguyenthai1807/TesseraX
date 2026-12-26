@@ -47,7 +47,7 @@ export const TrustShowcase: React.FC<TrustShowcaseProps> = ({ lang }) => {
         <div className="trust-left">
           <div className="trust-eyebrow">
             <span className="trust-dot" aria-hidden="true" />
-            <span>{L('06 · RIÊNG TƯ TỪ THIẾT KẾ', '06 · PRIVACY BY DESIGN')}</span>
+            <span>{L('07 · RIÊNG TƯ TỪ THIẾT KẾ', '07 · PRIVACY BY DESIGN')}</span>
           </div>
           <h2 className="trust-headline">
             {L(

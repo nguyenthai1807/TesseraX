@@ -114,7 +114,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ lang, onNavigate }) 
   return (
     <div className="download-page">
       <section className="download-hero">
-        <span className="flow-eyebrow">{L('05 · TẢI VỀ MÁY TÍNH', '05 · DESKTOP APP')}</span>
+        <span className="flow-eyebrow">{L('06 · TẢI VỀ MÁY TÍNH', '06 · DESKTOP APP')}</span>
 
         <h2 className="download-title">
           {L('Tải TesseraX cho ', 'Download TesseraX for ')}

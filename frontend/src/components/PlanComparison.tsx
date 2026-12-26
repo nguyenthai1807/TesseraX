@@ -30,39 +30,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
 
   return (
     <>
-      {/* Plan Picker Strip when multiple plans exist */}
-      {options.length > 1 && (
-        <section className="card">
-          <div className="card-header">
-            <h2 className="section-title">{t.plansTitle}</h2>
-          </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {options.map((opt, idx) => {
-              const active = opt.id === selected.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  className={`btn btn-sm ${active ? 'btn-navy' : ''}`}
-                  onClick={() => onSelectOption(opt.id)}
-                >
-                  <span>{say(lang, opt.name)}</span>
-                  <span style={{ opacity: 0.78 }}>
-                    · {num(lang, opt.metrics.overallEfficiencyPct, 2)}%
-                  </span>
-                  {idx === 0 && (
-                    <span className="badge badge-pass" style={{ marginLeft: 4 }}>
-                      {t.bestBadge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* 8 Easy-to-Read Factory Metrics (no math formula clutter) */}
+      {/* 8 Easy-to-Read Factory Metrics (single BE algorithm result — no multi-plan clutter) */}
       <section className="card">
         <div className="card-header">
           <h2 className="section-title">{t.metricsTitle}</h2>

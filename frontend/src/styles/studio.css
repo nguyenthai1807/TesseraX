@@ -3902,7 +3902,7 @@ progress + progress::-webkit-progress-value {
 }
 
 .hero-showcase.hero-first-fold .hero-content {
-  width: min(980px, 100%);
+  width: min(1100px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3910,22 +3910,279 @@ progress + progress::-webkit-progress-value {
 }
 
 .hero-showcase.hero-first-fold .fabric-cut-hero-wrap {
-  width: min(840px, 88vw);
-  margin: -10px auto -8px;
+  width: min(1060px, 94vw);
+  margin: -18px auto -16px;
 }
 
 .hero-showcase.hero-first-fold .fabric-cut-hero-canvas {
-  max-height: min(350px, 42vh);
+  max-height: min(460px, 52vh);
   width: auto;
   max-width: 100%;
   margin: 0 auto;
 }
 
 .hero-showcase.hero-first-fold .hero-headline {
-  margin-top: 6px;
-  margin-bottom: 4px;
-  font-size: clamp(26px, 3.3vw, 42px);
+  margin-top: 2px;
+  margin-bottom: 2px;
+  font-size: clamp(24px, 3vw, 38px);
   line-height: 1.22;
+}
+
+/* =========================================================
+   02 · VISUAL STEP-BY-STEP ALGORITHM EXPLAINER
+   ========================================================= */
+.algo-explainer-section {
+  width: min(1160px, calc(100% - 2 * var(--gutter, 24px)));
+  margin: 24px auto 64px;
+  scroll-margin-top: 96px;
+}
+
+.algo-explainer-card {
+  border-radius: 24px;
+  padding: 26px;
+  background: var(--surface-strong, #ffffff);
+  border: 1px solid var(--line, rgba(15, 39, 77, 0.1));
+  box-shadow: 0 20px 48px rgba(7, 29, 60, 0.08);
+}
+
+[data-theme="dark"] .algo-explainer-card {
+  background: rgba(13, 25, 46, 0.86);
+  border-color: rgba(148, 184, 232, 0.16);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.42);
+}
+
+.algo-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.algo-step-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.algo-pill {
+  appearance: none;
+  border: 1px solid var(--line, rgba(15, 39, 77, 0.14));
+  background: transparent;
+  color: var(--ink-2);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: background 200ms ease, color 200ms ease, border-color 200ms ease;
+}
+
+.algo-pill-num {
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: 12px;
+  opacity: 0.72;
+}
+
+.algo-pill.active {
+  background: #10b981;
+  border-color: #10b981;
+  color: #062119;
+  font-weight: 700;
+}
+
+.algo-pill.active .algo-pill-num {
+  opacity: 1;
+}
+
+.algo-stage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+
+.algo-canvas-box {
+  border-radius: 18px;
+  padding: 12px;
+  background: rgba(15, 39, 77, 0.035);
+  border: 1px solid var(--line, rgba(15, 39, 77, 0.09));
+}
+
+[data-theme="dark"] .algo-canvas-box {
+  background: rgba(7, 17, 32, 0.72);
+  border-color: rgba(148, 184, 232, 0.14);
+}
+
+.algo-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.algo-cloth-bg {
+  fill: #f8f5ee;
+  stroke: rgba(15, 39, 77, 0.22);
+  stroke-width: 1.5;
+}
+
+[data-theme="dark"] .algo-cloth-bg {
+  fill: #0f2038;
+  stroke: rgba(148, 184, 232, 0.24);
+}
+
+.algo-grid-line {
+  stroke: rgba(100, 116, 139, 0.16);
+  stroke-width: 0.8;
+}
+
+.algo-piece-group {
+  transition: transform 740ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.algo-cut-line,
+.algo-saved-zone {
+  transition: all 740ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.algo-piece-label {
+  font-family: var(--sans, 'Roboto', sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  fill: #0f2140;
+  pointer-events: none;
+}
+
+[data-theme="dark"] .algo-piece-label {
+  fill: #f1f5f9;
+}
+
+.algo-axis-label {
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--ink-2);
+}
+
+.algo-saved-label {
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  fill: #10b981;
+}
+
+.algo-info-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.algo-step-kicker {
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: 12px;
+  font-weight: 700;
+  color: #10b981;
+}
+
+.algo-step-title {
+  margin: 0;
+  font-family: var(--display, 'Raleway', sans-serif);
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.algo-step-desc {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.58;
+  color: var(--ink-2);
+}
+
+.algo-metrics-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.algo-stat-box {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface, rgba(15, 39, 77, 0.04));
+  border: 1px solid var(--line, rgba(15, 39, 77, 0.1));
+}
+
+.algo-stat-box span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.algo-stat-box strong {
+  display: block;
+  font-family: var(--display, 'Raleway', sans-serif);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--ink);
+  margin-top: 2px;
+}
+
+.algo-stat-box.ok strong {
+  color: #10b981;
+}
+
+.algo-compare-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.algo-bar-row {
+  display: grid;
+  grid-template-columns: 76px 1fr 56px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.algo-bar-row b {
+  text-align: right;
+  color: var(--ink);
+}
+
+.algo-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.algo-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.algo-fill.muted {
+  background: #64748b;
+}
+
+.algo-fill.emerald {
+  background: linear-gradient(90deg, #0d9488, #34d399);
+}
+
+@media (max-width: 960px) {
+  .algo-stage-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Flicker-free stacked terminal crossfade (Image 2 fix) */
