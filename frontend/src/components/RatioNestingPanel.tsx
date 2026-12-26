@@ -209,7 +209,7 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
               viewBox={`-20 -20 ${Math.max(400, result.lengthMm + 60)} ${dataset.W + 40}`}
               style={{ width: '100%', maxHeight: 240, display: 'block' }}
             >
-              <rect x="0" y="0" width={result.lengthMm} height={dataset.W} fill="#ffffff" stroke="#071d3c" strokeWidth="4" />
+              <rect x="0" y="0" width={result.lengthMm} height={dataset.W} fill="var(--card-solid)" stroke="var(--navy)" strokeWidth="4" />
               {result.placements.map((pl) => {
                 const pts = pl.vertices.map(([x, y]) => `${x},${dataset.W - y}`).join(' ');
                 const [v0x, v0y] = pl.vertices[0];

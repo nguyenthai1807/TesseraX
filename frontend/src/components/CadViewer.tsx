@@ -11,7 +11,7 @@ import type {
 } from '../types/cutting';
 import { DICT } from '../i18n/translations';
 import { num, pick, say } from '../i18n/text';
-import { computeBBox, round3, transformVertices } from '../engine/geometry';
+import { computeBBox, polygonsOverlap, round3 } from '../engine/geometry';
 import { soundEngine } from '../services/soundEngine';
 import { IconAlert, IconCheck, IconDownload, IconLock, IconRotate, IconUnlock } from './Icons';
 
@@ -138,6 +138,30 @@ export const CadViewer: React.FC<CadViewerProps> = ({
   const placements = dragged
     ? marker.placements.map((p) => (p.uid === dragged.uid ? dragged : p))
     : marker.placements;
+
+  // Real-time overlap highlight so overlapping pieces immediately appear in crimson
+  const overlappingUids = useMemo(() => {
+    const bad = new Set<string>();
+    for (let i = 0; i < placements.length; i++) {
+      const a = placements[i];
+      for (let j = i + 1; j < placements.length; j++) {
+        const b = placements[j];
+        if (
+          a.bbox.maxX <= b.bbox.minX + 0.01 ||
+          b.bbox.maxX <= a.bbox.minX + 0.01 ||
+          a.bbox.maxY <= b.bbox.minY + 0.01 ||
+          b.bbox.maxY <= a.bbox.minY + 0.01
+        ) {
+          continue;
+        }
+        if (polygonsOverlap(a.vertices, a.bbox, b.vertices, b.bbox, 0.01)) {
+          bad.add(a.uid);
+          bad.add(b.uid);
+        }
+      }
+    }
+    return bad;
+  }, [placements]);
   const selectedPiece = placements.find((p) => p.uid === selectedUid) ?? null;
   // One-way-per-set rotates the whole set, so a locked piece in the set blocks it
   const setHasLock =
@@ -193,29 +217,37 @@ export const CadViewer: React.FC<CadViewerProps> = ({
     const dxMm = (e.clientX - dragState.startClientX) / scale;
     const dyMm = -(e.clientY - dragState.startClientY) / scale; // y-axis points UP in fabric coords
     const pl = marker.placements.find((p) => p.uid === dragState.uid);
-    const base = pl && pieceDefMap.get(`${pl.size}::${pl.piece_id}`);
-    if (!pl || !base) return;
-    let newTx = round3(dragState.origTx + dxMm);
-    let newTy = round3(dragState.origTy + dyMm);
-    let verts = transformVertices(base, pl.rotation, newTx, newTy);
-    let bbox = computeBBox(verts);
-    // Smart gentle magnetic snap to fabric boundaries (x=0, y=0, y=W) within 20 mm
-    const SNAP = 20;
-    if (Math.abs(bbox.minX) < SNAP || bbox.minX < 0) {
-      newTx = round3(newTx - bbox.minX);
-      verts = transformVertices(base, pl.rotation, newTx, newTy);
-      bbox = computeBBox(verts);
+    if (!pl) return;
+
+    // Translate directly from the piece's exact current vertices (zero flip/teleport bug!)
+    const SNAP = 18;
+    let effDx = dxMm;
+    let effDy = dyMm;
+    const testMinX = pl.bbox.minX + effDx;
+    const testMinY = pl.bbox.minY + effDy;
+    const testMaxY = pl.bbox.maxY + effDy;
+
+    if (Math.abs(testMinX) < SNAP || testMinX < 0) {
+      effDx = -pl.bbox.minX;
     }
-    if (Math.abs(bbox.minY) < SNAP || bbox.minY < 0) {
-      newTy = round3(newTy - bbox.minY);
-      verts = transformVertices(base, pl.rotation, newTx, newTy);
-      bbox = computeBBox(verts);
-    } else if (Math.abs(W - bbox.maxY) < SNAP || bbox.maxY > W) {
-      newTy = round3(newTy + (W - bbox.maxY));
-      verts = transformVertices(base, pl.rotation, newTx, newTy);
-      bbox = computeBBox(verts);
+    if (Math.abs(testMinY) < SNAP || testMinY < 0) {
+      effDy = -pl.bbox.minY;
+    } else if (Math.abs(W - testMaxY) < SNAP || testMaxY > W) {
+      effDy = W - pl.bbox.maxY;
     }
-    setDragged({ ...pl, tx: newTx, ty: newTy, vertices: verts, bbox });
+
+    const verts: [number, number][] = pl.vertices.map(([vx, vy]) => [
+      round3(vx + effDx),
+      round3(vy + effDy),
+    ]);
+    const bbox = computeBBox(verts);
+    setDragged({
+      ...pl,
+      tx: round3(dragState.origTx + effDx),
+      ty: round3(dragState.origTy + effDy),
+      vertices: verts,
+      bbox,
+    });
   };
 
   const handlePointerUp = () => {
@@ -246,31 +278,29 @@ export const CadViewer: React.FC<CadViewerProps> = ({
   const toggleRotateSelected = () => {
     if (!selectedPiece || !canRotate) return;
     const nextRot: RotationDeg = selectedPiece.rotation === 0 ? 180 : 0;
+    setUndoStack((s) => [...s.slice(-14), marker.placements]);
+    soundEngine.playRotate();
 
-    // In one_way_per_set, rotate every piece in the same set_id around its own center
     const next = marker.placements.map((pl) => {
       const shouldRotate =
         constraints.directionMode === 'one_way_per_set'
           ? pl.set_id === selectedPiece.set_id
           : pl.uid === selectedPiece.uid;
       if (!shouldRotate) return pl;
-      const base = pieceDefMap.get(`${pl.size}::${pl.piece_id}`);
-      if (!base) return pl;
-      const b = computeBBox(base);
       const cx = (pl.bbox.minX + pl.bbox.maxX) * 0.5;
       const cy = (pl.bbox.minY + pl.bbox.maxY) * 0.5;
-      const bCx = (b.minX + b.maxX) * 0.5;
-      const bCy = (b.minY + b.maxY) * 0.5;
-      const newTx = nextRot === 0 ? round3(cx - bCx) : round3(cx + bCx);
-      const newTy = nextRot === 0 ? round3(cy - bCy) : round3(cy + bCy);
-      const verts = transformVertices(base, nextRot, newTx, newTy);
+      const verts: [number, number][] = pl.vertices.map(([vx, vy]) => [
+        round3(2 * cx - vx),
+        round3(2 * cy - vy),
+      ]);
+      const bbox = computeBBox(verts);
       return {
         ...pl,
         rotation: nextRot,
-        tx: newTx,
-        ty: newTy,
+        tx: round3(bbox.minX),
+        ty: round3(bbox.minY),
         vertices: verts,
-        bbox: computeBBox(verts),
+        bbox,
       };
     });
     onUpdatePlacements(marker.marker_id, next);
@@ -546,9 +576,10 @@ export const CadViewer: React.FC<CadViewerProps> = ({
           {/* Placed Polygons */}
           {placements.map((pl) => {
             const isSelected = pl.uid === selectedUid;
+            const isOverlap = overlappingUids.has(pl.uid);
             const dimmed = isolatedSetId !== null && pl.set_id !== isolatedSetId;
-            const stroke = SIZE_STROKE[pl.size] ?? '#071d3c';
-            const fill = SIZE_FILL[pl.size] ?? 'rgba(7, 29, 60, 0.2)';
+            const stroke = isOverlap ? '#ef4444' : (SIZE_STROKE[pl.size] ?? '#071d3c');
+            const fill = isOverlap ? 'rgba(239, 68, 68, 0.32)' : (SIZE_FILL[pl.size] ?? 'rgba(7, 29, 60, 0.2)');
             const points = pl.vertices.map(([x, y]) => `${toSvgX(x)},${toSvgY(y)}`).join(' ');
             const [v0x, v0y] = pl.vertices[0];
             const cx = (pl.bbox.minX + pl.bbox.maxX) * 0.5;
@@ -578,9 +609,9 @@ export const CadViewer: React.FC<CadViewerProps> = ({
                 <polygon
                   className={isSelected?'picked':pl.locked?'locked':''}
                   vectorEffect="non-scaling-stroke" points={points}
-                  fill={isSelected ? 'rgba(218, 36, 28, 0.28)' : fill}
-                  stroke={isSelected ? '#ad0303' : pl.locked ? '#071d3c' : stroke}
-                  strokeWidth={isSelected ? 2 : pl.locked ? 1.6 : 0.85}
+                  fill={isOverlap ? 'rgba(239, 68, 68, 0.36)' : isSelected ? 'rgba(218, 36, 28, 0.28)' : fill}
+                  stroke={isOverlap ? '#ef4444' : isSelected ? '#ad0303' : pl.locked ? (darkBlueprint ? '#f8fafc' : '#071d3c') : stroke}
+                  strokeWidth={isOverlap || isSelected ? 2 : pl.locked ? 1.6 : 0.85}
                   strokeDasharray={pl.locked ? '10 4' : undefined}
                 />
                 {/* Red dot at vertices[0] per Slide 17 */}

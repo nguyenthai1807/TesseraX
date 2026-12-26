@@ -107,6 +107,41 @@ export async function checkBackendHealth(baseUrl = DEFAULT_API_BASE): Promise<Ba
   };
 }
 
+/** Infer exact rotation (0 | 180) and translation (tx, ty) relative to dataset piece definition */
+function inferPlacementPose(
+  placedVerts: [number, number][],
+  baseVerts?: [number, number][]
+): { rotation: 0 | 180; tx: number; ty: number } {
+  const bbox = computeBBox(placedVerts);
+  if (!baseVerts || baseVerts.length !== placedVerts.length || baseVerts.length === 0) {
+    return { rotation: 0, tx: round3(bbox.minX), ty: round3(bbox.minY) };
+  }
+  const tx0 = placedVerts[0][0] - baseVerts[0][0];
+  const ty0 = placedVerts[0][1] - baseVerts[0][1];
+  let err0 = 0;
+  for (let i = 0; i < baseVerts.length; i++) {
+    err0 = Math.max(
+      err0,
+      Math.abs(baseVerts[i][0] + tx0 - placedVerts[i][0]),
+      Math.abs(baseVerts[i][1] + ty0 - placedVerts[i][1])
+    );
+  }
+  const tx180 = placedVerts[0][0] + baseVerts[0][0];
+  const ty180 = placedVerts[0][1] + baseVerts[0][1];
+  let err180 = 0;
+  for (let i = 0; i < baseVerts.length; i++) {
+    err180 = Math.max(
+      err180,
+      Math.abs(-baseVerts[i][0] + tx180 - placedVerts[i][0]),
+      Math.abs(-baseVerts[i][1] + ty180 - placedVerts[i][1])
+    );
+  }
+  if (err180 < err0 && err180 < 0.5) {
+    return { rotation: 180, tx: round3(tx180), ty: round3(ty180) };
+  }
+  return { rotation: 0, tx: round3(tx0), ty: round3(ty0) };
+}
+
 /** Convert raw OutputJson placements from BE v6.0 or Qualifying JSON into rich UIPlacement objects */
 export function buildOptionsFromOutputJson(
   dataset: InputDataset,
@@ -121,6 +156,10 @@ export function buildOptionsFromOutputJson(
   qualifyingMeta?: { n: number; n_upper: number; min_gap: number; util: number } | null
 ): CuttingPlanOption {
   const markers: MarkerSummary[] = [];
+  const baseMap = new Map<string, [number, number][]>();
+  for (const piece of dataset.pieces) {
+    baseMap.set(`${piece.size}::${piece.id}`, piece.vertices);
+  }
 
   for (const m of outputJson.markers) {
     const plsRaw = outputJson.placements.filter((p) => p.marker_id === m.marker_id);
@@ -130,12 +169,13 @@ export function buildOptionsFromOutputJson(
       sizeSets.get(p.size)!.add(p.set_id);
       const bbox = computeBBox(p.vertices);
       const areaMm2 = Math.abs(polygonArea(p.vertices));
+      const pose = inferPlacementPose(p.vertices, baseMap.get(`${p.size}::${p.piece_id}`));
       return {
         ...p,
         uid: `m${m.marker_id}_s${p.set_id}_${p.size}_${p.piece_id}_${idx}`,
-        rotation: 0,
-        tx: round3(bbox.minX),
-        ty: round3(bbox.minY),
+        rotation: pose.rotation,
+        tx: pose.tx,
+        ty: pose.ty,
         locked: false,
         areaMm2,
         bbox,
@@ -464,15 +504,20 @@ export async function renestLockedRemote(
     const data = await res.json();
     if (!Array.isArray(data.placements) || data.placements.length === 0) return null;
     const lockedKey = new Set(lockedPlacements.map((p) => `${p.set_id}::${p.size}::${p.piece_id}`));
+    const baseMap = new Map<string, [number, number][]>();
+    for (const piece of dataset.pieces) {
+      baseMap.set(`${piece.size}::${piece.id}`, piece.vertices);
+    }
     const uiPls: UIPlacement[] = (data.placements as OutputPlacement[]).map((p, idx) => {
       const bbox = computeBBox(p.vertices);
+      const pose = inferPlacementPose(p.vertices, baseMap.get(`${p.size}::${p.piece_id}`));
       return {
         ...p,
         marker_id: marker.marker_id,
         uid: `m${marker.marker_id}_s${p.set_id}_${p.size}_${p.piece_id}_${idx}`,
-        rotation: 0,
-        tx: round3(bbox.minX),
-        ty: round3(bbox.minY),
+        rotation: pose.rotation,
+        tx: pose.tx,
+        ty: pose.ty,
         locked: lockedKey.has(`${p.set_id}::${p.size}::${p.piece_id}`),
         areaMm2: Math.abs(polygonArea(p.vertices)),
         bbox,

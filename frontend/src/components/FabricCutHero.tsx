@@ -14,7 +14,7 @@ interface CutLine {
   y2: number;
   nx: number;
   ny: number;
-  c: number; // nx*x + ny*y = c
+  c: number;
 }
 
 interface Shard {
@@ -28,10 +28,7 @@ interface Shard {
   isCenter: boolean;
 }
 
-/**
- * Exact Sutherland-Hodgman polygon split along line nx*x + ny*y = c.
- * Returns [positiveSidePoly, negativeSidePoly].
- */
+/** Exact Sutherland-Hodgman polygon split along line nx*x + ny*y = c. */
 function splitPolygon(poly: Pt[], nx: number, ny: number, c: number): [Pt[], Pt[]] {
   const pos: Pt[] = [];
   const neg: Pt[] = [];
@@ -50,9 +47,7 @@ function splitPolygon(poly: Pt[], nx: number, ny: number, c: number): [Pt[], Pt[
 
     if ((da > eps && db < -eps) || (da < -eps && db > eps)) {
       const t = da / (da - db);
-      const ix = a.x + (b.x - a.x) * t;
-      const iy = a.y + (b.y - a.y) * t;
-      const inter = { x: ix, y: iy };
+      const inter = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
       pos.push(inter);
       neg.push(inter);
     }
@@ -80,38 +75,33 @@ function polyCentroid(poly: Pt[]): { cx: number; cy: number } {
   return { cx: sx / poly.length, cy: sy / poly.length };
 }
 
-/**
- * Generates 5-6 truly randomized diagonal cut lines and slices the canvas rectangle
- * into organic irregular fabric shards. Outer shards burst wider; center shards
- * (carrying "TesseraX") separate cleanly while remaining 100% legible.
- */
 function generateRandomCutPlan(W: number, H: number): { lines: CutLine[]; shards: Shard[] } {
-  const cutCount = 5 + Math.floor(Math.random() * 2); // 5 or 6 slashes per cycle
+  const cutCount = 5 + Math.floor(Math.random() * 2);
   const lines: CutLine[] = [];
 
   for (let i = 0; i < cutCount; i++) {
-    // Pick distinctly diagonal angles (avoid boring flat 0°/90° grid cuts)
     const sign = i % 2 === 0 ? 1 : -1;
-    const deg = sign * (16 + Math.random() * 56); // ±16° to ±72°
+    const deg = sign * (18 + Math.random() * 52);
     const rad = (deg * Math.PI) / 180;
     const dx = Math.cos(rad);
     const dy = Math.sin(rad);
     const nx = -dy;
     const ny = dx;
 
-    // Anchor through randomized points distributed across the banner
-    const ax = W * (0.14 + (i / cutCount) * 0.72 + (Math.random() - 0.5) * 0.16);
-    const ay = H * (0.22 + Math.random() * 0.56);
+    const ax = W * (0.14 + (i / cutCount) * 0.72 + (Math.random() - 0.5) * 0.14);
+    const ay = H * (0.24 + Math.random() * 0.52);
     const c = nx * ax + ny * ay;
 
-    // Extend endpoints outside canvas bounds for dramatic full-sweep slash
     const span = Math.hypot(W, H);
-    const x1 = ax - dx * span * 0.65;
-    const y1 = ay - dy * span * 0.65;
-    const x2 = ax + dx * span * 0.65;
-    const y2 = ay + dy * span * 0.65;
-
-    lines.push({ x1, y1, x2, y2, nx, ny, c });
+    lines.push({
+      x1: ax - dx * span * 0.65,
+      y1: ay - dy * span * 0.65,
+      x2: ax + dx * span * 0.65,
+      y2: ay + dy * span * 0.65,
+      nx,
+      ny,
+      c,
+    });
   }
 
   let polys: Pt[][] = [
@@ -144,34 +134,22 @@ function generateRandomCutPlan(W: number, H: number): { lines: CutLine[]; shards
     const ux = vx / dist;
     const uy = vy / dist;
 
-    // Check if shard overlaps the central "TesseraX" wordmark band
-    const normX = Math.abs(cx - centerX) / (W * 0.42);
-    const normY = Math.abs(cy - centerY) / (H * 0.24);
+    const normX = Math.abs(cx - centerX) / (W * 0.44);
+    const normY = Math.abs(cy - centerY) / (H * 0.28);
     const isCenter = normX < 1.0 && normY < 1.0;
 
-    // Center "TesseraX" shards crack apart crisply (14–28px) so word remains unmistakably readable;
-    // outer background fabric offcuts burst farther (54–105px) for dramatic "BÙM!" impact!
-    const mag = isCenter
-      ? 14 + Math.random() * 14
-      : 48 + Math.random() * 52;
-
-    const jitterAngle = (Math.random() - 0.5) * 0.35;
+    const mag = isCenter ? 14 + Math.random() * 14 : 44 + Math.random() * 48;
+    const jitterAngle = (Math.random() - 0.5) * 0.32;
     const cosJ = Math.cos(jitterAngle);
     const sinJ = Math.sin(jitterAngle);
-    const dirX = ux * cosJ - uy * sinJ;
-    const dirY = ux * sinJ + uy * cosJ;
-
-    const burstRot = isCenter
-      ? (Math.random() - 0.5) * 0.055 // ±1.6° subtle tilt keeping letters crisp
-      : (Math.random() - 0.5) * 0.24; // ±7° playful spin on outer fabric pieces
 
     return {
       poly,
       cx,
       cy,
-      burstX: dirX * mag,
-      burstY: dirY * mag,
-      burstRot,
+      burstX: (ux * cosJ - uy * sinJ) * mag,
+      burstY: (ux * sinJ + uy * cosJ) * mag,
+      burstRot: isCenter ? (Math.random() - 0.5) * 0.05 : (Math.random() - 0.5) * 0.22,
       floatPhase: Math.random() * Math.PI * 2,
       isCenter,
     };
@@ -190,6 +168,163 @@ function easeInOutQuart(t: number): number {
   return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
 }
 
+/**
+ * Renders the crisp brand-matched "TesseraX" wordmark onto an offscreen canvas
+ * using the exact top-left brand typography (Raleway 800, tight -0.025em tracking)
+ * textured with woven denim twill, tailoring stitch dashes, and signature crimson X accent.
+ */
+function buildBrandWordmarkSource(W: number, H: number, dark: boolean): HTMLCanvasElement {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const off = document.createElement('canvas');
+  off.width = Math.floor(W * dpr);
+  off.height = Math.floor(H * dpr);
+  const octx = off.getContext('2d');
+  if (!octx) return off;
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Create diagonal woven denim twill pattern
+  const patCanvas = document.createElement('canvas');
+  patCanvas.width = 16;
+  patCanvas.height = 16;
+  const pctx = patCanvas.getContext('2d');
+  if (pctx) {
+    pctx.fillStyle = dark ? '#e8f1ff' : '#0b2447';
+    pctx.fillRect(0, 0, 16, 16);
+    pctx.strokeStyle = dark ? 'rgba(30, 58, 107, 0.16)' : 'rgba(147, 197, 253, 0.22)';
+    pctx.lineWidth = 2;
+    for (let k = -16; k < 32; k += 6) {
+      pctx.beginPath();
+      pctx.moveTo(k, 16);
+      pctx.lineTo(k + 16, 0);
+      pctx.stroke();
+    }
+    pctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.08)';
+    pctx.lineWidth = 1;
+    for (let k = -16; k < 32; k += 8) {
+      pctx.beginPath();
+      pctx.moveTo(k, 0);
+      pctx.lineTo(k + 16, 16);
+      pctx.stroke();
+    }
+  }
+  const weavePattern = octx.createPattern(patCanvas, 'repeat');
+
+  // Subtle decorative tailoring pattern guide arcs & fabric swatches in background
+  octx.save();
+  octx.strokeStyle = dark ? 'rgba(147, 197, 253, 0.18)' : 'rgba(7, 29, 60, 0.14)';
+  octx.lineWidth = 1.6;
+  octx.setLineDash([6, 6]);
+  octx.beginPath();
+  octx.roundRect(70, 88, W - 140, H - 176, 36);
+  octx.stroke();
+  octx.setLineDash([]);
+  // Signature red grain-origin dot on top-left corner of tailoring frame
+  octx.beginPath();
+  octx.arc(106, 88, 6, 0, Math.PI * 2);
+  octx.fillStyle = dark ? '#ff5b5b' : '#da241c';
+  octx.fill();
+
+  // Subtle floating fabric swatch corners
+  const swatches = [
+    { x: 168, y: 66, w: 46, h: 34, rot: -0.22, color: dark ? '#3b6998' : '#254a78' },
+    { x: W - 210, y: 68, w: 44, h: 32, rot: 0.2, color: dark ? '#ff5b5b' : '#b91c1c' },
+    { x: 220, y: H - 86, w: 42, h: 30, rot: 0.16, color: dark ? '#64748b' : '#94a3b8' },
+    { x: W - 245, y: H - 84, w: 48, h: 32, rot: -0.18, color: dark ? '#2563eb' : '#1d406b' },
+  ];
+  for (const sw of swatches) {
+    octx.save();
+    octx.translate(sw.x, sw.y);
+    octx.rotate(sw.rot);
+    octx.fillStyle = sw.color;
+    octx.globalAlpha = dark ? 0.42 : 0.24;
+    octx.beginPath();
+    octx.roundRect(-sw.w / 2, -sw.h / 2, sw.w, sw.h, 6);
+    octx.fill();
+    octx.restore();
+  }
+  octx.restore();
+
+  // Exact Top-Left Brand Font ("Raleway" 800, crisp tight tracking)
+  const fontSize = 182;
+  const fontSpec = `800 ${fontSize}px "Raleway", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+  octx.font = fontSpec;
+  octx.textBaseline = 'middle';
+  octx.textAlign = 'left';
+
+  const word = 'TesseraX';
+  const tracking = -4.5; // matches -0.025em on top-left .apple-brand
+  const chars = word.split('');
+  const widths = chars.map((ch) => octx.measureText(ch).width);
+  const totalWidth = widths.reduce((a, b) => a + b, 0) + tracking * (chars.length - 1);
+  let curX = (W - totalWidth) / 2;
+  const baseY = H * 0.51;
+
+  // Soft 3D elevation drop shadow beneath woven letters
+  octx.save();
+  octx.shadowColor = dark ? 'rgba(0, 0, 0, 0.55)' : 'rgba(7, 29, 60, 0.22)';
+  octx.shadowBlur = 22;
+  octx.shadowOffsetY = 10;
+
+  // Fill each letter with denim weave + subtle vertical lighting sheen; highlight final "X" with crimson accent gradient!
+  chars.forEach((ch, idx) => {
+    const isX = idx === chars.length - 1;
+    octx.save();
+    if (isX) {
+      const xGrad = octx.createLinearGradient(curX, baseY - 82, curX + widths[idx], baseY + 82);
+      if (dark) {
+        xGrad.addColorStop(0, '#ff7b7b');
+        xGrad.addColorStop(0.55, '#ef4444');
+        xGrad.addColorStop(1, '#b91c1c');
+      } else {
+        xGrad.addColorStop(0, '#dc2626');
+        xGrad.addColorStop(0.55, '#ad0303');
+        xGrad.addColorStop(1, '#7f1d1d');
+      }
+      octx.fillStyle = xGrad;
+    } else if (weavePattern) {
+      octx.fillStyle = weavePattern;
+    } else {
+      octx.fillStyle = dark ? '#f1f5f9' : '#071d3c';
+    }
+    octx.fillText(ch, curX, baseY);
+
+    // Subtle fabric gradient overlay on non-X letters for tactile dimension
+    if (!isX) {
+      octx.shadowColor = 'transparent';
+      const sheen = octx.createLinearGradient(curX, baseY - 82, curX, baseY + 82);
+      if (dark) {
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.52)');
+        sheen.addColorStop(0.55, 'rgba(219, 234, 254, 0.14)');
+        sheen.addColorStop(1, 'rgba(147, 197, 253, 0.28)');
+      } else {
+        sheen.addColorStop(0, 'rgba(59, 130, 246, 0.18)');
+        sheen.addColorStop(0.5, 'rgba(7, 29, 60, 0.0)');
+        sheen.addColorStop(1, 'rgba(7, 29, 60, 0.35)');
+      }
+      octx.fillStyle = sheen;
+      octx.fillText(ch, curX, baseY);
+    }
+
+    // Crisp tailoring stitch outline along every letter edge
+    octx.shadowColor = 'transparent';
+    octx.lineWidth = 1.6;
+    octx.setLineDash([5, 4]);
+    octx.strokeStyle = isX
+      ? 'rgba(255, 255, 255, 0.45)'
+      : dark
+        ? 'rgba(15, 35, 66, 0.35)'
+        : 'rgba(255, 255, 255, 0.34)';
+    octx.strokeText(ch, curX, baseY);
+    octx.setLineDash([]);
+    octx.restore();
+
+    curX += widths[idx] + tracking;
+  });
+  octx.restore();
+
+  return off;
+}
+
 export const FabricCutHero: React.FC<{ lang: Lang; theme: ThemeMode }> = ({ lang, theme }) => {
   const L = pick(lang);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -200,14 +335,10 @@ export const FabricCutHero: React.FC<{ lang: Lang; theme: ThemeMode }> = ({ lang
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Dark mode uses the same letters cut out of their white studio backdrop
     const dark = theme === 'dark';
-    const img = new Image();
-    img.src = dark ? '/tesserax_fabric_hero_dark.webp' : '/tesserax_fabric_hero.jpg';
-
     const W = 1040;
-    const H = 585;
-    const PAD = 75; // extra margin so bursting outer shards never clip harshly
+    const H = 430;
+    const PAD = 72;
     const CW = W + PAD * 2;
     const CH = H + PAD * 2;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -216,12 +347,19 @@ export const FabricCutHero: React.FC<{ lang: Lang; theme: ThemeMode }> = ({ lang
     canvas.height = Math.floor(CH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    let sourceCanvas = buildBrandWordmarkSource(W, H, dark);
+    // Re-render offscreen source once Raleway webfont finishes loading
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        sourceCanvas = buildBrandWordmarkSource(W, H, dark);
+      });
+    }
+
     let plan = generateRandomCutPlan(W, H);
     let cycleStart = performance.now();
     const CYCLE_MS = 9000;
     let rafId = 0;
     let inView = true;
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     const render = (now: number) => {
       const elapsed = now - cycleStart;
@@ -232,17 +370,7 @@ export const FabricCutHero: React.FC<{ lang: Lang; theme: ThemeMode }> = ({ lang
       const t = Math.min(CYCLE_MS, now - cycleStart);
 
       ctx.clearRect(0, 0, CW, CH);
-      if (!img.complete || img.naturalWidth === 0) {
-        rafId = window.requestAnimationFrame(render);
-        return;
-      }
 
-      // Timeline phases (total 9000ms, infinite random cycles):
-      // 0..2100ms   : Diagonal laser/blade cuts draw one-by-one across intact fabric
-      // 2100..3150ms: "BÙM!" dynamic outward burst into randomized polygonal shards
-      // 3150..5650ms: Gentle floating suspension (TesseraX clearly readable in sliced fragments!)
-      // 5650..7650ms: Smooth magnetic re-assembly ("hồi lại")
-      // 7650..9000ms: Serene intact breath before generating brand-new random cuts!
       let spread = 0;
       let flashAlpha = 0;
       let seamAlpha = 0;
@@ -253,168 +381,154 @@ export const FabricCutHero: React.FC<{ lang: Lang; theme: ThemeMode }> = ({ lang
       } else if (t < 3150) {
         const p = (t - 2100) / 1050;
         spread = easeOutBack(p);
-        // Subtle "BÙM!" flash ring right at t = 2100..2480
         flashAlpha = Math.max(0, 1 - (t - 2100) / 420);
         seamAlpha = Math.max(0.28, 1 - p * 0.55);
       } else if (t < 5650) {
         spread = 1;
-        seamAlpha = 0.35;
+        seamAlpha = 0.24;
       } else if (t < 7650) {
         const p = (t - 5650) / 2000;
         spread = 1 - easeInOutQuart(p);
-        seamAlpha = 0.35 * (1 - p);
+        seamAlpha = 0.24 * (1 - p);
       } else {
         spread = 0;
         seamAlpha = 0;
       }
 
-      const breathY = Math.sin(now * 0.0012) * 3.5;
+      const hoverTime = now * 0.0022;
+      const ordered = [...plan.shards].sort((a, b) => Number(a.isCenter) - Number(b.isCenter));
 
-      // Draw each sliced polygon shard carrying its clipped slice of the 3D fabric "TesseraX"
-      for (const s of plan.shards) {
-        const floatX = spread > 0.05 ? Math.cos(now * 0.0018 + s.floatPhase) * 3.2 * spread : 0;
-        const floatY = spread > 0.05 ? Math.sin(now * 0.0021 + s.floatPhase) * 4.2 * spread : 0;
-        const dx = s.burstX * spread + floatX;
-        const dy = s.burstY * spread + floatY + breathY;
-        const rot = s.burstRot * spread;
+      for (const sh of ordered) {
+        const floatFactor = spread > 0.15 ? Math.min(1, spread) : 0;
+        const bobX = Math.cos(hoverTime + sh.floatPhase) * (sh.isCenter ? 2.0 : 4.2) * floatFactor;
+        const bobY = Math.sin(hoverTime * 1.15 + sh.floatPhase) * (sh.isCenter ? 2.4 : 5.2) * floatFactor;
+
+        const ox = sh.burstX * spread + bobX;
+        const oy = sh.burstY * spread + bobY;
+        const rot = sh.burstRot * spread;
 
         ctx.save();
-        ctx.translate(PAD + s.cx + dx, PAD + s.cy + dy);
+        ctx.translate(PAD + sh.cx + ox, PAD + sh.cy + oy);
         ctx.rotate(rot);
-        ctx.translate(-s.cx, -s.cy);
+        ctx.translate(-sh.cx, -sh.cy);
 
-        // Clip to this shard's exact random polygon
         ctx.beginPath();
-        s.poly.forEach((pt, idx) => {
-          if (idx === 0) ctx.moveTo(pt.x, pt.y);
-          else ctx.lineTo(pt.x, pt.y);
-        });
+        ctx.moveTo(sh.poly[0].x, sh.poly[0].y);
+        for (let i = 1; i < sh.poly.length; i++) {
+          ctx.lineTo(sh.poly[i].x, sh.poly[i].y);
+        }
         ctx.closePath();
 
-        // Subtle lift shadow when shards burst apart (on dark, a faint sheer cloth instead)
-        if (dark && spread > 0.01) {
-          ctx.fillStyle = `rgba(148, 184, 232, ${(0.07 * Math.min(1, spread)).toFixed(3)})`;
-          ctx.fill();
-        } else if (!dark && spread > 0.03) {
-          ctx.save();
-          ctx.shadowColor = 'rgba(7, 29, 60, 0.16)';
-          ctx.shadowBlur = 16 * Math.min(1, spread);
-          ctx.shadowOffsetY = 7 * Math.min(1, spread);
-          ctx.fillStyle = 'rgba(245, 246, 249, 0.85)';
-          ctx.fill();
-          ctx.restore();
+        if (spread > 0.03) {
+          ctx.shadowColor = dark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(7, 29, 60, 0.16)';
+          ctx.shadowBlur = 14 * Math.min(1, spread);
+          ctx.shadowOffsetY = 6 * Math.min(1, spread);
         }
 
         ctx.save();
         ctx.clip();
-        ctx.drawImage(img, 0, 0, W, H);
+        ctx.drawImage(sourceCanvas, 0, 0, W, H);
         ctx.restore();
 
-        // Crisp cut seam edge highlight while slicing / separated
-        if (seamAlpha > 0.02) {
-          ctx.strokeStyle = dark
-            ? `rgba(148, 184, 232, ${(seamAlpha * 0.5).toFixed(3)})`
-            : `rgba(173, 3, 3, ${(seamAlpha * 0.36).toFixed(3)})`;
-          ctx.lineWidth = 1.25;
-          ctx.setLineDash([5, 4]);
+        if (seamAlpha > 0.02 && spread > 0.02) {
+          ctx.shadowColor = 'transparent';
+          ctx.strokeStyle = `rgba(218, 36, 28, ${(0.5 * seamAlpha).toFixed(3)})`;
+          ctx.lineWidth = 1.4;
           ctx.stroke();
         }
-
         ctx.restore();
       }
 
-      // Phase 1: Animated diagonal laser/blade slashes zipping across sequentially
-      if (t < 2450) {
+      // Draw animated random diagonal cut slashes during Phase 1
+      if (t < 2350) {
         const nLines = plan.lines.length;
-        const slot = 1850 / nLines;
+        const sliceSlot = 1950 / nLines;
         for (let i = 0; i < nLines; i++) {
-          const start = i * slot;
-          const local = (t - start) / 420;
-          if (local <= 0) continue;
-          const progress = Math.min(1, easeInOutQuart(Math.min(1, local)));
           const ln = plan.lines[i];
-          const curX = ln.x1 + (ln.x2 - ln.x1) * progress;
-          const curY = ln.y1 + (ln.y2 - ln.y1) * progress;
-          const lineFade = t > 2050 ? Math.max(0, 1 - (t - 2050) / 380) : 1;
+          const startAt = i * sliceSlot * 0.85;
+          const localP = Math.max(0, Math.min(1, (t - startAt) / 360));
+          if (localP <= 0) continue;
+
+          const curX = ln.x1 + (ln.x2 - ln.x1) * localP;
+          const curY = ln.y1 + (ln.y2 - ln.y1) * localP;
+          const fadeOut = t > 2050 ? Math.max(0, 1 - (t - 2050) / 300) : 1;
 
           ctx.save();
-          ctx.translate(PAD, PAD + breathY);
-          // Dashed cut groove left behind
+          ctx.translate(PAD, PAD);
           ctx.beginPath();
           ctx.moveTo(ln.x1, ln.y1);
           ctx.lineTo(curX, curY);
-          ctx.strokeStyle = `rgba(218, 36, 28, ${(0.72 * lineFade).toFixed(3)})`;
-          ctx.lineWidth = 2.2;
-          ctx.shadowColor = 'rgba(218, 36, 28, 0.7)';
-          ctx.shadowBlur = 10;
+          ctx.strokeStyle = `rgba(218, 36, 28, ${(0.78 * fadeOut).toFixed(3)})`;
+          ctx.lineWidth = 2.0;
+          ctx.setLineDash([10, 7]);
           ctx.stroke();
 
-          // Bright white-hot blade tip while actively cutting
-          if (local < 1.05) {
+          if (localP < 0.99 && fadeOut > 0.1) {
+            ctx.setLineDash([]);
             ctx.beginPath();
-            ctx.arc(curX, curY, 5.5, 0, Math.PI * 2);
-            ctx.fillStyle = '#ffffff';
-            ctx.shadowColor = '#da241c';
-            ctx.shadowBlur = 16;
+            ctx.arc(curX, curY, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = '#da241c';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(curX, curY, 10, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(218, 36, 28, 0.25)';
             ctx.fill();
           }
           ctx.restore();
         }
       }
 
-      // Moment of "BÙM!" shockwave pulse ring at center
       if (flashAlpha > 0.01) {
-        const p = 1 - flashAlpha;
+        const radius = 50 + (1 - flashAlpha) * 280;
         ctx.save();
         ctx.beginPath();
-        ctx.arc(CW * 0.5, CH * 0.5, 40 + p * 340, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(218, 36, 28, ${(flashAlpha * 0.35).toFixed(3)})`;
-        ctx.lineWidth = 3 * flashAlpha;
+        ctx.arc(CW / 2, CH / 2, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(218, 36, 28, ${(0.34 * flashAlpha).toFixed(3)})`;
+        ctx.lineWidth = 2.6;
         ctx.stroke();
         ctx.restore();
       }
 
+      if (inView && !document.hidden) {
+        rafId = window.requestAnimationFrame(render);
+      } else {
+        rafId = 0;
+      }
+    };
+
+    const resume = () => {
+      if (!inView || document.hidden || rafId) return;
       rafId = window.requestAnimationFrame(render);
     };
 
-    const syncAnimation = () => {
-      window.cancelAnimationFrame(rafId);
-      if (motion.matches) {
-        if (img.complete && img.naturalWidth > 0) {
-          ctx.clearRect(0, 0, CW, CH);
-          ctx.drawImage(img, PAD, PAD, W, H);
-        }
-        return;
-      }
-      if (document.hidden || !inView) return;
-      cycleStart = performance.now();
-      rafId = window.requestAnimationFrame(render);
-    };
-    const observer = new IntersectionObserver(([entry]) => {
-      inView = entry.isIntersecting;
-      syncAnimation();
-    });
-    observer.observe(canvas);
-    img.addEventListener('load', syncAnimation);
-    motion.addEventListener('change', syncAnimation);
-    document.addEventListener('visibilitychange', syncAnimation);
-    syncAnimation();
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry.isIntersecting;
+        resume();
+      },
+      { threshold: 0.01 }
+    );
+    io.observe(canvas);
+    document.addEventListener('visibilitychange', resume);
+    resume();
+
     return () => {
+      io.disconnect();
+      document.removeEventListener('visibilitychange', resume);
       window.cancelAnimationFrame(rafId);
-      observer.disconnect();
-      img.removeEventListener('load', syncAnimation);
-      motion.removeEventListener('change', syncAnimation);
-      document.removeEventListener('visibilitychange', syncAnimation);
     };
   }, [theme]);
 
   return (
-    <div className="fabric-cut-hero-wrap">
-      <canvas
-        ref={canvasRef}
-        className="fabric-cut-hero-canvas"
-        aria-label={L('TesseraX — hiệu ứng cắt lát vải ngẫu nhiên và tự hồi phục', 'TesseraX — fabric is sliced at random and joins back together')}
-      />
+    <div
+      className="fabric-cut-hero-wrap"
+      role="img"
+      aria-label={L(
+        'Chữ TesseraX phong cách vải dệt cắt thành các lát chéo ngẫu nhiên, bung mảnh và ghép lại liên tục',
+        'Woven fabric TesseraX wordmark sliced along random diagonal cuts, bursting into shards and reassembling continuously'
+      )}
+    >
+      <canvas ref={canvasRef} className="fabric-cut-hero-canvas" />
     </div>
   );
 };

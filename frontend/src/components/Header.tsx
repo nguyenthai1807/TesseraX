@@ -352,7 +352,7 @@ export const Header: React.FC<HeaderProps> = ({
     >
       <div className="scroll-progress-bar" style={{ width: `${scrollPct}%` }} aria-hidden="true" />
 
-      <header className={`apple-nav ${isScrolled ? 'scrolled-pill' : ''} ${activeMega || searchOpen ? 'mega-open' : ''}`}>
+      <header className={`apple-nav ${isScrolled ? 'scrolled-pill' : ''} ${activeMega ? 'mega-open' : ''} ${searchOpen ? 'is-search-open' : ''}`}>
         <button
           type="button"
           className="nav-menu-btn"
@@ -395,27 +395,85 @@ export const Header: React.FC<HeaderProps> = ({
           ))}
         </nav>
 
-        {/* Clean, calm, business-ready right controls (NO BE v6.0, NO sound icon!) */}
+        {/* Clean, calm, business-ready right controls — with inline sliding Search Bar pushing nav left */}
         <div className="apple-nav-right">
-          {/* Quick Search Trigger (Apple-style magnifying glass pill) */}
-          <button
-            type="button"
-            className={`nav-search-btn ${searchOpen ? 'active' : ''}`}
-            onClick={() => {
-              setHoveredKey(null);
-              setLangOpen(false);
-              setSearchOpen((prev) => !prev);
-            }}
-            aria-expanded={searchOpen}
-            aria-label={L('Tìm kiếm trên TesseraX', 'Search TesseraX')}
-            title={L('Tìm tính năng, đơn hàng mẫu, hướng dẫn (Ctrl+K)', 'Search features, orders & help (Ctrl+K)')}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="7.5" />
-              <path d="M21 21l-4.35-4.35" />
-            </svg>
-            <span className="nav-search-label">{L('Tìm kiếm', 'Search')}</span>
-          </button>
+          <div className={`nav-inline-search-wrap ${searchOpen ? 'open' : ''}`}>
+            <div className="nav-inline-search">
+              <button
+                type="button"
+                className="nav-inline-search-trigger"
+                onClick={() => {
+                  setHoveredKey(null);
+                  setLangOpen(false);
+                  if (!searchOpen) {
+                    setSearchOpen(true);
+                  } else {
+                    searchInputRef.current?.focus();
+                  }
+                }}
+                aria-expanded={searchOpen}
+                aria-label={L('Tìm kiếm trên TesseraX', 'Search TesseraX')}
+                title={L('Tìm tính năng, đơn hàng mẫu, hướng dẫn (Ctrl+K)', 'Search features, orders & help (Ctrl+K)')}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7.5" />
+                  <path d="M21 21l-4.35-4.35" />
+                </svg>
+                {!searchOpen && <span className="nav-search-label">{L('Tìm kiếm', 'Search')}</span>}
+              </button>
+
+              <input
+                ref={searchInputRef}
+                type="search"
+                className="nav-inline-search-input"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={L('Tìm tính năng, đơn hàng mẫu…', 'Search features, orders…')}
+                aria-label={L('Ô tìm kiếm nhanh', 'Quick search input')}
+                tabIndex={searchOpen ? 0 : -1}
+              />
+
+              {searchOpen && (
+                <button
+                  type="button"
+                  className="nav-inline-search-close"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setSearchOpen(false);
+                  }}
+                  aria-label={L('Đóng tìm kiếm', 'Close search')}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            {/* Anchored Frosted Results Popover directly below the expanded inline search bar */}
+            {searchOpen && (
+              <div className="nav-search-popover" role="region" aria-label={L('Kết quả tìm kiếm', 'Search results')}>
+                {searchResults.length === 0 ? (
+                  <div className="nav-search-empty">
+                    <p>{L(`Không tìm thấy mục nào khớp với “${searchQuery}”.`, `No matches found for “${searchQuery}”.`)}</p>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-navy"
+                      onClick={() => go(() => onAskTessy?.(searchQuery))}
+                    >
+                      {L('Hỏi trực tiếp trợ lý Tessy →', 'Ask Tessy directly →')}
+                    </button>
+                  </div>
+                ) : (
+                  searchResults.map((res, idx) => (
+                    <button key={idx} type="button" className="nav-search-item" onClick={res.action}>
+                      <span className="nav-search-badge">{res.group}</span>
+                      <strong>{res.title}</strong>
+                      <small>{res.desc}</small>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
 
           {/* Dark / Light Mode Toggle */}
           <button
@@ -571,65 +629,6 @@ export const Header: React.FC<HeaderProps> = ({
           setSearchOpen(false);
         }}
       />
-
-      {/* Apple-style Frosted Search Dropdown */}
-      <div className={`mega-panel search-panel ${searchOpen ? 'open' : ''}`}>
-        {searchOpen && (
-          <div className="nav-search-inner">
-            <div className="nav-search-input-row">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7.5" />
-                <path d="M21 21l-4.35-4.35" />
-              </svg>
-              <input
-                ref={searchInputRef}
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={L('Tìm kiếm tính năng, đơn hàng mẫu, cách tính mét vải, vải 1 chiều…', 'Search features, sample orders, fabric tips…')}
-                aria-label={L('Ô tìm kiếm nhanh', 'Quick search input')}
-              />
-              {searchQuery && (
-                <button type="button" className="btn btn-sm" onClick={() => setSearchQuery('')}>
-                  {L('Xóa', 'Clear')}
-                </button>
-              )}
-              <button
-                type="button"
-                className="demo-close-circle"
-                style={{ width: 32, height: 32, fontSize: 18 }}
-                onClick={() => setSearchOpen(false)}
-                aria-label={L('Đóng tìm kiếm', 'Close search')}
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="nav-search-results">
-              {searchResults.length === 0 ? (
-                <div className="nav-search-empty">
-                  <p>{L(`Không tìm thấy mục nào khớp với “${searchQuery}”.`, `No matches found for “${searchQuery}”.`)}</p>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-navy"
-                    onClick={() => go(() => onAskTessy?.(searchQuery))}
-                  >
-                    {L('Hỏi trực tiếp trợ lý Tessy →', 'Ask Tessy directly →')}
-                  </button>
-                </div>
-              ) : (
-                searchResults.map((res, idx) => (
-                  <button key={idx} type="button" className="nav-search-item" onClick={res.action}>
-                    <span className="nav-search-badge">{res.group}</span>
-                    <strong>{res.title}</strong>
-                    <small>{res.desc}</small>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        )}
-      </div>
 
       {/* Friendly Apple-style 3-Column Hover Mega-Menu */}
       <div

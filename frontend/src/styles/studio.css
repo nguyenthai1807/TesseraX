@@ -1689,51 +1689,224 @@ progress + progress::-webkit-progress-value {
 .impact-assumptions{margin:16px 0 0;color:var(--ink-2);font-size:var(--fs-small);line-height:1.5}
 
 /* =========================================================
-   NAVBAR QUICK SEARCH & USER-FRIENDLY MEGA-MENU CARDS
+   INLINE SLIDING NAVBAR SEARCH BAR (PUSHES NAV LINKS LEFT)
    ========================================================= */
-.nav-search-btn {
+.apple-nav-items {
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), gap 320ms cubic-bezier(0.22, 1, 0.36, 1), margin 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.apple-nav.is-search-open .apple-nav-items {
+  transform: translateX(-14px);
+  gap: 2px;
+}
+
+.apple-nav.is-search-open .apple-nav-link {
+  padding-left: 9px;
+  padding-right: 9px;
+  font-size: 13.5px;
+}
+
+.nav-inline-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.nav-inline-search {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
+  height: 36px;
+  width: 112px;
+  padding: 0 6px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
   background: var(--surface-strong);
   color: var(--ink-2);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 180ms var(--ease);
+  overflow: hidden;
+  transition:
+    width 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 220ms var(--ease),
+    border-color 220ms var(--ease),
+    box-shadow 220ms var(--ease);
 }
 
-.nav-search-btn:hover,
-.nav-search-btn.active {
-  border-color: var(--navy);
-  color: var(--navy);
+.nav-inline-search-wrap.open .nav-inline-search {
+  width: clamp(230px, 24vw, 330px);
   background: var(--card-solid);
+  border-color: var(--navy);
+  box-shadow: 0 8px 24px rgba(7, 29, 60, 0.14);
 }
 
-.apple-nav.scrolled-pill .nav-search-btn {
+.apple-nav.scrolled-pill .nav-inline-search {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.22);
   color: #f1f5f9;
 }
 
-.apple-nav.scrolled-pill .nav-search-btn:hover {
-  background: rgba(255, 255, 255, 0.22);
+.apple-nav.scrolled-pill .nav-inline-search-wrap.open .nav-inline-search {
+  background: rgba(15, 25, 44, 0.94);
+  border-color: rgba(147, 197, 253, 0.55);
   color: #ffffff;
 }
 
-@media (max-width: 1200px) {
-  .nav-search-label {
-    display: none;
-  }
-  .nav-search-btn {
-    width: 34px;
+.nav-inline-search-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.nav-inline-search-input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  opacity: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+  pointer-events: none;
+  transition: opacity 240ms var(--ease);
+}
+
+.nav-inline-search-wrap.open .nav-inline-search-input {
+  width: 100%;
+  opacity: 1;
+  pointer-events: auto;
+  padding: 0 6px 0 2px;
+}
+
+.apple-nav.scrolled-pill .nav-inline-search-input {
+  color: #f8fafc;
+}
+
+.apple-nav.scrolled-pill .nav-inline-search-input::placeholder {
+  color: rgba(226, 232, 240, 0.65);
+}
+
+.nav-inline-search-close {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.nav-inline-search-close:hover {
+  background: var(--line-strong);
+  color: var(--ink);
+}
+
+/* Anchored Frosted Results Popover directly below expanded search bar */
+.nav-search-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(560px, 92vw);
+  max-height: 390px;
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 22px;
+  background: var(--surface-strong);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--glass-shadow-hover);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  z-index: 120;
+  animation: studioFadeUp 220ms var(--ease) both;
+}
+
+@media (max-width: 1220px) {
+  .nav-inline-search {
+    width: 36px;
     padding: 0;
     justify-content: center;
   }
+  .nav-search-label {
+    display: none;
+  }
+  .nav-inline-search-wrap.open .nav-inline-search {
+    width: clamp(200px, 28vw, 280px);
+    padding: 0 6px;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .nav-search-popover {
+    grid-template-columns: minmax(0, 1fr);
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 66px;
+    width: auto;
+  }
+}
+
+/* CAD Canvas extra bottom clearance so floating dock never covers bottom polygons */
+.cad-canvas-wrap {
+  padding-bottom: 92px;
+}
+
+/* Full Dark Mode uniformity for Studio sub-cards */
+[data-theme="dark"] .board .card-header,
+[data-theme="dark"] .cad-marker-bar {
+  background: rgba(15, 25, 44, 0.92);
+  border-color: rgba(148, 184, 232, 0.2);
+}
+
+[data-theme="dark"] .stepper-btn {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(148, 184, 232, 0.25);
+  color: #f1f5f9;
+}
+
+[data-theme="dark"] .stepper-btn:hover:not(:disabled) {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: transparent;
+}
+
+[data-theme="dark"] .ratio-preview-box,
+[data-theme="dark"] .checklist-summary-bar,
+[data-theme="dark"] .checklist-item,
+[data-theme="dark"] .cad-minimap,
+[data-theme="dark"] .formula-box {
+  background: rgba(15, 25, 44, 0.86);
+  border-color: rgba(148, 184, 232, 0.22);
+  color: var(--ink);
+}
+
+[data-theme="dark"] .plan-card.selected {
+  background: rgba(24, 46, 84, 0.78);
+  border-color: rgba(147, 197, 253, 0.55);
+}
+
+[data-theme="dark"] .nav-search-popover {
+  background: rgba(16, 24, 40, 0.96);
+  border-color: rgba(148, 184, 232, 0.24);
 }
 
 .nav-drawer-search-trigger {

@@ -71,7 +71,7 @@ const SCENARIOS: DemoScenario[] = [
         headline: { vi: 'Quét laser biên dạng rập và điểm đầu canh sợi', en: 'Laser Scanning Pattern Outlines and Grain Origin' },
         body: { vi: 'Hệ thống đọc chính xác từng đường cong cổ áo, tay áo, thân áo từ hồ sơ rập. Mỗi chi tiết được đánh dấu chấm đỏ tại điểm đầu canh sợi để bảo đảm không bao giờ bị lật ngược mặt vải.', en: 'The system reads every collar, sleeve, and body contour accurately from the pattern file. Each piece is marked with a red grain-origin dot to ensure no fabric side is ever flipped.' },
         simStage: 'scan',
-        tag: 'QUÉT RẬP',
+        tag: 'SCAN',
         cardTitle: { vi: 'DỮ LIỆU QUÉT RẬP TỰ ĐỘNG', en: 'AUTOMATIC PATTERN SCAN' },
         cardFootnote: { vi: 'Mọi đường cong phức tạp đều giữ nguyên hình dạng tuyệt đối, sai số cho phép ≤ 0,01 mm.', en: 'Every complex outline keeps its exact shape within a 0.01 mm tolerance.' },
         metrics: [
