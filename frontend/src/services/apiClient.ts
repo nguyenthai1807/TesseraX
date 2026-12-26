@@ -375,6 +375,7 @@ export async function solveCuttingPlan(
   const t0 = performance.now();
 
   const canUsePrecomputed =
+    !useRemoteApi &&
     !!precomputedPlan &&
     constraints.maxLayers === null &&
     constraints.maxSetsPerMarker === null &&
@@ -401,34 +402,62 @@ export async function solveCuttingPlan(
             max_table_length: constraints.maxMarkerLengthMm,
           },
           piece_rotations: Object.keys(pieceRotations).length > 0 ? pieceRotations : null,
-          time_limit_sec: 28.0,
+          time_limit_sec: 20.0,
         }),
-        signal: signal ?? AbortSignal.timeout(35000),
+        signal: signal ?? AbortSignal.timeout(45000),
       });
 
       if (res.ok) {
         const payload = await res.json();
         if (Array.isArray(payload.plans) && payload.plans.length >= 1) {
           const elapsedMs = (payload.total_elapsed_sec ?? (performance.now() - t0) / 1000) * 1000;
-          const validPlans = payload.plans.filter((pl: { result_json?: OutputJson }) => pl.result_json?.markers?.length);
-          const bestIdx = Math.min(Math.max(0, payload.best_plan_index ?? 0), Math.max(0, validPlans.length - 1));
-          const bestPl = validPlans[bestIdx] ?? validPlans[0];
-          if (bestPl) {
-            const singleBest = buildOptionsFromOutputJson(
-              dataset,
-              constraints,
-              bestPl.result_json,
-              bestPl.plan_id || 'tesserax_optimal',
-              { vi: 'Phương án tối ưu TesseraX', en: 'TesseraX Optimal Plan' },
-              'TesseraX Optimal Engine',
-              {
-                vi: 'Phương án tối ưu tính trực tiếp bởi thuật toán TesseraX.',
-                en: 'Optimal cutting plan computed by the TesseraX engine.',
-              },
-              elapsedMs,
-              true
+          const validPlans = payload.plans.filter(
+            (pl: { result_json?: OutputJson; valid?: boolean }) =>
+              pl.result_json?.markers?.length && pl.valid !== false
+          );
+          const pool = validPlans.length > 0
+            ? validPlans
+            : payload.plans.filter((pl: { result_json?: OutputJson }) => pl.result_json?.markers?.length);
+
+          if (pool.length > 0) {
+            const topPlans = pool.slice(0, Math.max(3, Math.min(pool.length, 4)));
+            const builtOptions: CuttingPlanOption[] = topPlans.map(
+              (pl: { plan_id?: string; strategy_name?: string; result_json: OutputJson }, idx: number) =>
+                buildOptionsFromOutputJson(
+                  dataset,
+                  constraints,
+                  pl.result_json,
+                  pl.plan_id || `tesserax_plan_${idx + 1}`,
+                  idx === 0
+                    ? { vi: 'Phương án 1 · Tối ưu nhất', en: 'Plan 1 · Best Efficiency' }
+                    : { vi: `Phương án ${idx + 1}`, en: `Plan ${idx + 1}` },
+                  pl.strategy_name || `TesseraX Plan ${idx + 1}`,
+                  idx === 0
+                    ? {
+                        vi: 'Phương án có hiệu suất dùng vải cao nhất, được tự động chọn.',
+                        en: 'Highest fabric-efficiency cutting plan, auto-selected.',
+                      }
+                    : {
+                        vi: 'Phương án khả thi thay thế để so sánh số sơ đồ và bàn trải.',
+                        en: 'Alternative feasible cutting plan for comparison.',
+                      },
+                  elapsedMs,
+                  idx === 0
+                )
             );
-            return { options: [singleBest], source: 'remote' };
+            // Sort valid & highest efficiency first so index 0 is always the best plan
+            builtOptions.sort((a, b) => {
+              if (a.verification.valid !== b.verification.valid) return a.verification.valid ? -1 : 1;
+              return b.metrics.overallEfficiencyPct - a.metrics.overallEfficiencyPct;
+            });
+            builtOptions.forEach((opt, i) => {
+              opt.isBest = i === 0;
+              opt.name =
+                i === 0
+                  ? { vi: 'Phương án 1 · Tối ưu nhất', en: 'Plan 1 · Best Efficiency' }
+                  : { vi: `Phương án ${i + 1}`, en: `Plan ${i + 1}` };
+            });
+            return { options: builtOptions, source: 'remote' };
           }
         }
       }
@@ -437,35 +466,22 @@ export async function solveCuttingPlan(
     }
   }
 
-  if (canUsePrecomputed && precomputedPlan) {
-    const optimal = buildOptionsFromOutputJson(
-      dataset,
-      { ...constraints, directionMode: 'free_180' },
-      precomputedPlan.output,
-      'tesserax_optimal',
-      { vi: 'Phương án tối ưu TesseraX', en: 'TesseraX Optimal Plan' },
-      'TesseraX Optimal Engine',
-      {
-        vi: 'Phương án tối ưu tính bởi thuật toán TesseraX, đã kiểm tra 0 lỗi.',
-        en: 'Optimal plan from the TesseraX engine, verified with 0 errors.',
-      },
-      performance.now() - t0,
-      true
-    );
-    return { options: [optimal], source: 'solver_cache' };
-  }
-
-  // Fallback when offline: run local solver and keep ONLY the single best plan
+  // Fallback when offline: run local solver and return at least 3 ranked feasible plans
   const localOptions = await Promise.all(
     Array.from({ length: STRATEGY_COUNT }, (_, i) =>
       solveStrategyInWorker(dataset, constraints, i, signal)
     )
   );
   const ranked = rankOptions(localOptions, performance.now() - t0);
-  const bestLocal = ranked[0]
-    ? [{ ...ranked[0], name: { vi: 'Phương án tối ưu TesseraX', en: 'TesseraX Optimal Plan' }, isBest: true }]
-    : [];
-  return { options: bestLocal, source: 'local' };
+  const topLocal = ranked.slice(0, 3).map((opt, idx) => ({
+    ...opt,
+    name:
+      idx === 0
+        ? { vi: 'Phương án 1 · Tối ưu nhất', en: 'Plan 1 · Best Efficiency' }
+        : { vi: `Phương án ${idx + 1}`, en: `Plan ${idx + 1}` },
+    isBest: idx === 0,
+  }));
+  return { options: topLocal, source: 'local' };
 }
 
 /** Remote Cutting-Plan Solver locked re-nesting helper (POST /api/renest-locked) */

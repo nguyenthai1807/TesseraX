@@ -26,15 +26,68 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
 
   const selected = options.find((o) => o.id === selectedOptionId) ?? options[0];
   const m = selected.metrics;
+  const p = selected.proposedConstraints;
   const sizes = Object.keys(m.perSizeConsumptionMPerPc);
 
   return (
     <>
-      {/* 8 Easy-to-Read Factory Metrics (single BE algorithm result — no multi-plan clutter) */}
+      {/* 8 Easy-to-Read Factory Metrics + Clean >=3 Plan Switcher + 3 Proposed Limits */}
       <section className="card">
         <div className="card-header">
           <h2 className="section-title">{t.metricsTitle}</h2>
           <span className="badge badge-navy">{say(lang, selected.name)}</span>
+        </div>
+
+        {/* Clean >=3 Feasible Plan Selector (auto-picks best efficiency) */}
+        {options.length > 1 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+            {options.map((opt) => {
+              const isSel = opt.id === selected.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`btn btn-sm ${isSel ? 'btn-navy' : ''}`}
+                  onClick={() => onSelectOption(opt.id)}
+                >
+                  {say(lang, opt.name)} · {num(lang, opt.metrics.overallEfficiencyPct, 2)}% ({opt.markers.length} {L('sơ đồ', 'markers')})
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* 3 Proposed / Applied Limits (Slide 13 & 14 requirement) */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 8,
+            marginBottom: 14,
+            padding: '10px 12px',
+            borderRadius: 12,
+            background: 'var(--surface-2)',
+            border: '1px solid var(--line)',
+            fontSize: 'var(--fs-small)',
+          }}
+        >
+          <span style={{ fontWeight: 700, color: 'var(--navy)', marginRight: 4 }}>
+            {L('3 giới hạn đề xuất:', '3 proposed limits:')}
+          </span>
+          <span>
+            {L('Số lớp tối đa', 'Max plies')}: <strong>{p.maxLayers}</strong>{' '}
+            ({p.userProvided.maxLayers ? L('đã nhập', 'input') : L('đề xuất', 'auto')})
+          </span>
+          <span>·</span>
+          <span>
+            {L('Số bộ / sơ đồ', 'Max sets/marker')}: <strong>{p.maxSetsPerMarker}</strong>{' '}
+            ({p.userProvided.maxSetsPerMarker ? L('đã nhập', 'input') : L('đề xuất', 'auto')})
+          </span>
+          <span>·</span>
+          <span>
+            {L('Chiều dài bàn cắt', 'Table length')}: <strong>{num(lang, p.maxMarkerLengthMm, 0)} mm</strong>{' '}
+            ({p.userProvided.maxMarkerLengthMm ? L('đã nhập', 'input') : L('đề xuất', 'auto')})
+          </span>
         </div>
 
         <div className="grid-4">
@@ -90,8 +143,10 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
 
           <div className="metric-tile">
             <div className="metric-tile-label">{t.m8}</div>
-            <div className="metric-tile-val">{num(lang, m.processingTimeMin * 60, 1)}{L(' giây', ' sec')}</div>
-            <div className="metric-tile-sub">{L('Thời gian máy xếp xong', 'Calculation time')}</div>
+            <div className="metric-tile-val">{num(lang, m.processingTimeMin, 2)}{L(' phút', ' min')}</div>
+            <div className="metric-tile-sub">
+              {num(lang, m.processingTimeMin * 60, 1)}{L(' giây xử lý', ' sec runtime')}
+            </div>
           </div>
         </div>
       </section>
