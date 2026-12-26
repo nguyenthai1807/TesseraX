@@ -42,14 +42,22 @@ python scripts/ablation.py show m1 m1+chase m1+islands m1+islands+chase
 
 Xong thì commit `results/ablation_may2.json`.
 
-## Ablation máy 1 (tạm, biến thể `strips` chưa đo xong)
+## Ablation máy 1 (đủ 105/105 lượt, mọi sơ đồ hợp lệ)
 
-Chênh so với bản Giai đoạn 2, trung bình ± sai số chuẩn (điểm %), tỷ lệ cỡ cố định:
+Tỷ lệ cỡ cố định, 45 giây, 16 luồng, trung bình 3 hạt giống (%). Số liệu gốc: `results/ablation_may1.json`.
 
-| Biến thể | Chênh |
-|---|---|
-| `m1`: siết sai số nở, hạ khe, chia đôi trọng số GLS | +0,05 ± 0,13 |
-| `m1+ruin`: Ruin & Recreate | −0,07 ± 0,13 |
-| `m1+xswap`: hoán đổi khác cỡ | +0,11 ± 0,13 |
+| Bộ | Giai đoạn 2 | m1 | m1+ruin | m1+xswap | m1+strips |
+|---|---|---|---|---|---|
+| 9968 | 84,99 | 85,23 | 84,73 | 85,18 | 85,09 |
+| 228 | 86,22 | 85,56 | 85,67 | 85,78 | 85,54 |
+| V3207-BLUE | 85,78 | 86,42 | 86,46 | 86,67 | 86,91 |
+| 54304 | 87,91 | 88,01 | 87,65 | 88,17 | 87,83 |
+| PPJ-QJM-002 | 88,71 | 88,35 | 88,62 | 88,38 | 88,59 |
+| 232161 | 87,25 | 87,61 | 87,24 | 87,44 | 87,65 |
+| dev3 | 95,15 | 95,15 | 95,15 | 95,15 | 95,15 |
+| **Chênh so với Giai đoạn 2** | | +0,05 ± 0,13 | −0,07 ± 0,13 | +0,11 ± 0,13 | +0,11 ± 0,17 |
+| **Chênh so với m1** | | | −0,11 ± 0,12 | +0,07 ± 0,12 | +0,06 ± 0,13 |
 
-Chưa biến thể nào tăng rõ hơn sai số đo.
+- `m1`: siết sai số nở, hạ khe, chia đôi trọng số GLS. `ruin`: Ruin & Recreate. `xswap`: hoán đổi khác cỡ. `strips`: ép dải dài sát biên.
+- **Chưa biến thể nào tăng rõ hơn sai số đo**, nên chưa biến thể nào qua cổng ablation.
+- Vài phút đầu của `m1+strips` máy có biên dịch code ở mức ưu tiên thấp, số có thể lệch nhẹ.
