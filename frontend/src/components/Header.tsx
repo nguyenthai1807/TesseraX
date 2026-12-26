@@ -1,8 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ActiveTab, Lang, ThemeMode } from '../types/cutting';
-import type { BackendHealth } from '../services/apiClient';
 import { DICT, LANG_OPTIONS, type DictKey } from '../i18n/translations';
-import { pick, say } from '../i18n/text';
+import { pick } from '../i18n/text';
 import { OFFICIAL_SAMPLES, type SampleItem } from './OrderInputPanel';
 import { TesseraXLogo } from './BrandLogo';
 
@@ -11,29 +10,31 @@ interface HeaderProps {
   onTabChange: (tab: ActiveTab) => void;
   onLoadSampleAndOpen: (sample: SampleItem) => void;
   onScrollToSection: (sectionId: string) => void;
+  onAskTessy?: (question: string) => void;
   lang: Lang;
   onSelectLang: (lang: Lang) => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
-  soundEnabled: boolean;
-  onToggleSound: () => void;
-  backend: BackendHealth;
-  useRemoteApi: boolean;
-  onToggleRemoteApi: () => void;
 }
 
 type NavKey = 'home' | 'plan' | 'cad' | 'ratio' | 'export';
+
+interface MegaItem {
+  label: string;
+  sub?: string;
+  action: () => void;
+}
 
 interface MegaMenuConfig {
   key: NavKey;
   labelKey: DictKey;
   targetTab: ActiveTab;
   primaryHeading: string;
-  primaryItems: { label: string; action: () => void }[];
+  primaryItems: MegaItem[];
   secondaryHeading: string;
-  secondaryItems: { label: string; action: () => void }[];
+  secondaryItems: MegaItem[];
   tertiaryHeading: string;
-  tertiaryItems: { label: string; action: () => void }[];
+  tertiaryItems: MegaItem[];
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -41,35 +42,54 @@ export const Header: React.FC<HeaderProps> = ({
   onTabChange,
   onLoadSampleAndOpen,
   onScrollToSection,
+  onAskTessy,
   lang,
   onSelectLang,
   theme,
   onToggleTheme,
-  soundEnabled,
-  onToggleSound,
-  backend,
-  useRemoteApi,
-  onToggleRemoteApi,
 }) => {
   const t = DICT[lang];
   const L = pick(lang);
   const [hoveredKey, setHoveredKey] = useState<NavKey | null>(null);
   const [langOpen, setLangOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const [isScrolled, setIsScrolled] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
   const closeTimer = useRef<number | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const drawerRef = useRef<HTMLDialogElement>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  // The drawer only exists on narrow screens: close it when the window becomes wide (rotating a tablet)
-  React.useEffect(() => {
+  // Close mobile drawer when window widens
+  useEffect(() => {
     const wide = window.matchMedia('(min-width: 1024px)');
     const onWide = () => wide.matches && drawerRef.current?.close();
     wide.addEventListener('change', onWide);
     return () => wide.removeEventListener('change', onWide);
   }, []);
 
-  React.useEffect(() => {
+  // Keyboard shortcut Ctrl+K / Cmd+K to open search
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setHoveredKey(null);
+        setLangOpen(false);
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    if (searchOpen) {
+      window.setTimeout(() => searchInputRef.current?.focus(), 60);
+    }
+  }, [searchOpen]);
+
+  useEffect(() => {
     const onScroll = () => {
       const y = window.scrollY;
       setIsScrolled(y > 44);
@@ -87,6 +107,7 @@ export const Header: React.FC<HeaderProps> = ({
       closeTimer.current = null;
     }
     setLangOpen(false);
+    setSearchOpen(false);
     setHoveredKey(key);
   };
 
@@ -98,9 +119,114 @@ export const Header: React.FC<HeaderProps> = ({
   const go = (fn: () => void) => {
     setHoveredKey(null);
     setLangOpen(false);
+    setSearchOpen(false);
     fn();
   };
 
+  // Curated plain-language sample presets (friendly for business owners, zero raw filenames!)
+  const friendlySamples = useMemo(
+    () => [
+      {
+        sample: OFFICIAL_SAMPLES[0],
+        title: L('Đơn áo sơ mi xuất khẩu (965 sản phẩm)', 'Export Shirt Order (965 pcs)'),
+        sub: L('Khổ vải 1,5 m · Đủ 4 cỡ S, M, L, XL', '1.5 m fabric · Sizes S, M, L, XL'),
+      },
+      {
+        sample: OFFICIAL_SAMPLES[1],
+        title: L('Đơn đồng phục đa cỡ (810 sản phẩm)', 'Multi-Size Uniform Order (810 pcs)'),
+        sub: L('Khổ vải 1,5 m · Tối ưu bàn trải', '1.5 m fabric · Balanced spreads'),
+      },
+      {
+        sample: OFFICIAL_SAMPLES[2],
+        title: L('Đơn vải khổ hẹp (860 sản phẩm)', 'Narrow-Roll Order (860 pcs)'),
+        sub: L('Khổ vải 1,39 m · Kiểm soát hao hụt', '1.39 m fabric · Low-waste plan'),
+      },
+      {
+        sample: OFFICIAL_SAMPLES[3],
+        title: L('Đơn mẫu chạy nhanh (105 sản phẩm)', 'Quick Trial Order (105 pcs)'),
+        sub: L('Khổ vải 1,5 m · Xem mô phỏng ngay', '1.5 m fabric · Instant preview'),
+      },
+    ],
+    [lang]
+  );
+
+  // Instant Search Index (plain-language features + garment presets + helpful Tessy prompts)
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const pages = [
+      {
+        group: L('Chức năng chính', 'Main Features'),
+        title: L('Tính vải & Kế hoạch cắt', 'Cutting Plan & Fabric Estimate'),
+        desc: L('Tải mẫu rập, so sánh nhiều phương án và tối ưu mét vải.', 'Upload patterns, compare plans, and save fabric.'),
+        keywords: 'tinh vai ke hoach cat don hang so sanh plan order fabric',
+        action: () => go(() => onTabChange('plan')),
+      },
+      {
+        group: L('Chức năng chính', 'Main Features'),
+        title: L('Bản vẽ sơ đồ cắt & Chỉnh tay', 'Interactive Marker Layout'),
+        desc: L('Xem sơ đồ trực quan, kéo di chuyển, xoay 180° và khóa chi tiết.', 'Inspect layout, drag pieces, rotate 180°, and lock.'),
+        keywords: 'ban ve so do cad chinh tay khoa xoay blueprint layout',
+        action: () => go(() => onTabChange('cad')),
+      },
+      {
+        group: L('Chức năng chính', 'Main Features'),
+        title: L('Phối cỡ S · M · L · XL', 'Size Mix Simulator'),
+        desc: L('Thử nhanh số bộ từng cỡ trên 1 sơ đồ trước khi trải vải.', 'Test S/M/L/XL combinations before spreading.'),
+        keywords: 'phoi co ty le size s m l xl ratio mix',
+        action: () => go(() => onTabChange('ratio')),
+      },
+      {
+        group: L('Chức năng chính', 'Main Features'),
+        title: L('Phiếu cắt & Xuất kết quả', 'Cutting Reports & Export'),
+        desc: L('Kiểm định 8 tiêu chuẩn, in phiếu bàn trải và tải tệp xuống xưởng.', '8-point check, print cutting sheets, download files.'),
+        keywords: 'phieu cat bao cao in xuat report export print',
+        action: () => go(() => onTabChange('export')),
+      },
+      {
+        group: L('Chức năng chính', 'Main Features'),
+        title: L('Xem thử quy trình cắt vải (1 phút)', 'Watch 1-Minute Cutting Demo'),
+        desc: L('Minh họa sinh động 3 loại vải: vải in 1 chiều, vải nhung và vải trơn.', 'Animated walkthrough of directional, velvet & plain cloth.'),
+        keywords: 'xem thu demo mo phong vai nhung vai in 1 chieu',
+        action: () => go(() => onTabChange('demo')),
+      },
+    ];
+
+    const samples = friendlySamples.map((fs) => ({
+      group: L('Đơn hàng mẫu doanh nghiệp', 'Ready-Made Factory Orders'),
+      title: fs.title,
+      desc: fs.sub,
+      keywords: `${fs.title} ${fs.sub} ${fs.sample.id} ${fs.sample.label}`.toLowerCase(),
+      action: () => go(() => onLoadSampleAndOpen(fs.sample)),
+    }));
+
+    const helpTopics = [
+      {
+        group: L('Hỏi nhanh trợ lý Tessy', 'Quick Help from Tessy'),
+        title: L('Cách chọn chế độ vải 1 chiều cho vải kẻ sọc / nhung', 'How to pick one-way grain for striped or velvet cloth'),
+        desc: L('Trợ lý Tessy giải thích trực quan ngay trên màn hình.', 'Tessy explains visually step-by-step.'),
+        keywords: 'vai 1 chieu ke soc nhung canh vai xoay 180 direction',
+        action: () => go(() => onAskTessy?.(L('Chế độ chiều vải nào phù hợp với vải nhung và vải in hình?', 'Which direction mode suits velvet or printed fabrics?'))),
+      },
+      {
+        group: L('Hỏi nhanh trợ lý Tessy', 'Quick Help from Tessy'),
+        title: L('Chính sách quyền riêng tư & Bảo mật mẫu rập', 'Privacy policy & pattern security'),
+        desc: L('Xem cam kết cô lập dữ liệu rập của doanh nghiệp.', 'Read how your factory pattern data stays private.'),
+        keywords: 'quyen rieng tu bao mat an toan du lieu privacy security',
+        action: () => go(() => onScrollToSection('privacy')),
+      },
+    ];
+
+    const all = [...pages, ...samples, ...helpTopics];
+    if (!q) return all.slice(0, 8);
+    return all.filter(
+      (item) =>
+        item.title.toLowerCase().includes(q) ||
+        item.desc.toLowerCase().includes(q) ||
+        item.keywords.includes(q)
+    );
+  }, [searchQuery, friendlySamples, lang]);
+
+  // Everyday textile-friendly 3-column Mega-Menus (fixing Image 2!)
   const menus: MegaMenuConfig[] = [
     {
       key: 'home',
@@ -108,103 +234,104 @@ export const Header: React.FC<HeaderProps> = ({
       targetTab: 'home',
       primaryHeading: L('Khám phá TesseraX', 'Explore TesseraX'),
       primaryItems: [
-        { label: L('Tổng quan sản phẩm', 'Product overview'), action: () => go(() => { onTabChange('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }) },
-        { label: L('Doanh nghiệp & Đối tác', 'Enterprises & partners'), action: () => go(() => onScrollToSection('partners')) },
-        { label: L('Điểm mạnh cho ngành dệt may', 'Strengths for the garment industry'), action: () => go(() => onScrollToSection('strengths')) },
-        { label: L('Chính sách quyền riêng tư', 'Privacy policy'), action: () => go(() => onScrollToSection('privacy')) },
+        { label: L('Tổng quan giải pháp', 'Solution overview'), action: () => go(() => { onTabChange('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }) },
+        { label: L('Đối tác & Doanh nghiệp đồng hành', 'Partners & industry leaders'), action: () => go(() => onScrollToSection('partners')) },
+        { label: L('Lợi ích cho nhà máy may', 'Benefits for garment factories'), action: () => go(() => onScrollToSection('strengths')) },
       ],
-      secondaryHeading: L('Trải nghiệm ngay', 'Try it now'),
+      secondaryHeading: L('Bắt đầu ngay', 'Get Started'),
       secondaryItems: [
-        { label: L('Mở không gian Lập kế hoạch cắt', 'Open the cutting planner'), action: () => go(() => onTabChange('plan')) },
-        { label: L('Mở bản vẽ CAD trực tiếp', 'Open live CAD'), action: () => go(() => onTabChange('cad')) },
-        { label: L('Giác sơ đồ theo tỷ lệ cỡ', 'Nest by size ratio'), action: () => go(() => onTabChange('ratio')) },
+        { label: L('Xem thử cắt vải trong 1 phút', 'Watch 1-minute cutting demo'), sub: L('Dễ hiểu cho người mới', 'Beginner-friendly'), action: () => go(() => onTabChange('demo')) },
+        { label: L('Tính mét vải cho đơn hàng mới', 'Estimate fabric for a new order'), sub: L('Đề xuất nhiều phương án', 'Compare cutting plans'), action: () => go(() => onTabChange('plan')) },
+        { label: L('Mở bản vẽ sơ đồ cắt', 'Open interactive layout'), sub: L('Chỉnh tay & khóa chi tiết', 'Manual edit & lock'), action: () => go(() => onTabChange('cad')) },
       ],
-      tertiaryHeading: L('Nền tảng', 'Platform'),
+      tertiaryHeading: L('Cam kết & An toàn', 'Trust & Safety'),
       tertiaryItems: [
-        { label: L('Web · Máy tính · Điện thoại (Tauri v2)', 'Web · Desktop · Mobile (Tauri v2)'), action: () => go(() => onScrollToSection('workflow')) },
-        { label: L('AI có trách nhiệm & An toàn dữ liệu', 'Responsible AI & data security'), action: () => go(() => onScrollToSection('privacy')) },
+        { label: L('Quy trình vận hành 3 bước', '3-step factory workflow'), action: () => go(() => onScrollToSection('workflow')) },
+        { label: L('Quyền riêng tư & Bảo mật rập', 'Privacy & pattern security'), action: () => go(() => onScrollToSection('privacy')) },
       ],
     },
     {
       key: 'plan',
       labelKey: 'navPlan',
       targetTab: 'plan',
-      primaryHeading: L('Lập kế hoạch cắt tự động', 'Automatic cutting plans'),
+      primaryHeading: L('Tính vải & Lập kế hoạch', 'Fabric & Cutting Plans'),
       primaryItems: [
-        { label: L('Nhập đơn hàng S · M · L · XL', 'Enter S · M · L · XL orders'), action: () => go(() => onTabChange('plan')) },
-        { label: L('So sánh ≥ 03 phương án khả thi', 'Compare at least 3 feasible plans'), action: () => go(() => onTabChange('plan')) },
-        { label: L('Bảng 8 chỉ tiêu hiệu suất cắt', '8 cutting performance metrics'), action: () => go(() => onTabChange('plan')) },
+        { label: L('Tải hồ sơ rập & đơn hàng mới', 'Upload order & pattern file'), action: () => go(() => onTabChange('plan')) },
+        { label: L('So sánh phương án tiết kiệm vải', 'Compare fabric-saving plans'), action: () => go(() => onTabChange('plan')) },
+        { label: L('Xem bảng 8 chỉ tiêu định mức', 'View 8 factory metrics'), action: () => go(() => onTabChange('plan')) },
       ],
-      secondaryHeading: L('Bộ dữ liệu mẫu doanh nghiệp', 'Industrial sample datasets'),
-      secondaryItems: OFFICIAL_SAMPLES.map((s) => ({
-        label: `${s.label} (${say(lang, s.meta)})`,
-        action: () => go(() => onLoadSampleAndOpen(s)),
+      secondaryHeading: L('Thử nhanh đơn hàng mẫu', 'Try Ready-Made Orders'),
+      secondaryItems: friendlySamples.map((fs) => ({
+        label: fs.title,
+        sub: fs.sub,
+        action: () => go(() => onLoadSampleAndOpen(fs.sample)),
       })),
-      tertiaryHeading: L('Tiêu chuẩn kỹ thuật', 'Technical standards'),
+      tertiaryHeading: L('Tùy chọn theo loại vải', 'Fabric Direction Rules'),
       tertiaryItems: [
-        { label: L('Khổ vải W cố định · 3 giới hạn tùy chọn', 'Fixed fabric width W · 3 optional limits'), action: () => go(() => onTabChange('plan')) },
-        { label: L('3 chế độ hướng: 1 chiều / theo bộ / tự do 180°', '3 direction modes: one-way / per set / free 180°'), action: () => go(() => onTabChange('plan')) },
+        { label: L('Vải in / kẻ sọc (giữ 1 chiều)', 'Printed / striped (one-way)'), action: () => go(() => onTabChange('plan')) },
+        { label: L('Vải nhung / ánh tuyết (theo bộ)', 'Velvet / napped (per garment)'), action: () => go(() => onTabChange('plan')) },
+        { label: L('Vải trơn (xoay tối ưu 180°)', 'Plain cloth (flexible 180°)'), action: () => go(() => onTabChange('plan')) },
       ],
     },
     {
       key: 'cad',
       labelKey: 'navCad',
       targetTab: 'cad',
-      primaryHeading: L('Không gian CAD tương tác', 'Interactive CAD workspace'),
+      primaryHeading: L('Bản vẽ sơ đồ trực quan', 'Visual Marker Layout'),
       primaryItems: [
-        { label: L('Xem & phóng to sơ đồ cắt vải', 'View & zoom cutting markers'), action: () => go(() => onTabChange('cad')) },
-        { label: L('Chỉnh tay, khóa chi tiết & giác lại', 'Edit, lock pieces & re-nest'), action: () => go(() => onTabChange('cad')) },
-        { label: L('Kiểm định đủ bộ & sai số 0,01 mm', 'Check complete sets & 0.01 mm tolerance'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Phóng to & kiểm tra từng chi tiết', 'Zoom & inspect every piece'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Kéo chỉnh vị trí & khóa mảnh ưu tiên', 'Drag pieces & lock key panels'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Tự động xếp lại phần còn lại', 'Auto-pack remaining pieces'), action: () => go(() => onTabChange('cad')) },
       ],
-      secondaryHeading: L('Trực quan hóa chính xác', 'Accurate visuals'),
+      secondaryHeading: L('Công cụ hỗ trợ kỹ thuật viên', 'Technician Tools'),
       secondaryItems: [
-        { label: L('Chấm đỏ đỉnh đầu tiên (vertices[0])', 'Red dot at the first vertex (vertices[0])'), action: () => go(() => onTabChange('cad')) },
-        { label: L('Thước đo chuẩn từ x = 0', 'Ruler measured from x = 0'), action: () => go(() => onTabChange('cad')) },
-        { label: L('Xuất file vector SVG', 'Export SVG vector files'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Chế độ nền xanh bản vẽ (Blueprint)', 'High-contrast Blueprint view'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Chấm đỏ đánh dấu đầu canh sợi', 'Red grain-origin indicator'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Chạy lại mô phỏng đường dao cắt', 'Replay cutting simulation'), action: () => go(() => onTabChange('cad')) },
       ],
-      tertiaryHeading: L('Thao tác nhanh', 'Quick actions'),
+      tertiaryHeading: L('Kiểm soát chất lượng', 'Quality Control'),
       tertiaryItems: [
-        { label: L('Xoay 0° / 180° không lật gương', 'Rotate 0° / 180°, no mirroring'), action: () => go(() => onTabChange('cad')) },
-        { label: L('Lọc xem riêng từng bộ rập', 'View one pattern set at a time'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Kiểm tra chồng lấn chuẩn 0,01 mm', '0.01 mm overlap verification'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Lọc xem riêng từng bộ áo', 'Inspect one garment set at a time'), action: () => go(() => onTabChange('cad')) },
       ],
     },
     {
       key: 'ratio',
       labelKey: 'navRatio',
       targetTab: 'ratio',
-      primaryHeading: L('Giác sơ đồ theo tỷ lệ cỡ', 'Nest by size ratio'),
+      primaryHeading: L('Phối cỡ S · M · L · XL', 'Multi-Size Mixing'),
       primaryItems: [
-        { label: L('Tự nhập số bộ S / M / L / XL', 'Enter S / M / L / XL set counts'), action: () => go(() => onTabChange('ratio')) },
-        { label: L('Phần mềm tự gợi ý tỷ lệ tối ưu', 'Get a suggested optimal ratio'), action: () => go(() => onTabChange('ratio')) },
+        { label: L('Tự chọn số bộ mỗi cỡ bằng nút + / −', 'Pick set counts with + / −'), action: () => go(() => onTabChange('ratio')) },
+        { label: L('Nhờ phần mềm gợi ý tỷ lệ tối ưu', 'Auto-suggest the best mix'), action: () => go(() => onTabChange('ratio')) },
       ],
-      secondaryHeading: L('Đo lường tức thì', 'Instant measurements'),
+      secondaryHeading: L('Ước tính tức thì', 'Instant Preview'),
       secondaryItems: [
-        { label: L('Tính chiều dài sơ đồ & hiệu suất %', 'Marker length & efficiency %'), action: () => go(() => onTabChange('ratio')) },
-        { label: L('Chuyển thẳng sang bản vẽ CAD', 'Go straight to CAD'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Xem trước bản vẽ & hiệu suất vải', 'Preview layout & fabric yield'), action: () => go(() => onTabChange('ratio')) },
+        { label: L('Chuyển thẳng sang Bản vẽ sơ đồ', 'Inspect full layout view'), action: () => go(() => onTabChange('cad')) },
       ],
-      tertiaryHeading: L('Ứng dụng xưởng', 'On the factory floor'),
+      tertiaryHeading: L('Ứng dụng tại xưởng', 'On the Cutting Floor'),
       tertiaryItems: [
-        { label: L('Thử nghiệm nhanh tỷ lệ trước khi trải vải', 'Test a ratio before spreading fabric'), action: () => go(() => onTabChange('ratio')) },
+        { label: L('Kiểm thử bàn trải trước khi xuất kho vải', 'Verify spreads before issuing fabric'), action: () => go(() => onTabChange('ratio')) },
       ],
     },
     {
       key: 'export',
       labelKey: 'navExport',
       targetTab: 'export',
-      primaryHeading: L('Xuất kết quả & Báo cáo', 'Export & reports'),
+      primaryHeading: L('Phiếu cắt & Bàn giao xưởng', 'Reports & Cutting Sheets'),
       primaryItems: [
-        { label: L('Tải file JSON chuẩn { markers, placements }', 'Download standard JSON { markers, placements }'), action: () => go(() => onTabChange('export')) },
-        { label: L('In / Xuất báo cáo kế hoạch cắt', 'Print / export the cutting plan report'), action: () => go(() => onTabChange('export')) },
-        { label: L('Kiểm định chất lượng 8 tiêu chuẩn', '8-standard quality check'), action: () => go(() => onTabChange('export')) },
+        { label: L('Tải tệp sơ đồ cho máy cắt', 'Download cutting file'), action: () => go(() => onTabChange('export')) },
+        { label: L('In phiếu kế hoạch cắt khổ A4', 'Print A4 cutting plan sheet'), action: () => go(() => onTabChange('export')) },
+        { label: L('Xem biên bản kiểm định 8 tiêu chuẩn', 'Review 8-point quality check'), action: () => go(() => onTabChange('export')) },
       ],
-      secondaryHeading: L('An toàn & Minh bạch', 'Security & transparency'),
+      secondaryHeading: L('An toàn & Minh bạch', 'Safety & Privacy'),
       secondaryItems: [
-        { label: L('AI có trách nhiệm & An toàn dữ liệu', 'Responsible AI & data security'), action: () => go(() => onTabChange('export')) },
-        { label: L('Chính sách quyền riêng tư', 'Privacy policy'), action: () => go(() => onScrollToSection('privacy')) },
+        { label: L('Cam kết bảo mật dữ liệu rập', 'Pattern data privacy'), action: () => go(() => onScrollToSection('privacy')) },
+        { label: L('AI an toàn có trách nhiệm', 'Responsible AI'), action: () => go(() => onScrollToSection('privacy')) },
       ],
-      tertiaryHeading: L('Giấy phép', 'Licenses'),
+      tertiaryHeading: L('Hỗ trợ nhanh', 'Quick Help'),
       tertiaryItems: [
-        { label: L('Giấy phép mã nguồn mở (MIT / OFL)', 'Open-source licenses (MIT / OFL)'), action: () => go(() => onScrollToSection('privacy')) },
+        { label: L('Hỏi trợ lý Tessy cách đọc phiếu cắt', 'Ask Tessy how to read reports'), action: () => go(() => onAskTessy?.(L('Cách đọc bảng 8 chỉ tiêu và phiếu kế hoạch cắt?', 'How do I read the 8 metrics and cutting report?'))) },
       ],
     },
   ];
@@ -219,24 +346,21 @@ export const Header: React.FC<HeaderProps> = ({
         if (e.key === 'Escape') {
           setHoveredKey(null);
           setLangOpen(false);
+          setSearchOpen(false);
         }
       }}
     >
-      {/* Subtle top scroll-progress hairline */}
       <div className="scroll-progress-bar" style={{ width: `${scrollPct}%` }} aria-hidden="true" />
 
-      <header className={`apple-nav ${isScrolled ? 'scrolled-pill' : ''} ${activeMega ? 'mega-open' : ''}`}>
+      <header className={`apple-nav ${isScrolled ? 'scrolled-pill' : ''} ${activeMega || searchOpen ? 'mega-open' : ''}`}>
         <button
           type="button"
-          className="nav-circle-btn nav-menu-btn"
+          className="nav-menu-btn"
           onClick={() => {
-            setHoveredKey(null);
-            setLangOpen(false);
-            drawerRef.current?.showModal();
             setDrawerOpen(true);
+            drawerRef.current?.showModal();
           }}
           aria-label={L('Mở menu', 'Open menu')}
-          aria-haspopup="dialog"
           aria-expanded={drawerOpen}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -271,41 +395,29 @@ export const Header: React.FC<HeaderProps> = ({
           ))}
         </nav>
 
+        {/* Clean, calm, business-ready right controls (NO BE v6.0, NO sound icon!) */}
         <div className="apple-nav-right">
+          {/* Quick Search Trigger (Apple-style magnifying glass pill) */}
           <button
             type="button"
-            className="nav-icon-pill"
-            onClick={onToggleRemoteApi}
-            title={backend.connected ? L('Đang kết nối BE v6.0 (InnerBit+SDF Sparrow)', 'Connected to BE v6.0 (InnerBit+SDF Sparrow)') : L('Chuyển giữa BE v6.0 API và bộ tính trên máy', 'Switch between BE v6.0 API and local engine')}
+            className={`nav-search-btn ${searchOpen ? 'active' : ''}`}
+            onClick={() => {
+              setHoveredKey(null);
+              setLangOpen(false);
+              setSearchOpen((prev) => !prev);
+            }}
+            aria-expanded={searchOpen}
+            aria-label={L('Tìm kiếm trên TesseraX', 'Search TesseraX')}
+            title={L('Tìm tính năng, đơn hàng mẫu, hướng dẫn (Ctrl+K)', 'Search features, orders & help (Ctrl+K)')}
           >
-            <span className={`status-dot ${backend.connected && useRemoteApi ? '' : 'local'}`} />
-            <span>{backend.connected && useRemoteApi ? 'BE v6.0' : L('Trên máy', 'Local')}</span>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7.5" />
+              <path d="M21 21l-4.35-4.35" />
+            </svg>
+            <span className="nav-search-label">{L('Tìm kiếm', 'Search')}</span>
           </button>
 
-          {/* Sound Toggle */}
-          <button
-            type="button"
-            className="nav-circle-btn"
-            onClick={onToggleSound}
-            title={soundEnabled ? L('Tắt âm thanh mô phỏng', 'Turn simulation sound off') : L('Bật âm thanh mô phỏng', 'Turn simulation sound on')}
-            aria-label={soundEnabled ? L('Tắt âm thanh', 'Turn sound off') : L('Bật âm thanh', 'Turn sound on')}
-          >
-            {soundEnabled ? (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-              </svg>
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                <line x1="23" y1="9" x2="17" y2="15" />
-                <line x1="17" y1="9" x2="23" y2="15" />
-              </svg>
-            )}
-          </button>
-
-          {/* Dark / Light Mode Toggle (Innate-style circular button) */}
+          {/* Dark / Light Mode Toggle */}
           <button
             type="button"
             className="nav-circle-btn"
@@ -332,6 +444,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="nav-icon-pill"
               onClick={() => {
                 setHoveredKey(null);
+                setSearchOpen(false);
                 setLangOpen((o) => !o);
               }}
               aria-expanded={langOpen}
@@ -359,16 +472,16 @@ export const Header: React.FC<HeaderProps> = ({
             )}
           </div>
 
-          {/* Prominent Innate-style Interactive Demo Pill */}
+          {/* Clear "Xem thử" / "Demo" pill */}
           <button
             type="button"
             className={`nav-demo-pill ${activeTab === 'demo' ? 'active' : ''}`}
             onClick={() => go(() => onTabChange('demo'))}
           >
-            {L('Demo', 'Demo')}
+            {L('Xem thử', 'Demo')}
           </button>
 
-          {/* DeepSeek-style crisp white CTA pill that smoothly glides in when scrolled */}
+          {/* Scrolled CTA pill */}
           <button
             type="button"
             className={`nav-scroll-cta ${isScrolled ? 'visible' : ''}`}
@@ -379,7 +492,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </header>
 
-      {/* Phones and narrow screens: everything in the bar moves into a drawer that slides in from the left */}
+      {/* Mobile slide-in drawer */}
       <dialog
         ref={drawerRef}
         className="nav-drawer"
@@ -402,8 +515,19 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           </div>
 
+          <button
+            type="button"
+            className="nav-drawer-search-trigger"
+            onClick={() => {
+              drawerRef.current?.close();
+              setSearchOpen(true);
+            }}
+          >
+            🔍 {L('Tìm tính năng, đơn hàng mẫu…', 'Search features, sample orders…')}
+          </button>
+
           <nav className="nav-drawer-links" aria-label={L('Các trang', 'Pages')}>
-            {[...menus.map((m) => ({ tab: m.targetTab, label: t[m.labelKey] })), { tab: 'demo' as ActiveTab, label: L('Demo cắt vải', 'Fabric cutting demo') }].map((item) => (
+            {[...menus.map((m) => ({ tab: m.targetTab, label: t[m.labelKey] })), { tab: 'demo' as ActiveTab, label: L('Xem thử cắt vải', 'Interactive Demo') }].map((item) => (
               <button
                 key={item.tab}
                 type="button"
@@ -434,65 +558,117 @@ export const Header: React.FC<HeaderProps> = ({
               <span>{L('Giao diện tối', 'Dark mode')}</span>
               <span className="nav-drawer-switch" aria-hidden="true" />
             </button>
-            <button type="button" className="nav-drawer-row" role="switch" aria-checked={soundEnabled} onClick={onToggleSound}>
-              <span>{L('Âm thanh', 'Sound')}</span>
-              <span className="nav-drawer-switch" aria-hidden="true" />
-            </button>
-            <button type="button" className="nav-drawer-row" onClick={onToggleRemoteApi}>
-              <span>{L('Nơi tính toán', 'Calculation engine')}</span>
-              <span className="nav-drawer-value">
-                <span className={`status-dot ${backend.connected && useRemoteApi ? '' : 'local'}`} />
-                {backend.connected && useRemoteApi ? 'BE v6.0' : L('Trên máy', 'Local')}
-              </span>
-            </button>
           </div>
         </div>
       </dialog>
 
-      {/* Smooth blurred backdrop */}
+      {/* Blurred backdrop for mega-menu or search */}
       <div
-        className={`mega-backdrop ${activeMega ? 'open' : ''}`}
-        onMouseEnter={scheduleClose}
-        onClick={() => setHoveredKey(null)}
+        className={`mega-backdrop ${activeMega || searchOpen ? 'open' : ''}`}
+        onMouseEnter={() => { if (!searchOpen) scheduleClose(); }}
+        onClick={() => {
+          setHoveredKey(null);
+          setSearchOpen(false);
+        }}
       />
 
-      {/* Ultra-smooth Apple-style hover dropdown */}
+      {/* Apple-style Frosted Search Dropdown */}
+      <div className={`mega-panel search-panel ${searchOpen ? 'open' : ''}`}>
+        {searchOpen && (
+          <div className="nav-search-inner">
+            <div className="nav-search-input-row">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7.5" />
+                <path d="M21 21l-4.35-4.35" />
+              </svg>
+              <input
+                ref={searchInputRef}
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={L('Tìm kiếm tính năng, đơn hàng mẫu, cách tính mét vải, vải 1 chiều…', 'Search features, sample orders, fabric tips…')}
+                aria-label={L('Ô tìm kiếm nhanh', 'Quick search input')}
+              />
+              {searchQuery && (
+                <button type="button" className="btn btn-sm" onClick={() => setSearchQuery('')}>
+                  {L('Xóa', 'Clear')}
+                </button>
+              )}
+              <button
+                type="button"
+                className="demo-close-circle"
+                style={{ width: 32, height: 32, fontSize: 18 }}
+                onClick={() => setSearchOpen(false)}
+                aria-label={L('Đóng tìm kiếm', 'Close search')}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="nav-search-results">
+              {searchResults.length === 0 ? (
+                <div className="nav-search-empty">
+                  <p>{L(`Không tìm thấy mục nào khớp với “${searchQuery}”.`, `No matches found for “${searchQuery}”.`)}</p>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-navy"
+                    onClick={() => go(() => onAskTessy?.(searchQuery))}
+                  >
+                    {L('Hỏi trực tiếp trợ lý Tessy →', 'Ask Tessy directly →')}
+                  </button>
+                </div>
+              ) : (
+                searchResults.map((res, idx) => (
+                  <button key={idx} type="button" className="nav-search-item" onClick={res.action}>
+                    <span className="nav-search-badge">{res.group}</span>
+                    <strong>{res.title}</strong>
+                    <small>{res.desc}</small>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Friendly Apple-style 3-Column Hover Mega-Menu */}
       <div
-        className={`mega-panel ${activeMega ? 'open' : ''}`}
+        className={`mega-panel ${activeMega && !searchOpen ? 'open' : ''}`}
         onMouseEnter={() => {
           if (closeTimer.current) window.clearTimeout(closeTimer.current);
         }}
         onMouseLeave={scheduleClose}
       >
-        {activeMega && (
+        {activeMega && !searchOpen && (
           <div key={activeMega.key} className="mega-inner mega-stagger">
-            <div className="mega-col" style={{ animationDelay: '40ms' }}>
+            <div className="mega-col" style={{ animationDelay: '35ms' }}>
               <div className="mega-col-title">{activeMega.primaryHeading}</div>
               <ul className="mega-list">
                 {activeMega.primaryItems.map((it, i) => (
                   <li key={i}>
                     <button type="button" className="mega-link-primary" onClick={it.action}>
-                      {it.label}
+                      <span>{it.label}</span>
                     </button>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="mega-col" style={{ animationDelay: '110ms' }}>
+            <div className="mega-col" style={{ animationDelay: '95ms' }}>
               <div className="mega-col-title">{activeMega.secondaryHeading}</div>
               <ul className="mega-list">
                 {activeMega.secondaryItems.map((it, i) => (
                   <li key={i}>
-                    <button type="button" className="mega-link-secondary" onClick={it.action}>
-                      {it.label}
+                    <button type="button" className="mega-link-card" onClick={it.action}>
+                      <span className="mega-card-title">{it.label}</span>
+                      {it.sub && <span className="mega-card-sub">{it.sub}</span>}
                     </button>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="mega-col" style={{ animationDelay: '180ms' }}>
+            <div className="mega-col" style={{ animationDelay: '150ms' }}>
               <div className="mega-col-title">{activeMega.tertiaryHeading}</div>
               <ul className="mega-list">
                 {activeMega.tertiaryItems.map((it, i) => (

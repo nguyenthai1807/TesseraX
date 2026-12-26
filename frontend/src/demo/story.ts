@@ -2,7 +2,7 @@ import type { DirectionMode } from '../types/cutting';
 import type { LocalText } from '../i18n/text';
 import type { SceneId } from './Stage';
 
-/** Everything the demos say. Write for someone who has never seen a cutting room. */
+/** Everything the demos say: clear, polished, professional garment-industry language. */
 interface Beat { title: LocalText; body: LocalText }
 export interface Story {
   mode: DirectionMode;
@@ -15,160 +15,179 @@ export interface Story {
 
 export const STEP_LABEL: Record<SceneId, LocalText> = {
   order: { vi: 'Đơn hàng', en: 'Order' },
-  fabric: { vi: 'Tấm vải', en: 'Fabric' },
-  rule: { vi: 'Quy tắc xoay', en: 'Turning rule' },
-  nest: { vi: 'Xếp lên vải', en: 'Arrange' },
-  cut: { vi: 'Cắt vải', en: 'Cut' },
-  shirts: { vi: 'Ra áo', en: 'Shirts' },
+  fabric: { vi: 'Chất liệu vải', en: 'Fabric' },
+  rule: { vi: 'Quy tắc chiều vải', en: 'Grain Rule' },
+  nest: { vi: 'Giác sơ đồ', en: 'Nesting' },
+  cut: { vi: 'Trải & Cắt vải', en: 'Spread & Cut' },
+  shirts: { vi: 'Thành phẩm', en: 'Finished Shirts' },
 };
 
 export const WHO: Record<SceneId, LocalText> = {
-  order: { vi: 'Khách đặt hàng', en: 'The customer' },
-  fabric: { vi: 'Kho vải', en: 'The fabric store' },
-  rule: { vi: 'Người lập kế hoạch', en: 'The planner' },
-  nest: { vi: 'Phần mềm TesseraX', en: 'TesseraX software' },
-  cut: { vi: 'Thợ cắt', en: 'The cutter' },
-  shirts: { vi: 'Chuyền may', en: 'The sewing line' },
+  order: { vi: 'Phòng kinh doanh', en: 'Sales & Merchandising' },
+  fabric: { vi: 'Kho nguyên liệu', en: 'Fabric Warehouse' },
+  rule: { vi: 'Kỹ thuật rập', en: 'Pattern Engineering' },
+  nest: { vi: 'Hệ thống TesseraX', en: 'TesseraX System' },
+  cut: { vi: 'Tổ cắt xưởng may', en: 'Cutting Room Team' },
+  shirts: { vi: 'Chuyền may hoàn thiện', en: 'Sewing Line' },
 };
 
 export const TERM: Record<SceneId, { word: LocalText; means: LocalText }> = {
-  order: { word: { vi: 'Bộ', en: 'Set' }, means: { vi: 'đủ các mảnh vải để may một chiếc áo.', en: 'all the fabric pieces needed for one shirt.' } },
-  fabric: { word: { vi: 'Khổ vải', en: 'Fabric width' }, means: { vi: 'bề ngang của cuộn vải. Bề ngang cố định, chỉ chiều dài là dùng nhiều hay ít.', en: 'how wide the roll is. The width is fixed; only the length used can change.' } },
-  rule: { word: { vi: 'Chiều hướng', en: 'Direction' }, means: { vi: 'mảnh vải được giữ nguyên hay xoay ngược 180° khi đặt lên vải.', en: 'whether a piece is kept as is or turned 180° on the fabric.' } },
-  nest: { word: { vi: 'Giác sơ đồ', en: 'Nesting' }, means: { vi: 'xếp các mảnh áo sát nhau trên vải. Bản xếp xong gọi là sơ đồ.', en: 'placing the pieces close together on the fabric. The finished layout is called a marker.' } },
-  cut: { word: { vi: 'Lớp vải', en: 'Layers' }, means: { vi: 'các tấm vải trải chồng lên nhau để cắt cùng một lượt.', en: 'sheets of fabric stacked up and cut in one go.' } },
-  shirts: { word: { vi: 'Hiệu suất vải', en: 'Fabric efficiency' }, means: { vi: 'phần trăm tấm vải thật sự trở thành áo. Phần còn lại là vải vụn.', en: 'the share of the fabric that ends up in shirts. The rest is scrap.' } },
+  order: {
+    word: { vi: 'Bộ rập', en: 'Garment Set' },
+    means: { vi: 'Tập hợp đầy đủ các chi tiết vải cần thiết để may hoàn chỉnh một chiếc áo.', en: 'All fabric pieces required to sew one complete garment.' },
+  },
+  fabric: {
+    word: { vi: 'Khổ vải', en: 'Fabric Width' },
+    means: { vi: 'Bề ngang cố định của cây vải. Khi tối ưu, phần mềm rút ngắn chiều dài vải cần dùng.', en: 'The fixed width of the fabric roll; optimisation reduces the fabric length consumed.' },
+  },
+  rule: {
+    word: { vi: 'Chiều canh vải', en: 'Fabric Direction' },
+    means: { vi: 'Quy định mảnh rập phải giữ nguyên 0° hay được phép xoay 180° trên bàn cắt.', en: 'Whether pattern pieces must stay at 0° or may rotate 180° on the cutting table.' },
+  },
+  nest: {
+    word: { vi: 'Giác sơ đồ', en: 'Marker Nesting' },
+    means: { vi: 'Sắp xếp các chi tiết áo khít nhất có thể trên khổ vải để giảm tối đa vải hao hụt.', en: 'Arranging garment pieces tightly on the fabric width to minimise fabric waste.' },
+  },
+  cut: {
+    word: { vi: 'Lớp trải vải', en: 'Fabric Layers' },
+    means: { vi: 'Số tấm vải được trải chồng lên nhau trên bàn cắt để máy cắt cùng một lượt.', en: 'Sheets of fabric stacked together on the table so all layers are cut in a single pass.' },
+  },
+  shirts: {
+    word: { vi: 'Hiệu suất sử dụng vải', en: 'Fabric Utilisation' },
+    means: { vi: 'Tỷ lệ phần trăm diện tích vải tạo thành sản phẩm hoàn chỉnh; phần còn lại là vải thừa.', en: 'The percentage of total fabric area used for garments; the remainder is waste.' },
+  },
 };
 
 const order: Beat = {
-  title: { vi: 'Khách đặt 30 chiếc áo thun', en: 'A customer orders 30 T-shirts' },
+  title: { vi: 'Tiếp nhận đơn hàng 30 chiếc áo thun', en: 'Receiving an Order for 30 T-Shirts' },
   body: {
-    vi: 'Mỗi chiếc áo được may từ 4 mảnh vải: thân trước, thân sau và hai tay áo. Muốn có áo thì trước hết phải cắt được các mảnh này ra khỏi tấm vải.',
-    en: 'Each shirt is sewn from 4 pieces of fabric: a front, a back and two sleeves. Before anyone can sew, those pieces have to be cut out of the cloth.',
+    vi: 'Mỗi chiếc áo gồm 4 chi tiết chính: thân trước, thân sau và hai tay áo. Trước khi đưa vào chuyền may, toàn bộ chi tiết cần được bố trí hợp lý và cắt chính xác trên cây vải.',
+    en: 'Each shirt consists of 4 main pieces: a front, a back, and two sleeves. Before sewing begins, every piece must be laid out efficiently and cut accurately from the fabric roll.',
   },
 };
+
 const cut = (extra: LocalText): Beat => ({
-  title: { vi: 'Cắt một lần, được 10 lớp', en: 'One cut goes through 10 layers' },
+  title: { vi: 'Trải 10 lớp vải và cắt một lượt duy nhất', en: 'Spreading 10 Layers and Cutting in One Pass' },
   body: {
-    vi: `Vải được trải chồng 10 lớp, bản xếp đặt lên trên. Dao đi một vòng quanh mỗi mảnh là có ngay 10 mảnh giống nhau. ${extra.vi}`,
-    en: `The fabric is stacked 10 layers high with the layout on top. One trip of the knife around a piece gives 10 identical pieces. ${extra.en}`,
+    vi: `Tổ cắt trải chồng 10 lớp vải phẳng trên bàn cắt và đặt sơ đồ lên trên. Mỗi đường dao đi qua một chi tiết sẽ tạo ra đồng thời 10 mảnh đồng nhất. ${extra.vi}`,
+    en: `The cutting team spreads 10 layers of fabric flat on the table with the marker on top. One pass of the blade around each piece produces 10 identical pieces at once. ${extra.en}`,
   },
 });
 
 export const STORIES: Story[] = [
   {
     mode: 'one_way_all',
-    name: { vi: 'Tất cả 1 chiều', en: 'All one way' },
-    fabric: { vi: 'Vải in hình cây', en: 'Tree-print fabric' },
-    hook: { vi: 'Hình in có đầu có đuôi, nên không mảnh nào được xoay.', en: 'The print has a top and a bottom, so no piece may be turned.' },
-    ruleShort: { vi: 'Không mảnh nào được xoay', en: 'No piece is turned' },
+    name: { vi: 'Tất cả 1 chiều', en: 'All One-Way' },
+    fabric: { vi: 'Vải in họa tiết có hướng', en: 'Directional Print Fabric' },
+    hook: { vi: 'Họa tiết có hướng cố định từ dưới lên trên nên mọi chi tiết phải giữ cùng một chiều.', en: 'Directional prints must face upright, so no piece may be rotated.' },
+    ruleShort: { vi: 'Giữ nguyên 0° cho toàn bộ chi tiết', en: 'Keep all pieces at 0°' },
     beats: {
       order,
       fabric: {
-        title: { vi: 'Vải lần này in hình cây', en: 'This fabric is printed with trees' },
+        title: { vi: 'Chất liệu lần này là vải in họa tiết hình cây', en: 'This Order Uses Directional Tree-Print Fabric' },
         body: {
-          vi: 'Trên cả cuộn vải, ngọn cây luôn quay về một phía. Khi may thành áo, cây phải mọc thẳng lên phía cổ áo.',
-          en: 'Along the whole roll, the treetops point the same way. On the finished shirt, the trees must grow up towards the neck.',
+          vi: 'Trên suốt cuộn vải, ngọn cây luôn hướng về một phía cố định. Khi may hoàn chỉnh, mọi họa tiết trên thân và tay áo đều phải đứng thẳng hướng về phía cổ áo.',
+          en: 'Along the entire fabric roll, the treetops point in one direction. On the finished garment, every printed tree must stand upright towards the collar.',
         },
       },
       rule: {
-        title: { vi: 'Xoay ngược mảnh vải là hỏng áo', en: 'Turn a piece and the shirt is ruined' },
+        title: { vi: 'Xoay ngược chi tiết sẽ làm lộn ngược họa tiết áo', en: 'Rotating a Piece Turns the Pattern Upside Down' },
         body: {
-          vi: 'Bên trái giữ nguyên chiều nên cây đứng thẳng. Bên phải xoay thân áo 180° trước khi cắt, may xong thì cây lộn ngược. Vì vậy mọi mảnh của mọi áo phải cùng một chiều.',
-          en: 'On the left the pieces keep their direction and the trees stand upright. On the right the body was turned 180° before cutting, so the trees end up upside down. Every piece of every shirt has to face the same way.',
+          vi: 'Bên trái giữ nguyên chiều 0° nên họa tiết đứng thẳng tự nhiên. Bên phải xoay thân áo 180° trước khi cắt khiến họa tiết bị lộn ngược. Do đó, mọi chi tiết của đơn hàng phải giữ cùng một chiều.',
+          en: 'On the left, keeping pieces at 0° keeps the print upright. On the right, turning the body 180° causes the print to end up upside down. Every piece in the order must therefore face one way.',
         },
       },
       nest: {
-        title: { vi: 'TesseraX xếp 12 mảnh, tất cả cùng chiều', en: 'TesseraX places 12 pieces, all facing one way' },
+        title: { vi: 'TesseraX sắp xếp 12 chi tiết đồng nhất một chiều', en: 'TesseraX Arranges All 12 Pieces Facing One Way' },
         body: {
-          vi: 'Phần mềm tìm chỗ cho từng mảnh sao cho đoạn vải dùng đến càng ngắn càng tốt. Mũi tên chỉ về phía cổ áo: ở kiểu này, mọi mũi tên đều quay cùng một hướng.',
-          en: 'The software finds a spot for each piece so that the length of fabric used is as short as possible. The arrow points to the neck of the shirt: here, every arrow faces the same way.',
+          vi: 'Hệ thống tìm vị trí khít nhất cho từng chi tiết nhằm rút ngắn chiều dài bàn vải. Mũi tên trên mỗi mảnh chỉ về phía cổ áo — ở chế độ này, toàn bộ mũi tên đều hướng cùng một phía.',
+          en: 'The system places each piece as tightly as possible to minimise fabric length. Arrows point towards the collar; in this mode, every arrow faces the same direction.',
         },
       },
-      cut: cut({ vi: 'Hình cây trên mọi mảnh đều cùng chiều.', en: 'The trees face the same way on every piece.' }),
+      cut: cut({ vi: 'Họa tiết trên toàn bộ chi tiết sau khi cắt đều hướng thẳng lên trên.', en: 'The print remains upright across every cut piece.' }),
       shirts: {
-        title: { vi: 'Đủ 30 áo, cây mọc thẳng', en: '30 shirts, every tree upright' },
+        title: { vi: 'Hoàn thiện đủ 30 áo đúng hướng họa tiết', en: '30 Complete Shirts with Upright Prints' },
         body: {
-          vi: 'Số áo đúng bằng số khách đặt, không thừa không thiếu. Phần vải giữa các mảnh thành vải vụn, và đó là phần TesseraX cố giảm xuống thấp nhất.',
-          en: 'The number of shirts matches the order exactly. The cloth between the pieces becomes scrap, and that is what TesseraX tries to keep as small as possible.',
+          vi: 'Số lượng thành phẩm khớp chính xác 100% đơn đặt hàng, không thừa không thiếu. Phần vải trống giữa các chi tiết là vải hao hụt mà TesseraX luôn tối ưu xuống mức thấp nhất.',
+          en: 'Finished output matches the order quantity 100% with zero shortage or overage. The space between pieces is scrap fabric that TesseraX works to minimise.',
         },
       },
     },
   },
   {
     mode: 'one_way_per_set',
-    name: { vi: 'Mỗi bộ 1 chiều', en: 'One way per set' },
-    fabric: { vi: 'Vải nhung', en: 'Velvet' },
-    hook: { vi: 'Nhung đổi màu theo chiều lông, nên cả áo phải xoay cùng nhau.', en: 'Velvet changes shade with its nap, so a whole shirt turns together.' },
-    ruleShort: { vi: 'Cả bộ xoay cùng nhau', en: 'A set turns as a whole' },
+    name: { vi: 'Mỗi bộ 1 chiều', en: 'One-Way per Set' },
+    fabric: { vi: 'Vải nhung có ánh tuyết', en: 'Napped Velvet Fabric' },
+    hook: { vi: 'Vải nhung đổi sắc độ theo chiều ánh sáng nên các chi tiết trong cùng một áo phải xoay cùng nhau.', en: 'Velvet shifts shade with its nap direction, so all pieces of one shirt must rotate together.' },
+    ruleShort: { vi: 'Xoay đồng bộ nguyên bộ áo', en: 'Rotate whole garment sets together' },
     beats: {
       order,
       fabric: {
-        title: { vi: 'Vải lần này là nhung', en: 'This fabric is velvet' },
+        title: { vi: 'Chất liệu lần này là vải nhung ánh tuyết', en: 'This Order Uses Napped Velvet Fabric' },
         body: {
-          vi: 'Mặt nhung có lớp lông mịn nằm về một phía. Vuốt xuôi hay vuốt ngược, ánh sáng làm cùng tấm vải trông đậm hoặc nhạt hơn.',
-          en: 'Velvet has soft fibres that lie in one direction. Seen from one end or the other, the same cloth looks darker or lighter.',
+          vi: 'Bề mặt vải nhung có lớp tuyết mịn nghiêng về một phía. Tùy theo góc chiếu sáng và chiều tuyết vải, cùng một tấm vải sẽ cho cảm giác sắc độ đậm hoặc nhạt khác nhau.',
+          en: 'Velvet has fine surface fibres leaning in one direction. Depending on the nap direction and light angle, the exact same cloth appears lighter or darker.',
         },
       },
       rule: {
-        title: { vi: 'Các mảnh trong một áo phải cùng chiều', en: 'Pieces of one shirt must face the same way' },
+        title: { vi: 'Mọi chi tiết trong cùng một áo phải đồng chiều tuyết', en: 'Every Piece in One Shirt Must Share the Same Nap' },
         body: {
-          vi: 'Bên trái xoay cả bộ, chiếc áo vẫn đều màu. Bên phải chỉ xoay hai tay, may xong tay và thân lệch màu. Vậy được xoay, nhưng phải xoay nguyên một bộ.',
-          en: 'On the left the whole set is turned and the shirt keeps one even colour. On the right only the sleeves are turned, so they no longer match the body. Turning is allowed, but only for a whole set.',
+          vi: 'Bên trái xoay đồng bộ cả 4 chi tiết của chiếc áo nên màu sắc hài hòa tuyệt đối. Bên phải chỉ xoay riêng tay áo khiến tay và thân bị lệch màu. Vì vậy, được phép xoay 180° nhưng phải xoay nguyên bộ.',
+          en: 'On the left, rotating the whole set keeps the garment shade completely uniform. On the right, rotating only the sleeves creates a visible shade mismatch with the body. Rotation is allowed only per complete set.',
         },
       },
       nest: {
-        title: { vi: 'TesseraX xoay nguyên bộ để lấp chỗ trống', en: 'TesseraX turns whole sets to fill the gaps' },
+        title: { vi: 'TesseraX xoay nguyên bộ để tận dụng khoảng trống', en: 'TesseraX Rotates Whole Sets to Fill Fabric Gaps' },
         body: {
-          vi: 'Các mảnh mang cùng một số thuộc cùng một áo. Mũi tên đỏ là mảnh đã xoay 180°: mọi mảnh cùng số luôn quay cùng một hướng.',
-          en: 'Pieces with the same number belong to the same shirt. A red arrow marks a piece turned 180°: pieces sharing a number always face the same way.',
+          vi: 'Các chi tiết mang cùng số hiệu thuộc về cùng một chiếc áo. Mũi tên màu đỏ đánh dấu bộ đã xoay 180° — tất cả chi tiết cùng số hiệu luôn quay đồng nhất một hướng.',
+          en: 'Pieces sharing a number belong to the same garment. Red arrows mark sets rotated 180°; every piece with the same number always points in the same direction.',
         },
       },
-      cut: cut({ vi: 'Mỗi áo vẫn giữ một chiều lông duy nhất.', en: 'Each shirt still has a single nap direction.' }),
+      cut: cut({ vi: 'Mỗi chiếc áo thành phẩm giữ nguyên một chiều tuyết vải đồng nhất.', en: 'Every cut garment maintains a single, uniform nap direction.' }),
       shirts: {
-        title: { vi: 'Đủ 30 áo, mỗi áo một màu đều', en: '30 shirts, each one an even colour' },
+        title: { vi: 'Hoàn thiện đủ 30 áo đều màu chuẩn xuất khẩu', en: '30 Export-Grade Shirts with Uniform Shade' },
         body: {
-          vi: 'Áo cắt từ bộ đã xoay trông nhạt màu hơn các áo khác, nhưng trong từng chiếc áo thì tay và thân luôn khớp màu.',
-          en: 'Shirts from the turned set look lighter than the others, but within each shirt the sleeves and body always match.',
+          vi: 'Từng chiếc áo đều có thân và tay đồng sắc độ hoàn hảo, đồng thời tiết kiệm đáng kể mét vải so với việc khóa cứng một chiều toàn bộ sơ đồ.',
+          en: 'Each shirt achieves a seamless colour match between body and sleeves while saving noticeably more fabric than locking every set to a single direction.',
         },
       },
     },
   },
   {
     mode: 'free_180',
-    name: { vi: 'Tự do', en: 'Free' },
-    fabric: { vi: 'Vải trơn', en: 'Plain fabric' },
-    hook: { vi: 'Vải trơn nhìn chiều nào cũng vậy, mảnh nào cũng xoay được.', en: 'Plain cloth looks the same both ways, so any piece may be turned.' },
-    ruleShort: { vi: 'Mảnh nào cũng xoay được', en: 'Any piece can turn' },
+    name: { vi: 'Tự do 180°', en: 'Free 180°' },
+    fabric: { vi: 'Vải trơn một màu', en: 'Plain Solid Fabric' },
+    hook: { vi: 'Vải trơn đồng nhất hai chiều nên từng chi tiết được xoay linh hoạt để tiết kiệm vải tối đa.', en: 'Plain fabric looks identical both ways, allowing every piece to rotate for maximum fabric savings.' },
+    ruleShort: { vi: 'Xoay linh hoạt 0° hoặc 180° từng chi tiết', en: 'Flexible 0° or 180° per piece' },
     beats: {
       order,
       fabric: {
-        title: { vi: 'Vải lần này là vải trơn', en: 'This fabric is plain' },
+        title: { vi: 'Chất liệu lần này là vải trơn một màu', en: 'This Order Uses Plain Solid Fabric' },
         body: {
-          vi: 'Không hình in, không lông vải. Quay đầu tấm vải lại thì trông vẫn y như cũ.',
-          en: 'No print and no nap. Turn the cloth around and it looks exactly the same.',
+          vi: 'Vải không có họa tiết định hướng và không có chiều ánh tuyết. Khi xoay dọc 180° theo đúng canh sợi, bề mặt vải vẫn giữ nguyên màu sắc và kết cấu.',
+          en: 'Plain cloth has neither a directional print nor a visible nap. Turning a piece 180° along the grain keeps its colour and texture completely unchanged.',
         },
       },
       rule: {
-        title: { vi: 'Xoay mảnh nào áo cũng như nhau', en: 'Turn any piece and the shirt looks the same' },
+        title: { vi: 'Mỗi chi tiết đều có thể xoay 180° mà áo vẫn chuẩn đẹp', en: 'Any Piece Can Rotate 180° Without Changing the Garment' },
         body: {
-          vi: 'Bên trái xoay hai tay áo, bên phải xoay thân áo. May xong, hai chiếc áo không khác gì nhau. Mỗi mảnh vì thế được chọn chiều riêng: giữ nguyên hoặc xoay 180°.',
-          en: 'On the left the sleeves are turned, on the right the body is. Once sewn, nobody can tell them apart. So each piece picks its own direction: as is, or turned 180°.',
+          vi: 'Bên trái xoay hai tay áo, bên phải xoay phần thân áo — sau khi may hoàn thiện, hai chiếc áo hoàn toàn giống nhau. Vì thế mỗi chi tiết có thể tự chọn góc 0° hoặc 180° tối ưu nhất.',
+          en: 'Whether the sleeves or the body are turned 180°, the finished shirts look completely identical. Each piece can therefore pick 0° or 180° independently.',
         },
       },
       nest: {
-        title: { vi: 'TesseraX chọn chiều cho từng mảnh', en: 'TesseraX picks a direction for each piece' },
+        title: { vi: 'TesseraX tự chọn góc xoay tối ưu cho từng mảnh rập', en: 'TesseraX Picks the Tightest Orientation per Piece' },
         body: {
-          vi: 'Mảnh nào xoay lại mà khít hơn thì phần mềm xoay mảnh đó. Mũi tên đỏ là mảnh đã xoay 180°, và các mảnh cùng số có thể quay khác hướng nhau.',
-          en: 'If a piece fits better the other way round, the software turns it. A red arrow marks a piece turned 180°, and pieces with the same number may face different ways.',
+          vi: 'Bất kỳ chi tiết nào xoay 180° giúp sơ đồ gọn hơn đều được phần mềm tự động bố trí. Mũi tên màu đỏ đánh dấu chi tiết đã xoay để kỹ thuật viên dễ dàng kiểm tra.',
+          en: 'Whenever turning a piece 180° yields a tighter fit, the software automatically applies it. Red arrows clearly highlight rotated pieces for quick inspection.',
         },
       },
-      cut: cut({ vi: 'Mảnh xoay hay không xoay đều cắt như nhau.', en: 'Turned or not, every piece is cut the same way.' }),
+      cut: cut({ vi: 'Đường dao cắt gọn sát giữa các chi tiết, tối ưu tối đa diện tích vải.', en: 'The blade cuts cleanly between tightly nested pieces, maximising fabric yield.' }),
       shirts: {
-        title: { vi: 'Đủ 30 áo, chiếc nào cũng như nhau', en: '30 shirts, all alike' },
+        title: { vi: 'Hoàn thiện đủ 30 áo với lượng vải tiết kiệm nhất', en: '30 Complete Shirts with Maximum Fabric Savings' },
         body: {
-          vi: 'Các mảnh dù cắt theo chiều nào cũng ghép thành chiếc áo giống nhau. Xếp càng khít thì vải vụn càng ít.',
-          en: 'Whichever way the pieces were cut, the shirts come out the same. The tighter the pieces fit, the less scrap is left.',
+          vi: 'Toàn bộ sản phẩm đạt chuẩn chất lượng đồng đều và đạt hiệu suất sử dụng vải cao nhất trong cả ba chế độ.',
+          en: 'Every garment meets uniform quality standards while achieving the highest fabric utilisation across all three modes.',
         },
       },
     },

@@ -1,7 +1,8 @@
 import React from 'react';
+import type { ThemeMode } from '../types/cutting';
 
 /**
- * Redesigned Top-Left TesseraX Brand Logo based on the user's hand-drawn Image 10:
+ * Redesigned Top-Left TesseraX Brand Logo:
  * Rounded soft square housing the signature stitched "× T ×" motif.
  */
 export const TesseraXLogo: React.FC<{ size?: number }> = ({ size = 30 }) => (
@@ -20,7 +21,6 @@ export const TesseraXLogo: React.FC<{ size?: number }> = ({ size = 30 }) => (
         <stop offset="100%" stopColor="#2c5385" />
       </linearGradient>
     </defs>
-    {/* Soft rounded square (Image 10 outer frame) */}
     <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#txLogoGrad)" />
     <rect
       x="6.5"
@@ -32,46 +32,67 @@ export const TesseraXLogo: React.FC<{ size?: number }> = ({ size = 30 }) => (
       strokeWidth="1.4"
       strokeDasharray="4 3"
     />
-    {/* Iconic top bar + vertical stem of T */}
     <path d="M15 20 H49" stroke="#ffffff" strokeWidth="4.2" strokeLinecap="round" />
     <path d="M32 20 V49" stroke="#ffffff" strokeWidth="4.2" strokeLinecap="round" />
-    {/* Left × stitch */}
     <path d="M16.5 31.5 L24.5 39.5 M24.5 31.5 L16.5 39.5" stroke="#e2ecf8" strokeWidth="3.2" strokeLinecap="round" />
-    {/* Right × stitch with subtle crimson accent */}
     <path d="M39.5 31.5 L47.5 39.5 M47.5 31.5 L39.5 39.5" stroke="#f87171" strokeWidth="3.2" strokeLinecap="round" />
   </svg>
 );
 
 /**
- * Grok-style glossy 3D tilted denim-blue sphere button avatar (Image 1 + Image 2):
- * Features the brand's signature tilted "× T ×" face on a tactile jean-blue orb.
+ * Glossy 3D orb button avatar:
+ * - Light mode: signature denim-blue orb with tilted "× T ×" face.
+ * - Dark mode: luminous pearl-white porcelain orb with deep navy "× T ×" face for crisp visibility.
  */
-export const DenimBotOrbAvatar: React.FC<{ size?: number }> = ({ size = 56 }) => (
-  <svg width={size} height={size} viewBox="0 0 88 88" fill="none" aria-hidden="true">
-    <defs>
-      <radialGradient id="denimOrbGrad" cx="35%" cy="28%" r="72%">
-        <stop offset="0%" stopColor="#7fa6d1" />
-        <stop offset="42%" stopColor="#416b9c" />
-        <stop offset="82%" stopColor="#234269" />
-        <stop offset="100%" stopColor="#122742" />
-      </radialGradient>
-      <radialGradient id="orbHighlight" cx="30%" cy="22%" r="35%">
-        <stop offset="0%" stopColor="rgba(255,255,255,0.55)" />
-        <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-      </radialGradient>
-    </defs>
-    {/* Subtle denim outer rim */}
-    <circle cx="44" cy="44" r="42" fill="url(#denimOrbGrad)" stroke="rgba(255,255,255,0.55)" strokeWidth="2" />
-    {/* Glossy specular highlight like Grok sphere */}
-    <circle cx="44" cy="44" r="41" fill="url(#orbHighlight)" />
-    {/* Subtle jean stitch curve */}
-    <circle cx="44" cy="44" r="37" stroke="rgba(255,255,255,0.22)" strokeWidth="1.2" strokeDasharray="4 4" />
-    {/* Tilted signature × T × face (Image 2) */}
-    <g transform="rotate(-12 44 44)">
-      <path d="M23 33 Q44 27 65 33" stroke="#0c1b30" strokeWidth="4.4" strokeLinecap="round" />
-      <path d="M44 31 Q46 44 44 57" stroke="#0c1b30" strokeWidth="4.2" strokeLinecap="round" />
-      <path d="M26 42 L35 50 M35 42 L26 50" stroke="#0c1b30" strokeWidth="3.8" strokeLinecap="round" />
-      <path d="M53 41 L62 49 M62 41 L53 49" stroke="#0c1b30" strokeWidth="3.8" strokeLinecap="round" />
-    </g>
-  </svg>
-);
+export const DenimBotOrbAvatar: React.FC<{ size?: number; theme?: ThemeMode }> = ({
+  size = 56,
+  theme = 'light',
+}) => {
+  const isDark = theme === 'dark';
+  const gradId = isDark ? 'pearlOrbGrad' : 'denimOrbGrad';
+  return (
+    <svg width={size} height={size} viewBox="0 0 88 88" fill="none" aria-hidden="true">
+      <defs>
+        <radialGradient id="denimOrbGrad" cx="35%" cy="28%" r="72%">
+          <stop offset="0%" stopColor="#7fa6d1" />
+          <stop offset="42%" stopColor="#416b9c" />
+          <stop offset="82%" stopColor="#234269" />
+          <stop offset="100%" stopColor="#122742" />
+        </radialGradient>
+        <radialGradient id="pearlOrbGrad" cx="32%" cy="26%" r="74%">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="52%" stopColor="#eef3fa" />
+          <stop offset="88%" stopColor="#d3deee" />
+          <stop offset="100%" stopColor="#b5c6de" />
+        </radialGradient>
+        <radialGradient id="orbHighlight" cx="30%" cy="22%" r="36%">
+          <stop offset="0%" stopColor="rgba(255,255,255,0.72)" />
+          <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+        </radialGradient>
+      </defs>
+      <circle
+        cx="44"
+        cy="44"
+        r="42"
+        fill={`url(#${gradId})`}
+        stroke={isDark ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.55)'}
+        strokeWidth="2"
+      />
+      <circle cx="44" cy="44" r="41" fill="url(#orbHighlight)" />
+      <circle
+        cx="44"
+        cy="44"
+        r="37"
+        stroke={isDark ? 'rgba(15, 35, 66, 0.22)' : 'rgba(255,255,255,0.22)'}
+        strokeWidth="1.2"
+        strokeDasharray="4 4"
+      />
+      <g transform="rotate(-12 44 44)">
+        <path d="M23 33 Q44 27 65 33" stroke="#0c1b30" strokeWidth="4.4" strokeLinecap="round" />
+        <path d="M44 31 Q46 44 44 57" stroke="#0c1b30" strokeWidth="4.2" strokeLinecap="round" />
+        <path d="M26 42 L35 50 M35 42 L26 50" stroke="#0c1b30" strokeWidth="3.8" strokeLinecap="round" />
+        <path d="M53 41 L62 49 M62 41 L53 49" stroke="#0c1b30" strokeWidth="3.8" strokeLinecap="round" />
+      </g>
+    </svg>
+  );
+};

@@ -2,7 +2,7 @@
 const code = s => `\n\n\`\`\`\n${s}\n\`\`\`\n\n`;
 export const STEPS = ['Bước 1: Tạo file .json', 'Bước 2: Khai báo khổ vải và số lượng', 'Bước 3: Khai báo chi tiết rập', 'Bước 4: Khai báo tọa độ các đỉnh', 'Bước 5: Bổ sung chi tiết và cỡ còn lại', 'Bước 6: Kiểm tra và tải file lên'];
 export const INTRO = 'File đơn hàng gồm ba phần';
-export const START = 'Hướng dẫn tạo file đơn hàng .json';
+export const START = 'Hướng dẫn chuẩn bị tệp đơn hàng & mẫu rập';
 const Q = { mm: 'Đơn vị đo sử dụng trong file', thieuCo: 'Cách khai báo khi đơn hàng thiếu một cỡ', id: 'Quy tắc đặt id cho chi tiết', sl: 'Ý nghĩa của trường quantity', layDinh: 'Cách lấy tọa độ các đỉnh', thuTu: 'Thứ tự khai báo các đỉnh', loi: 'Cách sửa lỗi cú pháp file .json', mau: 'Xem file .json mẫu đầy đủ', anh: 'Cách gửi file hoặc ảnh để được kiểm tra' };
 export const ASK = Q;
 const src = 'Tạo file đơn hàng', step = (n, keys, text, next, guide) => ({ id: `buoc-${n}`, source: src, pin: true, keys: [`buoc ${n}`, ...keys], text: `**${STEPS[n - 1]}**\n\n${text}`, next, guide });

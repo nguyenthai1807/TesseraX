@@ -25,6 +25,7 @@ import { ChatSlot } from './components/ChatSlot';
 import { PrintReport } from './components/PrintReport';
 import { LiveNestingSimulator } from './components/LiveNestingSimulator';
 import { InteractiveDemoShowcase } from './components/InteractiveDemoShowcase';
+import { SiteFooter } from './components/SiteFooter';
 import {
   buildOptionsFromOutputJson,
   checkBackendHealth,
@@ -628,26 +629,27 @@ export const App: React.FC = () => {
           loadSample(sample, true, true);
         }}
         onScrollToSection={handleScrollToSection}
+        onAskTessy={(question) => requestHelp(undefined, question)}
         lang={lang}
         onSelectLang={changeLang}
         theme={theme}
         onToggleTheme={handleToggleTheme}
-        soundEnabled={soundEnabled}
-        onToggleSound={handleToggleSound}
-        backend={backend}
-        useRemoteApi={useRemoteApi}
-        onToggleRemoteApi={() => setUseRemoteApi((u) => !u)}
       />
 
       {activeTab === 'home' ? (
         <LandingPage
           lang={lang}
           theme={theme}
+          backend={backend}
+          useRemoteApi={useRemoteApi}
+          onToggleRemoteApi={() => setUseRemoteApi((u) => !u)}
           bestEfficiencyPct={selectedOption?.metrics.overallEfficiencyPct ?? null}
           onStartStudio={(tab = 'plan') => {
+            if (tab === 'demo') window.location.hash = 'demo';
             setActiveTab(tab);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
+          onAskTessy={(question) => requestHelp(undefined, question)}
         />
       ) : activeTab === 'demo' ? (
         <DemoPage
@@ -865,12 +867,28 @@ export const App: React.FC = () => {
         </main>
       )}
 
+      {activeTab !== 'home' && (
+        <SiteFooter
+          lang={lang}
+          backend={backend}
+          useRemoteApi={useRemoteApi}
+          onToggleRemoteApi={() => setUseRemoteApi((u) => !u)}
+          onNavigate={(tab) => {
+            if (tab === 'demo') window.location.hash = 'demo';
+            setActiveTab(tab);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onAskTessy={(question) => requestHelp(undefined, question)}
+        />
+      )}
+
       {activeTab === 'export' && dataset && selectedOption && (
         <PrintReport dataset={dataset} datasetName={datasetName} option={selectedOption} lang={lang} />
       )}
 
       <ChatSlot
         lang={lang}
+        theme={theme}
         activeTab={activeTab}
         directionMode={constraints.directionMode}
         verification={activeTab === 'cad' && isPreview ? previewVerification : selectedOption?.verification ?? null}

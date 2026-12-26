@@ -182,8 +182,8 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
             </div>
             <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ink-3)' }}>
               {lang === 'vi'
-                ? 'Hỗ trợ cả định dạng Chung kết ({ W, order, pieces }) và Vòng loại ({ placements }) — tự động mô phỏng máy cắt khi nạp'
-                : 'Supports both Final ({ W, order, pieces }) & Qualifying ({ placements }) JSON — launches live simulation automatically'}
+                ? 'Hỗ trợ đầy đủ tệp hồ sơ rập chuẩn — tự động chạy mô phỏng máy cắt ngay khi nạp'
+                : 'Supports standard garment pattern files — launches live machine simulation automatically'}
             </div>
           </div>
 
@@ -205,7 +205,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               className={`dataset-lib-tab ${libraryTab === 'final' ? 'active' : ''}`}
               onClick={() => setLibraryTab('final')}
             >
-              {lang === 'vi' ? '11 bộ Chung kết (BE v6.0 · 84,43%)' : '11 Final Sets (BE v6.0 · 84.43%)'}
+              {lang === 'vi' ? '11 đơn hàng doanh nghiệp (84,43%)' : '11 Factory Orders (84.43%)'}
             </button>
             <button
               type="button"
@@ -214,7 +214,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               className={`dataset-lib-tab ${libraryTab === 'qualifying' ? 'active' : ''}`}
               onClick={() => setLibraryTab('qualifying')}
             >
-              {lang === 'vi' ? `1.000 bộ Vòng loại (${qualifyingList.length || 1000})` : `1,000 Qualifying (${qualifyingList.length || 1000})`}
+              {lang === 'vi' ? `Kho 1.000 mẫu rập (${qualifyingList.length || 1000})` : `1,000 Pattern Library (${qualifyingList.length || 1000})`}
             </button>
           </div>
 

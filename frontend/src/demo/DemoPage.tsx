@@ -64,11 +64,11 @@ const Picker: React.FC<{ lang: Lang }> = ({ lang }) => {
   return (
     <>
       <header className="cd-head">
-        <h1>{L('Từ cuộn vải đến chiếc áo', 'From a roll of fabric to a shirt')}</h1>
+        <h1>{L('Từ cuộn vải đến chiếc áo hoàn chỉnh', 'From a Roll of Fabric to Finished Garments')}</h1>
         <p>
           {L(
-            'TesseraX xếp các mảnh áo lên vải sao cho ít vải thừa nhất. Cùng một đơn 30 áo, ba loại vải dưới đây cần ba cách xếp khác nhau. Mỗi demo dài khoảng 1 phút.',
-            'TesseraX arranges garment pieces on fabric so that as little as possible is wasted. The order is the same 30 shirts, but these three fabrics need three different layouts. Each demo takes about 1 minute.'
+            'TesseraX tự động sắp xếp các chi tiết áo lên khổ vải sao cho ít hao hụt nhất. Cùng một đơn hàng 30 chiếc áo, ba loại chất liệu dưới đây đòi hỏi ba quy tắc sắp xếp khác nhau — mỗi mô phỏng chỉ mất khoảng 1 phút.',
+            'TesseraX automatically arranges garment pieces across the fabric width to minimise waste. For the same 30-shirt order, these three fabric types require three different layout rules — each guided walkthrough takes about 1 minute.'
           )}
         </p>
       </header>
@@ -78,22 +78,22 @@ const Picker: React.FC<{ lang: Lang }> = ({ lang }) => {
             <MarkerThumb mode={s.mode} />
             <span className="cd-choice-body">
               <span className="cd-choice-fabric">{say(lang, s.fabric)}</span>
-              <strong>{L('Demo', 'Demo')} {i + 1}: {say(lang, s.name)}</strong>
+              <strong>{L('Mô phỏng', 'Demo')} {i + 1}: {say(lang, s.name)}</strong>
               <span>{say(lang, s.hook)}</span>
-              <span className="cd-choice-go"><PlayIcon paused /> {L('Xem demo', 'Watch')}</span>
+              <span className="cd-choice-go"><PlayIcon paused /> {L('Xem mô phỏng', 'Watch demo')}</span>
             </span>
           </button>
         ))}
       </div>
       <p className="cd-note">
         {L(
-          'Ba kiểu này là ba chế độ chiều hướng có sẵn trong phần mềm. Mũi tên chỉ về phía cổ áo, màu đỏ là mảnh đã xoay 180°.',
-          'These are the three direction modes offered in the software. Arrows point to the neck of the shirt; red means the piece is turned 180°.'
+          'Đây là ba chế độ canh vải tiêu chuẩn có sẵn trong TesseraX. Mũi tên chỉ về phía cổ áo; màu đỏ đánh dấu chi tiết đã xoay 180°.',
+          'These are the three standard fabric-grain modes built into TesseraX. Arrows point towards the collar; red highlights pieces rotated 180°.'
         )}
       </p>
       <div className="cd-more">
-        <p>{L('Đã nắm được cách cắt? Xem tiếp ba tình huống ở xưởng, chạy trên file đơn hàng mẫu.', 'Got the idea? Go on to three factory scenarios that run on sample order files.')}</p>
-        <button type="button" className="btn" onClick={() => { window.location.hash = CASES; }}>{L('Xem tình huống ở xưởng', 'See the factory scenarios')}</button>
+        <p>{L('Đã nắm rõ nguyên lý cắt vải? Xem tiếp 3 tình huống xưởng may thực tế trên đơn hàng mẫu doanh nghiệp.', 'Ready for the real factory floor? Explore 3 real-world garment factory scenarios on industrial orders.')}</p>
+        <button type="button" className="btn" onClick={() => { window.location.hash = CASES; }}>{L('Xem tình huống xưởng may thực tế', 'Explore factory scenarios')}</button>
       </div>
     </>
   );
@@ -193,7 +193,7 @@ const Player: React.FC<{ index: number; lang: Lang; onTryMode: (mode: DirectionM
       <header className="cd-head compact">
         <div>
           <span className="cd-fabric">{say(lang, story.fabric)}</span>
-          <h1>{L('Demo', 'Demo')} {index + 1}: {say(lang, story.name)}</h1>
+          <h1>{L('Mô phỏng', 'Demo')} {index + 1}: {say(lang, story.name)}</h1>
         </div>
         <nav aria-label={L('Chọn demo khác', 'Choose another demo')}>
           {STORIES.map((s, i) => (
@@ -272,8 +272,8 @@ const Facts: React.FC<{ scene: SceneId; story: Story; t: number; total: number; 
     return (
       <dl className="cd-facts">
         {row(L('Loại vải', 'Fabric'), say(lang, story.fabric))}
-        {row(L('Bề ngang', 'Width'), `${num(lang, FABRIC_W / 1000, 1)} m, ${L('cố định', 'fixed')}`)}
-        {row(L('Chiều dài', 'Length'), L('càng ngắn càng đỡ tốn', 'the shorter the better'))}
+        {row(L('Bề ngang khổ vải', 'Fabric width'), `${num(lang, FABRIC_W / 1000, 1)} m (${L('Cố định', 'Fixed')})`)}
+        {row(L('Chiều dài sử dụng', 'Length used'), L('Càng ngắn càng tiết kiệm vải', 'Shorter length saves more fabric'))}
       </dl>
     );
   if (scene === 'rule')
@@ -316,7 +316,7 @@ const Facts: React.FC<{ scene: SceneId; story: Story; t: number; total: number; 
       {row(L('Áo đã có', 'Shirts made'), `${shirtCount(t)}/${TOTAL_SHIRTS}`)}
       {row(L('Tổng vải đã dùng', 'Fabric used'), `${num(lang, metrics.totalFabricUsedM, 1)} m`)}
       {row(L('Vải thành áo', 'Fabric used in shirts'), `${num(lang, metrics.overallEfficiencyPct, 1)}%`)}
-      {valid && row(L('Kiểm tra', 'Check'), <span className="cd-ok">✓ {L('đủ mảnh, không chồng nhau', 'complete, no overlaps')}</span>)}
+      {valid && row(L('Kiểm định', 'Verification'), <span className="cd-ok">✓ {L('Đủ chi tiết, không chồng lấn', 'Complete, zero overlaps')}</span>)}
     </dl>
   );
 };
@@ -347,8 +347,8 @@ const Ending: React.FC<{ story: Story; index: number; lang: Lang; onTryMode: (mo
         )}
       </p>
       <div className="cd-end-actions">
-        <button type="button" className="btn btn-primary" onClick={() => goTo(next)}>{L('Xem', 'Watch')} {L('demo', 'demo')} {next + 1}: {say(lang, STORIES[next].name)}</button>
-        <button type="button" className="btn" onClick={() => onTryMode(story.mode)}>{L('Thử kiểu này trên phần mềm', 'Try this mode in the software')}</button>
+        <button type="button" className="btn btn-primary" onClick={() => goTo(next)}>{L('Xem mô phỏng', 'Watch Demo')} {next + 1}: {say(lang, STORIES[next].name)}</button>
+        <button type="button" className="btn" onClick={() => onTryMode(story.mode)}>{L('Áp dụng chế độ này ngay', 'Try this mode in Studio')}</button>
       </div>
     </div>
   );

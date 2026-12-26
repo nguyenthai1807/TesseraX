@@ -43,7 +43,7 @@ const SCENARIOS: DemoScenario[] = [
     badge: { vi: 'TRƯỜNG HỢP 1 · ĐƠN HÀNG ĐA CỠ', en: 'CASE 1 · MULTI-SIZE ORDER' },
     title: { vi: 'Trường hợp 1 · Xưởng may tối ưu 810 áo sơ mi đa cỡ', en: 'Case 1 · A factory optimises 810 shirts in several sizes' },
     subtitle:
-      { vi: 'Đơn hàng gồm 4 cỡ S, M, L, XL trên khổ vải 1.500 mm. Xem quy trình từ lúc nhận file rập JSON đến khi máy cắt CNC hạ dao — hoàn toàn trực quan cho nhà quản lý không cần biết lập trình.', en: 'The order has 4 sizes, S, M, L and XL, on fabric 1,500 mm wide. Follow the process from receiving the JSON pattern file to the CNC knife coming down. It is fully visual, so managers need no programming knowledge.' },
+      { vi: 'Đơn hàng gồm 4 cỡ S, M, L, XL trên khổ vải 1.500 mm. Xem quy trình từ lúc nhận tệp rập đơn hàng đến khi máy cắt tự động hạ dao — trực quan, dễ hiểu ngay cả với nhà quản lý không chuyên kỹ thuật.', en: 'The order includes 4 sizes (S, M, L, XL) on 1,500 mm wide fabric. Follow the full process from receiving the pattern order to automated cutting — visual and easy to follow for every factory leader.' },
     sampleId: '228',
     directionMode: 'free_180',
     steps: [
@@ -68,15 +68,15 @@ const SCENARIOS: DemoScenario[] = [
       {
         shortLabel: { vi: 'Quét rập', en: 'Scan patterns' },
         speaker: 'cad',
-        headline: { vi: 'Quét laser biên dạng đa giác & điểm gốc vertices[0]', en: 'Laser scan of the outlines and the origin point vertices[0]' },
-        body: { vi: 'Hệ thống đọc chính xác tọa độ từng đường cong cổ áo, tay áo, thân áo từ file JSON. Mỗi chi tiết được đánh dấu chấm đỏ tại đỉnh gốc vertices[0] để bảo đảm không bị lật ngược mặt vải.', en: 'The system reads the exact coordinates of every collar, sleeve and body curve from the JSON file. Each piece has a red dot at its origin vertices[0], so it is never flipped to the wrong side of the fabric.' },
+        headline: { vi: 'Quét laser biên dạng rập và điểm đầu canh sợi', en: 'Laser Scanning Pattern Outlines and Grain Origin' },
+        body: { vi: 'Hệ thống đọc chính xác từng đường cong cổ áo, tay áo, thân áo từ hồ sơ rập. Mỗi chi tiết được đánh dấu chấm đỏ tại điểm đầu canh sợi để bảo đảm không bao giờ bị lật ngược mặt vải.', en: 'The system reads every collar, sleeve, and body contour accurately from the pattern file. Each piece is marked with a red grain-origin dot to ensure no fabric side is ever flipped.' },
         simStage: 'scan',
-        tag: 'GEOMETRY SCAN',
+        tag: 'QUÉT RẬP',
         cardTitle: { vi: 'DỮ LIỆU QUÉT RẬP TỰ ĐỘNG', en: 'AUTOMATIC PATTERN SCAN' },
-        cardFootnote: { vi: 'Mọi đa giác lõm phức tạp đều được giữ nguyên hình dạng tuyệt đối, sai số cho phép ≤ 0,01 mm.', en: 'Every complex concave outline keeps its exact shape, within a tolerance of 0.01 mm.' },
+        cardFootnote: { vi: 'Mọi đường cong phức tạp đều giữ nguyên hình dạng tuyệt đối, sai số cho phép ≤ 0,01 mm.', en: 'Every complex outline keeps its exact shape within a 0.01 mm tolerance.' },
         metrics: [
-          { label: { vi: 'Chống lật gương', en: 'No mirroring' }, value: { vi: 'Bật tuyệt đối', en: 'Always on' } },
-          { label: { vi: 'Đỉnh gốc đỏ', en: 'Red origin dot' }, value: 'vertices[0]' },
+          { label: { vi: 'Chống lật mặt vải', en: 'No flipping' }, value: { vi: 'Bật tuyệt đối', en: 'Always on' } },
+          { label: { vi: 'Điểm đánh dấu đỏ', en: 'Red origin mark' }, value: { vi: 'Điểm đầu canh sợi', en: 'Grain origin' } },
           { label: { vi: 'Phân rã đề xuất', en: 'Suggested split' }, value: { vi: '3 sơ đồ / 4 bàn trải', en: '3 markers / 4 spreads' } },
           { label: { vi: 'Số lớp tối đa', en: 'Maximum layers' }, value: { vi: '100 lớp / bàn', en: '100 layers / spread' } },
           { label: { vi: 'Chiều dài bàn', en: 'Table length' }, value: { vi: '≤ 13,1 m', en: '≤ 13.1 m' } },
@@ -86,8 +86,8 @@ const SCENARIOS: DemoScenario[] = [
       {
         shortLabel: { vi: 'Xoay & Xếp', en: 'Turn & fit' },
         speaker: 'engine',
-        headline: { vi: 'Thử xoay 0°/180° & lồng ghép chi tiết bằng BitPocket', en: 'Trying 0°/180° turns and fitting pieces with BitPocket' },
-        body: { vi: 'Thay vì xếp tuần tự thô sơ, động cơ BE v6.0 (InnerBit + SDF Sparrow) liên tục thử đảo chiều 180° các chi tiết nhỏ như cổ áo, măng-séc để chèn kín các khoảng trống tự nhiên quanh thân áo.', en: 'Instead of placing pieces one after another, the BE v6.0 engine (InnerBit + SDF Sparrow) keeps trying 180° turns of small pieces such as collars and cuffs to fill the natural gaps around the body pieces.' },
+        headline: { vi: 'Thử xoay 0°/180° và lồng ghép chi tiết kín khe hở', en: 'Testing 0°/180° Turns to Fit Tight Fabric Gaps' },
+        body: { vi: 'Thay vì xếp thủ công rời rạc, hệ thống TesseraX liên tục thử đảo chiều 180° các chi tiết nhỏ như cổ áo, măng-séc để lồng khít vào các khoảng trống tự nhiên quanh thân áo.', en: 'Instead of manual trial and error, TesseraX continuously evaluates 180° turns of smaller parts like collars and cuffs to fit tightly into natural gaps around body panels.' },
         simStage: 'nest',
         tag: 'SPARROW V6.0',
         cardTitle: { vi: 'HOẠT ĐỘNG ĐỘNG CƠ GIÁC SƠ ĐỒ', en: 'LAYOUT ENGINE AT WORK' },

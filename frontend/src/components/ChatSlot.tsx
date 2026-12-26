@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { ActiveTab, DirectionMode, Lang, VerificationReport } from '../types/cutting';
+import type { ActiveTab, DirectionMode, Lang, ThemeMode, VerificationReport } from '../types/cutting';
 import { DICT } from '../i18n/translations';
 import { pick, type LocalText } from '../i18n/text';
 import { DenimBotOrbAvatar } from './BrandLogo';
@@ -10,6 +10,7 @@ type BotPose = 'walking' | 'greeting' | 'running' | 'idle' | 'thinking' | 'eurek
 
 interface ChatSlotProps {
   lang: Lang;
+  theme?: ThemeMode;
   activeTab: ActiveTab;
   directionMode: DirectionMode;
   verification: VerificationReport | null;
@@ -29,12 +30,18 @@ interface ChatSlotProps {
 const DenimMascotFigure: React.FC<{
   pose: BotPose;
   facingLeft: boolean;
+  theme: ThemeMode;
   legLRef: React.RefObject<SVGGElement | null>;
   legRRef: React.RefObject<SVGGElement | null>;
-}> = ({ pose, facingLeft, legLRef, legRRef }) => {
+}> = ({ pose, facingLeft, theme, legLRef, legRRef }) => {
   const isThinking = pose === 'thinking';
   const isEureka = pose === 'eureka';
+  const isDark = theme === 'dark';
   const flipped = facingLeft && (pose === 'walking' || pose === 'running');
+  const bodyFill = isDark ? 'url(#whiteBodyGrad)' : 'url(#jeanBodyGrad)';
+  const bodyStroke = isDark ? '#94a3b8' : '#183152';
+  const pocketStroke = isDark ? '#3b82f6' : '#f3d28c';
+  const eyeColor = isDark ? '#0f2342' : '#ffffff';
 
   return (
     <div className={`mascot-rig pose-${pose}`}>
@@ -74,17 +81,22 @@ const DenimMascotFigure: React.FC<{
               <stop offset="52%" stopColor="#355f8f" />
               <stop offset="100%" stopColor="#1f3d63" />
             </linearGradient>
+            <linearGradient id="whiteBodyGrad" x1="12" y1="8" x2="72" y2="92" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#ffffff" />
+              <stop offset="55%" stopColor="#eef4fc" />
+              <stop offset="100%" stopColor="#cfdcee" />
+            </linearGradient>
           </defs>
 
           {/* Soft ground shadow */}
-          <ellipse className="rig-shadow" cx="42" cy="96" rx="22" ry="4.2" fill="rgba(7, 29, 60, 0.16)" />
+          <ellipse className="rig-shadow" cx="42" cy="96" rx="22" ry="4.2" fill={isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(7, 29, 60, 0.16)'} />
 
           {/* Articulated Left Leg (driven directly by 60fps velocity stride) */}
           <g ref={legLRef} className="rig-leg-l">
             <path
               d="M28 72 L26 88 C26 92.5 36 92.5 37 88 L39 74 Z"
-              fill="url(#jeanBodyGrad)"
-              stroke="#183152"
+              fill={bodyFill}
+              stroke={bodyStroke}
               strokeWidth="2"
             />
           </g>
@@ -93,8 +105,8 @@ const DenimMascotFigure: React.FC<{
           <g ref={legRRef} className="rig-leg-r">
             <path
               d="M45 74 L47 88 C48 92.5 58 92.5 58 88 L56 72 Z"
-              fill="url(#jeanBodyGrad)"
-              stroke="#183152"
+              fill={bodyFill}
+              stroke={bodyStroke}
               strokeWidth="2"
             />
           </g>
@@ -107,8 +119,8 @@ const DenimMascotFigure: React.FC<{
               width="22"
               height="13"
               rx="6.5"
-              fill="url(#jeanBodyGrad)"
-              stroke="#183152"
+              fill={bodyFill}
+              stroke={bodyStroke}
               strokeWidth="2"
             />
           </g>
@@ -121,15 +133,15 @@ const DenimMascotFigure: React.FC<{
               width="42"
               height="32"
               rx="16"
-              fill="url(#jeanBodyGrad)"
-              stroke="#183152"
+              fill={bodyFill}
+              stroke={bodyStroke}
               strokeWidth="2"
             />
             <path
               d="M34 59 H50 V66 C50 69 46 71 42 71 C38 71 34 69 34 66 Z"
-              fill="rgba(255,255,255,0.1)"
-              stroke="#f3d28c"
-              strokeWidth="1.25"
+              fill={isDark ? 'rgba(59, 130, 246, 0.1)' : 'rgba(255,255,255,0.1)'}
+              stroke={pocketStroke}
+              strokeWidth="1.35"
               strokeDasharray="2.5 2"
             />
           </g>
@@ -142,13 +154,13 @@ const DenimMascotFigure: React.FC<{
               width="48"
               height="40"
               rx="19"
-              fill="url(#jeanBodyGrad)"
-              stroke="#183152"
+              fill={bodyFill}
+              stroke={bodyStroke}
               strokeWidth="2"
             />
             <path
               d="M24 17 Q42 12 60 17"
-              stroke="rgba(255,255,255,0.28)"
+              stroke={isDark ? 'rgba(15, 35, 66, 0.22)' : 'rgba(255,255,255,0.28)'}
               strokeWidth="1.3"
               strokeDasharray="3 3"
               strokeLinecap="round"
@@ -157,16 +169,12 @@ const DenimMascotFigure: React.FC<{
             <g className="rig-face" transform="rotate(-4 42 30)">
               <path d="M27 23 Q42 20 57 23" stroke="#0d1e36" strokeWidth="2.8" strokeLinecap="round" />
               <path d="M42 22 L42 38" stroke="#0d1e36" strokeWidth="2.7" strokeLinecap="round" />
-              <path d="M29 29 L35 35 M35 29 L29 35" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" />
-              <path d="M49 29 L55 35 M55 29 L49 35" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" />
+              <path d="M29 29 L35 35 M35 29 L29 35" stroke={eyeColor} strokeWidth="2.4" strokeLinecap="round" />
+              <path d="M49 29 L55 35 M55 29 L49 35" stroke={eyeColor} strokeWidth="2.4" strokeLinecap="round" />
             </g>
           </g>
 
-          {/* Articulated Right Arm (in front of torso/chin so thinking chin-rest looks natural!)
-              Shoulder pivot: (60, 56). Morphs smoothly between:
-              - Idle/Walk: relaxed slightly down
-              - Thinking (Image 1): swings smoothly up across chin
-              - Eureka (Image 2): sweeps smoothly outward & upward toward lightbulb/answer */}
+          {/* Articulated Right Arm */}
           <g className="rig-arm-r">
             <rect
               x="56"
@@ -174,8 +182,8 @@ const DenimMascotFigure: React.FC<{
               width="24"
               height="13.5"
               rx="6.75"
-              fill="url(#jeanBodyGrad)"
-              stroke="#183152"
+              fill={bodyFill}
+              stroke={bodyStroke}
               strokeWidth="2"
             />
           </g>
@@ -199,6 +207,7 @@ function mapDirectionToMode(dir: DirectionMode): Mode {
 
 export const ChatSlot: React.FC<ChatSlotProps> = ({
   lang,
+  theme = 'light',
   activeTab,
   directionMode,
   verification,
@@ -235,6 +244,10 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
     modeRef.current = { open, showWelcome };
   }, [open, showWelcome]);
 
+  useEffect(() => {
+    chatElRef.current?.setAttribute('data-theme', theme);
+  }, [theme]);
+
   // Mount FE-2's official <tx-chat> web component and bridge its lifecycle to Tessy's articulated poses!
   useEffect(() => {
     const host = txHostRef.current;
@@ -242,6 +255,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
 
     const el = document.createElement('tx-chat') as TxChat;
     el.lang = lang;
+    el.setAttribute('data-theme', theme);
     el.screen = mapTabToScreen(activeTab, hasResults);
 
     const baseAdapter = createMockAdapter();
@@ -515,6 +529,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
         <DenimMascotFigure
           pose={pose}
           facingLeft={facingLeft}
+          theme={theme}
           legLRef={legLRef}
           legRRef={legRRef}
         />
@@ -571,7 +586,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
           aria-label={L('Mở trợ lý Tessy', 'Open Tessy assistant')}
           title={L('Trò chuyện cùng Tessy', 'Chat with Tessy')}
         >
-          <DenimBotOrbAvatar size={62} />
+          <DenimBotOrbAvatar size={62} theme={theme} />
         </button>
       )}
     </>
