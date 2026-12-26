@@ -4,7 +4,7 @@ const code = s => `\n\n\`\`\`\n${s}\n\`\`\`\n\n`;
 
 export const STEPS = ['Step 1: Create the .json file', 'Step 2: Enter the fabric width and quantities', 'Step 3: Enter the pattern pieces', 'Step 4: Enter the vertex coordinates', 'Step 5: Add the remaining pieces and sizes', 'Step 6: Check and upload the file'];
 export const INTRO = 'An order file has three parts';
-export const START = 'How to prepare an order & pattern file';
+export const START = 'How to prepare the order and pattern file';
 export const ASK = { mm: 'Units of measurement used in the file', thieuCo: 'What to enter when the order skips a size', id: 'Rules for naming piece ids', sl: 'Meaning of the quantity field', layDinh: 'How to get the vertex coordinates', thuTu: 'Order in which to list the vertices', loi: 'How to fix .json syntax errors', mau: 'See a complete sample .json file', anh: 'How to send a file or image for checking' };
 const Q = ASK, src = 'Creating an order file';
 const step = (n, keys, text, next, guide) => ({ id: `buoc-${n}`, source: src, pin: true, keys: [`step ${n}`, ...keys], text: `**${STEPS[n - 1]}**\n\n${text}`, next, guide });
@@ -19,7 +19,7 @@ export const SCREENS = {
 };
 
 const JSON_ENTRIES = [
-  { id: 'tao-file', source: src, pin: true, keys: ['prepare an order', 'pattern file', 'create a json order file', 'create a json', 'create a json file', 'create an order file', 'create order file', 'make a json file', 'make an order file', 'write a json file', 'write the json', 'build a json file', 'json input', 'input file step by step', 'step by step'],
+  { id: 'tao-file', source: src, pin: true, keys: ['prepare the order and pattern file', 'prepare the order file', 'prepare an order file', 'create a json order file', 'create a json', 'create a json file', 'create an order file', 'create order file', 'make a json file', 'make an order file', 'write a json file', 'write the json', 'build a json file', 'json input', 'input file step by step', 'step by step'],
     text: `${INTRO}: the fabric width \`W\`, the quantity of each size \`order\` and the pattern pieces \`pieces\`. Please follow these six steps:\n\n${STEPS.map((s, i) => `${i + 1}. ${s.slice(8)}`).join('\n')}\n\nWhen a step is finished, type **done** to move to the next one. If you already have an unfinished file, attach it with the paperclip button and the assistant will check it and guide you through the rest.`,
     next: [STEPS[0], Q.mau, Q.anh] },
   step(1, ['step 1 create the json file', 'create the json file', 'start the file', 'file skeleton'], `Open Notepad or VS Code and paste this template:${code('{\n  "W": 1500,\n  "order": {\n    "S": 0, "M": 0,\n    "L": 0, "XL": 0\n  },\n  "pieces": []\n}')}Save it with a name such as \`order.json\`. In Notepad, choose **Save as type: All files** and **Encoding: UTF-8** so the file is not renamed to \`.json.txt\`.`, [STEPS[1], Q.loi, Q.mau]),
