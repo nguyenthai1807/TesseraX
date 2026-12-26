@@ -10,6 +10,7 @@ import type {
   UIPlacement,
 } from './types/cutting';
 import { Header } from './components/Header';
+import { FabricPhysicsBg } from './components/FabricPhysicsBg';
 import { LandingPage } from './components/LandingPage';
 import { OFFICIAL_SAMPLES, OrderInputPanel, type SampleItem } from './components/OrderInputPanel';
 import { PlanComparison } from './components/PlanComparison';
@@ -214,6 +215,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="app-shell">
+      <FabricPhysicsBg />
       <Header
         activeTab={activeTab}
         onTabChange={(tab) => {

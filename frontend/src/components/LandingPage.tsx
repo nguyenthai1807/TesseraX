@@ -8,17 +8,6 @@ interface LandingPageProps {
   onStartStudio: (tab?: ActiveTab) => void;
 }
 
-const FABRIC_LETTERS = [
-  { ch: 'T', dx: '-90px', dy: '-55px', rot: '-14deg', bg: 'linear-gradient(135deg, #274a78, #0f294d)', delay: '0.15s' },
-  { ch: 'e', dx: '-45px', dy: '60px', rot: '11deg', bg: 'linear-gradient(135deg, #3c6b9e, #1d3f6b)', delay: '0.28s' },
-  { ch: 's', dx: '-20px', dy: '-70px', rot: '-9deg', bg: 'linear-gradient(135deg, #4b7bb0, #254b7a)', delay: '0.41s' },
-  { ch: 's', dx: '15px', dy: '68px', rot: '10deg', bg: 'linear-gradient(135deg, #2e5686, #142f55)', delay: '0.54s' },
-  { ch: 'e', dx: '35px', dy: '-60px', rot: '-12deg', bg: 'linear-gradient(135deg, #3b6999, #1b3b66)', delay: '0.67s' },
-  { ch: 'r', dx: '60px', dy: '55px', rot: '8deg', bg: 'linear-gradient(135deg, #274a78, #0f294d)', delay: '0.80s' },
-  { ch: 'a', dx: '80px', dy: '-52px', rot: '-10deg', bg: 'linear-gradient(135deg, #4574a8, #214570)', delay: '0.93s' },
-  { ch: 'X', dx: '110px', dy: '50px', rot: '15deg', bg: 'linear-gradient(135deg, #c81e1e, #8a0202)', delay: '1.06s' },
-];
-
 export const LandingPage: React.FC<LandingPageProps> = ({
   lang,
   bestEfficiencyPct,
@@ -94,37 +83,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="hero-content">
           <span className="hero-eyebrow">{t.heroEyebrow}</span>
 
-          {/* Kinetic Fabric-Cut & Swatch-Assembly "TesseraX" Stage */}
-          <div className="fabric-hero-stage">
+          {/* Seamless Frameless 3D Fabric-Sculpted "TesseraX" Hero (blended directly into background!) */}
+          <div className="fabric-hero-seamless">
             <img
               src="/tesserax_fabric_hero.jpg"
               alt="TesseraX — chữ được tạo hình từ những tấm vải dệt may"
-              className="fabric-hero-img"
+              className="fabric-hero-img-seamless"
             />
-
-            {/* Seamless infinite loop: Laser Cut Line & Flying Denim Swatches assembling "TesseraX" */}
-            <div className="fabric-assembly-overlay" aria-hidden="true">
-              <div className="laser-cut-beam" />
-              <div className="fabric-letter-row">
-                {FABRIC_LETTERS.map((item, idx) => (
-                  <span
-                    key={idx}
-                    className="fabric-swatch-letter"
-                    style={
-                      {
-                        '--dx': item.dx,
-                        '--dy': item.dy,
-                        '--rot': item.rot,
-                        background: item.bg,
-                        animationDelay: item.delay,
-                      } as React.CSSProperties
-                    }
-                  >
-                    {item.ch}
-                  </span>
-                ))}
-              </div>
-            </div>
+            <div className="laser-cut-beam" aria-hidden="true" />
           </div>
 
           <h1 className="hero-headline">

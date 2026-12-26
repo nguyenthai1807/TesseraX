@@ -270,16 +270,37 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
     };
   }, [activeTab, directionMode, verification]);
 
-  // Welcome greeting shortly after page load
+  // Welcome greeting shortly after page load + auto-dismiss gracefully if user doesn't interact or scrolls down
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    const showTimer = window.setTimeout(() => {
       if (!open && !welcomeDismissed) {
         setShowWelcome(true);
         setPose('greeting');
       }
     }, 1800);
-    return () => window.clearTimeout(timer);
+    return () => window.clearTimeout(showTimer);
   }, [open, welcomeDismissed]);
+
+  useEffect(() => {
+    if (!showWelcome || open) return;
+    const autoCloseTimer = window.setTimeout(() => {
+      setShowWelcome(false);
+      setWelcomeDismissed(true);
+      setPose('walking');
+    }, 8500);
+    const onScrollDismiss = () => {
+      if (window.scrollY > 260) {
+        setShowWelcome(false);
+        setWelcomeDismissed(true);
+        setPose('walking');
+      }
+    };
+    window.addEventListener('scroll', onScrollDismiss, { passive: true });
+    return () => {
+      window.clearTimeout(autoCloseTimer);
+      window.removeEventListener('scroll', onScrollDismiss);
+    };
+  }, [showWelcome, open]);
 
   // Continuous 60fps requestAnimationFrame physics loop for Tessy
   useEffect(() => {
