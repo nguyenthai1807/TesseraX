@@ -7,37 +7,40 @@ interface TrustShowcaseProps {
   lang: Lang;
 }
 
+const NOTICES_URL = 'https://github.com/nguyenthai1807/TesseraX/blob/main/THIRD_PARTY_NOTICES.md';
+
 export const TrustShowcase: React.FC<TrustShowcaseProps> = ({ lang }) => {
   const L = pick(lang);
 
   const pillars = [
     {
-      title: L('Mẫu rập ở lại máy bạn', 'Patterns stay with you'),
+      title: L('Bảo vệ dữ liệu cá nhân & mẫu rập', 'Personal data & pattern privacy'),
       desc: L(
-        'Tệp rập và số lượng đơn hàng chỉ xử lý trong phiên làm việc riêng của bạn rồi tự xóa khi đóng trang.',
-        'Order counts and pattern files run inside your isolated session and clear when you close the page.'
+        'Tệp rập và số liệu đơn hàng chỉ xử lý trong phiên làm việc riêng của bạn hoặc ngay trên máy tính xưởng, tự xóa khi đóng phiên và không chia sẻ chéo.',
+        'Order files and garment patterns run only inside your isolated session or locally on desktop, clear on close, and are never shared across accounts.'
       ),
     },
     {
-      title: L('Tự kiểm tra từng milimét', 'Checked down to 0.01 mm'),
+      title: L('Minh bạch AI (gắn nhãn & thông báo)', 'Transparent AI (labelled & disclosed)'),
       desc: L(
-        'Mỗi sơ đồ đều được đối chiếu mép vải, chiều canh sợi và đủ số mảnh trước khi xuất tệp cắt.',
-        'Every marker is checked against fabric edges, grain direction, and exact piece counts before export.'
+        'Trợ lý Tessy luôn gắn nhãn AI rõ ràng kèm thông báo có thể mắc sai sót. Kỹ sư rập vẫn là người kiểm tra và chốt bản cắt cuối cùng.',
+        'Tessy is always labelled as an AI assistant with a clear mistake notice. Pattern engineers review and approve every final cutting sheet.'
       ),
     },
     {
-      title: L('Đề xuất, không khóa tay', 'Suggests, never locks you in'),
+      title: L('An toàn & không thiên lệch', 'Safe & unbiased'),
       desc: L(
-        'TesseraX gợi ý sẵn các phương án tiết kiệm vải. Người làm rập vẫn tự kéo, khóa mảnh và chốt bản cuối.',
-        'TesseraX suggests fabric-saving plans while your pattern maker drags, locks pieces, and approves the final cut.'
+        'Thuật toán xếp vải chỉ dựa trên hình học thực tế, kiểm tra chồng lấn 0,01 mm và không thiên vị theo cỡ S, M, L, XL hay khách hàng. Trợ lý không đọc dữ liệu tài khoản khác.',
+        'Nesting relies purely on exact 0.01 mm geometry with no bias toward any garment size or client, and the assistant never accesses other accounts.'
       ),
     },
     {
-      title: L('Trợ lý AI nói rõ giới hạn', 'AI with clear limits'),
+      title: L('Tuân thủ giấy phép bên thứ ba', 'Third-party license compliance'),
       desc: L(
-        'Tessy được gắn nhãn AI, có thể mắc sai sót và không đọc được dữ liệu từ tài khoản khác.',
-        'Tessy is labelled as an AI assistant, can make mistakes, and cannot read data from any other account.'
+        'Mã nguồn TesseraX phát hành theo giấy phép MIT. Toàn bộ thư viện nguồn mở và phông chữ (React, Vite, FastAPI, Clipper2, Raleway, Roboto) đều ghi rõ trong ',
+        'TesseraX is released under the MIT License. All open-source libraries and fonts (React, Vite, FastAPI, Clipper2, Raleway, Roboto) are listed in '
       ),
+      linkText: 'THIRD_PARTY_NOTICES.md',
     },
   ];
 
@@ -47,7 +50,7 @@ export const TrustShowcase: React.FC<TrustShowcaseProps> = ({ lang }) => {
         <div className="trust-left">
           <div className="trust-eyebrow">
             <span className="trust-dot" aria-hidden="true" />
-            <span>{L('07 · RIÊNG TƯ TỪ THIẾT KẾ', '07 · PRIVACY BY DESIGN')}</span>
+            <span>{L('07 · AI CÓ TRÁCH NHIỆM & TUÂN THỦ', '07 · RESPONSIBLE AI & COMPLIANCE')}</span>
           </div>
           <h2 className="trust-headline">
             {L(
@@ -57,8 +60,8 @@ export const TrustShowcase: React.FC<TrustShowcaseProps> = ({ lang }) => {
           </h2>
           <p className="trust-lead">
             {L(
-              'Phần mềm cho xưởng may phải giữ kín mẫu thiết kế của xưởng. Đây là nguyên tắc cố định của TesseraX.',
-              'Software for garment factories must protect your designs. This is a fixed rule in TesseraX.'
+              'Bảo vệ dữ liệu xưởng may, minh bạch giới hạn AI và tuân thủ đầy đủ giấy phép nguồn mở là nguyên tắc cố định của TesseraX.',
+              'Protecting factory data, stating AI limits clearly, and honouring open-source licenses are fixed rules in TesseraX.'
             )}
           </p>
           <div className="trust-badge-mark" aria-hidden="true">
@@ -73,7 +76,20 @@ export const TrustShowcase: React.FC<TrustShowcaseProps> = ({ lang }) => {
                 <span />
               </div>
               <h3>{item.title}</h3>
-              <p>{item.desc}</p>
+              <p>
+                {item.desc}
+                {item.linkText && (
+                  <a
+                    href={NOTICES_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="trust-inline-link"
+                  >
+                    {item.linkText}
+                  </a>
+                )}
+                {item.linkText ? '.' : ''}
+              </p>
             </article>
           ))}
         </div>

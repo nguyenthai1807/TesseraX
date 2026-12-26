@@ -4267,3 +4267,46 @@ progress + progress::-webkit-progress-value {
   opacity: 0.65;
   cursor: not-allowed;
 }
+
+
+/* Responsible AI badge, inline notice & third-party license link */
+.tessy-ai-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  background: rgba(16, 185, 129, 0.16);
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+[data-theme="dark"] .tessy-ai-tag {
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.38);
+}
+
+.tessy-ai-note {
+  margin: 10px 0 0 !important;
+  padding-top: 8px;
+  border-top: 1px solid var(--line, rgba(15, 39, 77, 0.1));
+  font-size: 11.5px !important;
+  line-height: 1.42 !important;
+  color: var(--ink-3) !important;
+}
+
+.trust-inline-link {
+  color: #34d399;
+  font-family: var(--mono, ui-monospace, Consolas, monospace);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.trust-inline-link:hover {
+  color: #6ee7b7;
+}

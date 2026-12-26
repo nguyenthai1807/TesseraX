@@ -395,6 +395,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
                       ? say(lang, latestEvent.title)
                       : L('Tessy sẵn sàng', 'Tessy ready')}
                 </strong>
+                <span className="tessy-ai-tag">{'AI'}</span>
               </div>
 
               <div className="tessy-status-controls">
@@ -480,6 +481,12 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
                     {say(lang, latestEvent.actionLabel)}
                   </button>
                 )}
+                <p className="tessy-ai-note">
+                  {L(
+                    'Tessy là trợ lý AI và có thể mắc sai sót. Hãy kiểm tra lại sơ đồ trước khi cắt.',
+                    'Tessy is an AI assistant and can make mistakes. Please verify layouts before cutting.'
+                  )}
+                </p>
               </div>
             )}
           </div>
