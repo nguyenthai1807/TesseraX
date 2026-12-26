@@ -13,9 +13,30 @@
 
 **TesseraX** solves fixed-sheet 2D irregular garment marker making (`6000 × 1500 mm`, free continuous rotation `[0, 2π)`, no mirroring, exact kerf `g ≥ 1.0 mm`, double-precision tolerance `ε = 10⁻⁶ mm`, `≤ 120 s/file`) — maximizing complete garment sets `n` while guaranteeing **100% exact `float64` geometric validity**.
 
-[30-Second Overview](#30-second-overview) &bull; [Benchmark Results](#benchmark-results-000999) &bull; [How It Works](#how-tesserax-works) &bull; [Quick Start](#quick-start) &bull; [Web CAD Guide](#tesserax-web-cad--user-guide) &bull; [License](#license)
+[Final Round](#final-round-cutting-plan--marker-making) &bull; [30-Second Overview](#30-second-overview) &bull; [Benchmark Results](#benchmark-results-000999) &bull; [How It Works](#how-tesserax-works) &bull; [Quick Start](#quick-start) &bull; [Web CAD Guide](#tesserax-web-cad--user-guide) &bull; [License](#license)
 
 </div>
+
+---
+
+## Final Round: Cutting Plan + Marker Making
+
+The final round is a different problem: fulfil a whole order (sizes, plies, spreads) with the least fabric, with pieces turned only by `0°` or `180°`. It is solved by **TesseraX Sparrow-NFP v2** in [`cutting-plan-solver/`](./cutting-plan-solver/), which the web app uses.
+
+| Dataset | Best utilization (%) | Dataset | Best utilization (%) |
+| :--- | :---: | :--- | :---: |
+| dev3-105-pcs | 95.15 | 232161 | 88.74 |
+| Z80252 | 91.69 | PPJ-QJM-002-100CT | 88.74 |
+| IN51 | 91.18 | V3207-BLUE | 87.98 |
+| 282626 | 91.11 | 228 | 87.62 |
+| 44720 | 90.81 | 9968 | 85.91 |
+| 54304 | 89.89 | **Overall (11 orders)** | **89.34** |
+
+Free `180°` mode, 300 s per run, best valid result of one or more runs. Method and measurements: [`BAO_CAO_GIAI_DOAN_3.md`](./cutting-plan-solver/BAO_CAO_GIAI_DOAN_3.md).
+
+**Qualifying vs. final solver.** On the same 11 final orders the qualifying solver (`solver.cpp`) reaches `83.69%` and Sparrow-NFP v2 `87.35%` (45 s, 4 threads, mean of 3 seeds). The qualifying solver has no `0°/180°` restriction, so its layouts are not valid under the final rules. Do not compare the `81.52%` below with these numbers: it belongs to the qualifying problem. The qualifying solvers and their 1,000 results are kept for this comparison.
+
+> Everything below describes the **qualifying round**.
 
 ---
 
@@ -130,14 +151,16 @@ Open **`http://127.0.0.1:8080`** in your browser (to use a custom port: `PORT=80
 
 ```text
 TesseraX/
-├── solver.cpp                       # Flagship TesseraX v35 (Sub-strip + Sparrow Ratchet + Continuous Rotation)
-├── engine/                          # Latest production C++17 solver engines
+├── cutting-plan-solver/             # Final round: Sparrow-NFP v2, tests, reports, best results
+├── solver.cpp                       # Qualifying round: TesseraX v35 (Sub-strip + Sparrow Ratchet + Continuous Rotation)
+├── engine/                          # Qualifying round: other C++17 solver engines
 │   ├── solver_v29x.cpp              # v29x Sub-strip + stall-based early stop
 │   ├── solver_v30.cpp               # v30 Relay-Ratchet multi-thread solver
 │   ├── v15_fast/                    # v15 Exact-NFP fast engine (8.4s avg runtime)
 │   └── nfp_core/                    # Clipper2 Minkowski NFP & n+1 core_solver (CMake)
 ├── src/
-│   └── checker.py                   # Independent IEEE-754 float64 geometric verifier (ε = 1e-6 mm)
+│   ├── api.py, cutting_plan.py      # Web backend of the final round and its fallback solver
+│   └── checker.py                   # Qualifying round: independent IEEE-754 float64 geometric verifier (ε = 1e-6 mm)
 ├── web/                             # TesseraX Web CAD Demo (FastAPI + Interactive SVG Inspector)
 │   ├── server.py
 │   ├── requirements.txt
@@ -145,6 +168,7 @@ TesseraX/
 ├── results/
 │   └── results_000_999.csv          # Unified benchmark metrics for all 1,000 datasets (000–999)
 ├── outputs/
+│   ├── v101final_*                  # Sample plans served by /api/final (earlier final-round solver)
 │   └── 000_999/                     # Full 1,000/1,000 verified JSON marker solutions (set_000000..set_000999.json)
 ├── docs/
 │   └── research_notes.md            # Literature review & mathematical problem formulation

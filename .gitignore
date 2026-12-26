@@ -20,6 +20,8 @@ __pycache__/
 
 # Local data & temporary files
 _train_data/
+outputs/marker_cache/
+outputs/best_plan_ratios.json
 tmp_*
 .DS_Store
 Thumbs.db

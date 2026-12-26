@@ -7,9 +7,9 @@ Lõi C++20 kiểu Sparrow, lập kế hoạch bằng OR-Tools, validator độc 
 | Thư mục | Trạng thái |
 |---|---|
 | `solver/` | **Bản dùng cho web (v2)**; 42/42 ca stress, 15/15 test API. Web app gọi `solver/api.py` |
-| `phase3_wip/` | Các thử nghiệm Giai đoạn 3 (toán tử, mô hình đảo, Major-First). **Không biến thể nào tăng rõ hơn sai số đo, nên không gộp** |
+| `symmetry_wip/` | Thử nghiệm đối xứng tâm 180°, chạy sau bản chốt. Chưa nối vào API và web, xem README trong thư mục |
 | `scripts/`, `data_stress/` | bộ test, benchmark, ablation |
-| `BAO_CAO_GIAI_DOAN_1.md`, `BAO_CAO_GIAI_DOAN_2.md`, `DATASET_AUDIT_REPORT.md` | báo cáo |
+| `BAO_CAO_GIAI_DOAN_1.md` đến `BAO_CAO_GIAI_DOAN_3.md`, `DATASET_AUDIT_REPORT.md` | báo cáo |
 
 ## Cài đặt (Windows)
 
@@ -27,27 +27,6 @@ Không có Visual Studio thì dùng MinGW g++ trong `solver/core`. **Bắt buộ
 ```powershell
 g++ -std=c++20 -O3 -mavx2 -mbmi -mbmi2 -mfma -Wa,-muse-unaligned-vector-move -DNOMINMAX -pthread nest.cpp -o nest.exe
 ```
-
-## Chạy ablation trên hai máy
-
-Hai máy khác CPU thì hiệu suất khác nhau, nên **mỗi máy phải đo mốc của chính nó** và chỉ so các biến thể trong cùng một máy. Không gộp số thô của hai máy.
-Mỗi biến thể: 7 bộ × 3 hạt giống × 45 giây, một bộ một lúc với toàn bộ luồng, khoảng 16 phút.
-
-**Máy 1** đo nhóm `a_operators`. **Máy 2** đo nhóm `b_islands`:
-
-```powershell
-# thử nhanh 15 giây trước để chắc máy đã cài đủ
-$env:PYTHONIOENCODING="utf-8"; $env:ABLATION_STORE="results/ablation_may2.json"
-python scripts/ablation.py run thu --dir phase3_wip/b_islands --time 15 --seeds 1 --env HALVE=1 ISL=1 CHASE=1
-# mốc và các biến thể
-python scripts/ablation.py run m1 --dir phase3_wip/b_islands --time 45 --env HALVE=1
-python scripts/ablation.py run m1+chase --dir phase3_wip/b_islands --time 45 --env HALVE=1 CHASE=1
-python scripts/ablation.py run m1+islands --dir phase3_wip/b_islands --time 45 --env HALVE=1 ISL=1
-python scripts/ablation.py run m1+islands+chase --dir phase3_wip/b_islands --time 45 --env HALVE=1 ISL=1 CHASE=1
-python scripts/ablation.py show m1 m1+chase m1+islands m1+islands+chase
-```
-
-Xong thì commit `results/ablation_may2.json`.
 
 ## Ablation máy 1 (đủ 105/105 lượt, mọi sơ đồ hợp lệ)
 
@@ -68,3 +47,4 @@ Tỷ lệ cỡ cố định, 45 giây, 16 luồng, trung bình 3 hạt giống (
 - `m1`: siết sai số nở, hạ khe, chia đôi trọng số GLS. `ruin`: Ruin & Recreate. `xswap`: hoán đổi khác cỡ. `strips`: ép dải dài sát biên.
 - **Chưa biến thể nào tăng rõ hơn sai số đo**, nên chưa biến thể nào qua cổng ablation.
 - Vài phút đầu của `m1+strips` máy có biên dịch code ở mức ưu tiên thấp, số có thể lệch nhẹ.
+- Mã của các biến thể này (`phase3_wip/`) đã được gỡ khỏi cây thư mục; xem lại ở commit `f43b440`.
