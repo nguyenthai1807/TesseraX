@@ -1,4 +1,6 @@
 import React, { useEffect, useRef } from 'react';
+import type { Lang } from '../types/cutting';
+import { pick } from '../i18n/text';
 
 interface Pt {
   x: number;
@@ -188,7 +190,8 @@ function easeInOutQuart(t: number): number {
   return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
 }
 
-export const FabricCutHero: React.FC = () => {
+export const FabricCutHero: React.FC<{ lang: Lang }> = ({ lang }) => {
+  const L = pick(lang);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -403,7 +406,7 @@ export const FabricCutHero: React.FC = () => {
       <canvas
         ref={canvasRef}
         className="fabric-cut-hero-canvas"
-        aria-label="TesseraX — hiệu ứng cắt lát vải ngẫu nhiên và tự hồi phục"
+        aria-label={L('TesseraX — hiệu ứng cắt lát vải ngẫu nhiên và tự hồi phục', 'TesseraX — fabric is sliced at random and joins back together')}
       />
     </div>
   );

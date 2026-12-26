@@ -1,3 +1,4 @@
+import { num, type LocalText } from '../i18n/text';
 import type {
   DirectionMode,
   InputDataset,
@@ -332,7 +333,7 @@ export function verifyOutput(
 ): VerificationReport {
   const errors: VerificationIssue[] = [];
   const warnings: VerificationIssue[] = [];
-  const missingSetDetails: string[] = [];
+  const missingSetDetails: LocalText[] = [];
 
   const pieceMap = new Map<string, PieceDef>();
   const piecesBySize = new Map<string, PieceDef[]>();
@@ -356,7 +357,10 @@ export function verifyOutput(
         severity: 'error',
         code: 'DUP_MARKER',
         marker_id: m.marker_id,
-        message: `Trùng marker_id #${m.marker_id}`,
+        message: {
+            vi: `Trùng marker_id #${m.marker_id}`,
+            en: `Duplicate marker_id #${m.marker_id}`,
+          },
       });
     }
     markerMap.set(m.marker_id, m.spreads);
@@ -367,7 +371,10 @@ export function verifyOutput(
           severity: 'error',
           code: 'INVALID_SPREAD',
           marker_id: m.marker_id,
-          message: `Sơ đồ #${m.marker_id} có số lớp không hợp lệ (${s})`,
+          message: {
+            vi: `Sơ đồ #${m.marker_id} có số lớp không hợp lệ (${s})`,
+            en: `Marker #${m.marker_id} has an invalid number of layers (${s})`,
+          },
         });
       }
       if (constraints.maxLayers != null && s > constraints.maxLayers) {
@@ -376,7 +383,10 @@ export function verifyOutput(
           severity: 'error',
           code: 'EXCEED_MAX_LAYERS',
           marker_id: m.marker_id,
-          message: `Sơ đồ #${m.marker_id} có bàn trải ${s} lớp vượt giới hạn ${constraints.maxLayers} lớp`,
+          message: {
+            vi: `Sơ đồ #${m.marker_id} có bàn trải ${s} lớp vượt giới hạn ${constraints.maxLayers} lớp`,
+            en: `Marker #${m.marker_id} has a spread of ${s} layers, above the limit of ${constraints.maxLayers}`,
+          },
         });
       }
     }
@@ -416,7 +426,10 @@ export function verifyOutput(
           severity: 'error',
           code: 'UNKNOWN_PIECE',
           marker_id: m.marker_id,
-          message: `Chi tiết ${pl.piece_id} (size ${pl.size}) không tồn tại trong file đầu vào`,
+          message: {
+            vi: `Chi tiết ${pl.piece_id} (cỡ ${pl.size}) không tồn tại trong file đầu vào`,
+            en: `Piece ${pl.piece_id} (size ${pl.size}) is not in the input file`,
+          },
         });
         continue;
       }
@@ -428,7 +441,10 @@ export function verifyOutput(
           severity: 'error',
           code: 'OUT_OF_BOUNDS',
           marker_id: m.marker_id,
-          message: `Sơ đồ #${m.marker_id}: ${pl.piece_id} (${pl.size}) vượt biên khổ vải [0..${dataset.W} mm]`,
+          message: {
+            vi: `Sơ đồ #${m.marker_id}: ${pl.piece_id} (${pl.size}) vượt biên khổ vải [0..${dataset.W} mm]`,
+            en: `Marker #${m.marker_id}: ${pl.piece_id} (${pl.size}) is outside the fabric width [0..${dataset.W} mm]`,
+          },
         });
       }
 
@@ -440,7 +456,10 @@ export function verifyOutput(
           severity: 'error',
           code: 'SHAPE_OR_ANGLE',
           marker_id: m.marker_id,
-          message: `Sơ đồ #${m.marker_id}: ${pl.piece_id} (${pl.size}) bị lật, méo hình hoặc xoay khác 0°/180°`,
+          message: {
+            vi: `Sơ đồ #${m.marker_id}: ${pl.piece_id} (${pl.size}) bị lật, méo hình hoặc xoay khác 0°/180°`,
+            en: `Marker #${m.marker_id}: ${pl.piece_id} (${pl.size}) is mirrored, distorted or not at 0°/180°`,
+          },
         });
       } else {
         if (constraints.directionMode === 'one_way_all' && rotInfo.rotation !== 0) {
@@ -449,7 +468,10 @@ export function verifyOutput(
             severity: 'error',
             code: 'DIRECTION_ALL_ONE_WAY',
             marker_id: m.marker_id,
-            message: `Sơ đồ #${m.marker_id}: chế độ "Tất cả 1 chiều" nhưng ${pl.piece_id} đang xoay 180°`,
+            message: {
+            vi: `Sơ đồ #${m.marker_id}: chế độ "Tất cả 1 chiều" nhưng ${pl.piece_id} đang xoay 180°`,
+            en: `Marker #${m.marker_id}: the mode is "All One-Way" but ${pl.piece_id} is rotated by 180°`,
+          },
           });
         }
         const entry = setsInMarker.get(pl.set_id) ?? {
@@ -470,7 +492,10 @@ export function verifyOutput(
         severity: 'error',
         code: 'EXCEED_TABLE_LENGTH',
         marker_id: m.marker_id,
-        message: `Sơ đồ #${m.marker_id} dài ${(maxX / 1000).toFixed(3)} m vượt bàn cắt ${(constraints.maxMarkerLengthMm / 1000).toFixed(3)} m`,
+        message: {
+            vi: `Sơ đồ #${m.marker_id} dài ${num('vi', maxX / 1000, 3)} m vượt bàn cắt ${num('vi', constraints.maxMarkerLengthMm / 1000, 3)} m`,
+            en: `Marker #${m.marker_id} is ${num('en', maxX / 1000, 3)} m long, above the table length of ${num('en', constraints.maxMarkerLengthMm / 1000, 3)} m`,
+          },
       });
     }
 
@@ -481,7 +506,10 @@ export function verifyOutput(
         severity: 'error',
         code: 'EXCEED_MAX_SETS',
         marker_id: m.marker_id,
-        message: `Sơ đồ #${m.marker_id} có ${setsInMarker.size} bộ vượt giới hạn ${constraints.maxSetsPerMarker} bộ`,
+        message: {
+            vi: `Sơ đồ #${m.marker_id} có ${setsInMarker.size} bộ vượt giới hạn ${constraints.maxSetsPerMarker} bộ`,
+            en: `Marker #${m.marker_id} has ${setsInMarker.size} sets, above the limit of ${constraints.maxSetsPerMarker}`,
+          },
       });
     }
 
@@ -493,7 +521,10 @@ export function verifyOutput(
           severity: 'error',
           code: 'DIRECTION_PER_SET',
           marker_id: m.marker_id,
-          message: `Sơ đồ #${m.marker_id}, bộ #${setId} (${info.size}) có chi tiết trộn cả 0° và 180°`,
+          message: {
+            vi: `Sơ đồ #${m.marker_id}, bộ #${setId} (${info.size}) có chi tiết trộn cả 0° và 180°`,
+            en: `Marker #${m.marker_id}, set #${setId} (${info.size}) mixes pieces at 0° and 180°`,
+          },
         });
       }
       const requiredPieces = piecesBySize.get(info.size) ?? [];
@@ -502,7 +533,10 @@ export function verifyOutput(
         const got = info.counts.get(req.id) ?? 0;
         if (got !== req.quantity) {
           setComplete = false;
-          const msg = `Sơ đồ #${m.marker_id} · Bộ #${setId} (${info.size}): chi tiết ${req.id} cần ${req.quantity}, hiện có ${got}`;
+          const msg = {
+            vi: `Sơ đồ #${m.marker_id} · Bộ #${setId} (${info.size}): chi tiết ${req.id} cần ${req.quantity}, hiện có ${got}`,
+            en: `Marker #${m.marker_id} · Set #${setId} (${info.size}): piece ${req.id} needs ${req.quantity}, found ${got}`,
+          };
           missingSetDetails.push(msg);
           errors.push({
             severity: 'error',
@@ -527,7 +561,10 @@ export function verifyOutput(
               severity: 'error',
               code: 'OVERLAP',
               marker_id: m.marker_id,
-              message: `Sơ đồ #${m.marker_id}: ${pls[i].piece_id} (bộ ${pls[i].set_id}) chồng lấn ${pls[j].piece_id} (bộ ${pls[j].set_id}) > 0,01 mm`,
+              message: {
+            vi: `Sơ đồ #${m.marker_id}: ${pls[i].piece_id} (bộ ${pls[i].set_id}) chồng lấn ${pls[j].piece_id} (bộ ${pls[j].set_id}) > 0,01 mm`,
+            en: `Marker #${m.marker_id}: ${pls[i].piece_id} (set ${pls[i].set_id}) overlaps ${pls[j].piece_id} (set ${pls[j].set_id}) by more than 0.01 mm`,
+          },
             });
           }
         }
@@ -547,7 +584,10 @@ export function verifyOutput(
       errors.push({
         severity: 'error',
         code: 'ORDER_MISMATCH',
-        message: `Cỡ ${sz}: đơn hàng yêu cầu ${expected}, kế hoạch cắt ra ${actual} (lệch ${actual - expected})`,
+        message: {
+            vi: `Cỡ ${sz}: đơn hàng yêu cầu ${expected}, kế hoạch cắt ra ${actual} (lệch ${actual - expected})`,
+            en: `Size ${sz}: the order needs ${expected}, the plan cuts ${actual} (difference ${actual - expected})`,
+          },
       });
     }
   }

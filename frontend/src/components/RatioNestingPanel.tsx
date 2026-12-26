@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { InputDataset, Lang, MarkerSummary, PlanConstraints } from '../types/cutting';
 import { DICT } from '../i18n/translations';
+import { num, pick } from '../i18n/text';
 import { suggestSizeRatio } from '../engine/cuttingPlan';
 import { packMarkerInWorker } from '../services/engineWorker';
 import { SIZE_FILL, SIZE_STROKE } from './CadViewer';
@@ -19,10 +20,11 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
   onInspectRatioMarker,
 }) => {
   const t = DICT[lang];
+  const L = pick(lang);
   const [ratio, setRatio] = useState<Record<string, number>>({ S: 2, M: 1, L: 1, XL: 1 });
   const [result, setResult] = useState<MarkerSummary | null>(null);
   const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const jobRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => jobRef.current?.abort(), [dataset]);
@@ -65,7 +67,7 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
     const job = new AbortController();
     jobRef.current = job;
     setRunning(true);
-    setError(null);
+    setError(false);
     setResult(null);
     try {
       const mk = await packMarkerInWorker(
@@ -77,7 +79,10 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
       );
       setResult(mk);
     } catch (err) {
-      if (!job.signal.aborted) setError(err instanceof Error ? err.message : String(err));
+      if (!job.signal.aborted) {
+        console.error(err);
+        setError(true);
+      }
     } finally {
       if (jobRef.current === job) setRunning(false);
     }
@@ -116,7 +121,7 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
                   className="stepper-btn"
                   disabled={val <= 0}
                   onClick={() => stepSize(sz, -1)}
-                  aria-label={`Giảm cỡ ${sz}`}
+                  aria-label={L(`Giảm cỡ ${sz}`, `Decrease size ${sz}`)}
                 >
                   −
                 </button>
@@ -126,7 +131,7 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
                   className="stepper-btn"
                   disabled={val >= 20}
                   onClick={() => stepSize(sz, 1)}
-                  aria-label={`Tăng cỡ ${sz}`}
+                  aria-label={L(`Tăng cỡ ${sz}`, `Increase size ${sz}`)}
                 >
                   +
                 </button>
@@ -161,20 +166,20 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
         </div>
       )}
 
-      {error && <p role="alert" style={{ marginTop: 12, color: 'var(--fail)' }}>{error}</p>}
+      {error && <p role="alert" style={{ marginTop: 12, color: 'var(--fail)' }}>{L('Không giác được sơ đồ. Vui lòng kiểm tra dữ liệu và số bộ rồi thử lại.', 'The marker could not be nested. Please check the data and set counts, then try again.')}</p>}
 
       {result && (
         <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
           <div className="grid-4" style={{ marginBottom: 14 }}>
             <div className="metric-tile">
               <div className="metric-tile-label">{lang === 'vi' ? 'Chiều dài sơ đồ (từ x = 0)' : 'Length from x = 0'}</div>
-              <div className="metric-tile-val">{result.lengthM.toFixed(3)} m</div>
-              <div className="metric-tile-sub">{result.lengthMm.toFixed(1)} mm</div>
+              <div className="metric-tile-val">{num(lang, result.lengthM, 3)} m</div>
+              <div className="metric-tile-sub">{num(lang, result.lengthMm, 1)} mm</div>
             </div>
             <div className="metric-tile">
               <div className="metric-tile-label">{lang === 'vi' ? 'Hiệu suất giác sơ đồ' : 'Marker efficiency'}</div>
               <div className="metric-tile-val" style={{ color: 'var(--pass)' }}>
-                {result.efficiencyPct.toFixed(2)}%
+                {num(lang, result.efficiencyPct, 2)}%
               </div>
               <div className="metric-tile-sub">{lang === 'vi' ? 'Khổ vải W' : 'Width W'} = {dataset.W} mm</div>
             </div>
@@ -198,7 +203,7 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
           <div className="ratio-preview-box">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, fontSize: 12, color: 'var(--ink-2)' }}>
               <strong>{lang === 'vi' ? 'Xem trước sơ đồ trực tiếp' : 'Live marker preview'}</strong>
-              <span>x = 0 → {result.lengthM.toFixed(3)} m · W = {dataset.W} mm</span>
+              <span>x = 0 → {num(lang, result.lengthM, 3)} m · W = {dataset.W} mm</span>
             </div>
             <svg
               viewBox={`-20 -20 ${Math.max(400, result.lengthMm + 60)} ${dataset.W + 40}`}

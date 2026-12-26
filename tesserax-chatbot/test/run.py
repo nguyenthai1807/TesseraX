@@ -16,17 +16,20 @@ def results():
     except OSError:
         return None
 
-def run(size):
+PARTS = 3  # chia bài kiểm tra cho 3 cửa sổ chạy cùng lúc
+
+def run(job):
+    size, part = job; key = f"{size}&{part}/{PARTS}"
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
-        b = subprocess.Popen([exe, "--headless=new", "--no-first-run", "--remote-debugging-port=0", f"--user-data-dir={d}", f"--window-size={size}", f"{base}?{size}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        b = subprocess.Popen([exe, "--headless=new", "--no-first-run", "--remote-debugging-port=0", f"--user-data-dir={d}", f"--window-size={size}", f"{base}?{key}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         end, r = time.time() + 20, None
         while time.time() < end and not r:
-            time.sleep(0.4); r = (results() or {}).get(size)
+            time.sleep(0.4); r = (results() or {}).get(key)
         b.terminate(); b.wait(10)
     if not r:
-        at = ((results() or {}).get("dang-chay " + size) or {}).get("at", "chưa mở được trang")
-        return 1, f"{size}: không có kết quả sau 20 giây, dừng ở: {at}"
-    return r["bad"], "\n  ".join([f"Rộng {r['width']} px: {r['total'] - r['bad']}/{r['total']} đạt", *r["fails"]])
+        at = ((results() or {}).get("dang-chay " + key) or {}).get("at", "chưa mở được trang")
+        return 1, f"{key}: không có kết quả sau 20 giây, dừng ở: {at}"
+    return r["bad"], "\n  ".join([f"Rộng {r['width']} px, phần {part}: {r['total'] - r['bad']}/{r['total']} đạt", *r["fails"]])
 
 server = subprocess.Popen([sys.executable, str(ROOT / "dev_server.py"), str(PORT)], stdout=subprocess.DEVNULL)
 try:
@@ -34,7 +37,7 @@ try:
     while results() is None and time.time() - t0 < 10:  # đợi máy chủ mở cổng rồi mới bật trình duyệt
         time.sleep(0.1)
     with ThreadPoolExecutor() as pool:
-        out = list(pool.map(run, ("1366,768", "520,844")))
+        out = list(pool.map(run, [(s, i) for s in ("1366,768", "520,844") for i in range(1, PARTS + 1)]))
 finally:
     server.terminate()
 print(*(t for _, t in out), sep="\n")

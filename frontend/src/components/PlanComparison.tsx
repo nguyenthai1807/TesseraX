@@ -1,6 +1,7 @@
 import React from 'react';
 import type { CuttingPlanOption, Lang } from '../types/cutting';
 import { DICT } from '../i18n/translations';
+import { num, pick, say } from '../i18n/text';
 import { IconAlert, IconCheck } from './Icons';
 
 interface PlanComparisonProps {
@@ -21,6 +22,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
   onOpenMarkerInCad,
 }) => {
   const t = DICT[lang];
+  const L = pick(lang);
   if (options.length === 0) return null;
 
   const selected = options.find((o) => o.id === selectedOptionId) ?? options[0];
@@ -54,14 +56,14 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <strong style={{ color: 'var(--navy)', fontFamily: 'var(--display)' }}>{lang==='vi'?opt.name.split(' · ').pop():opt.strategyLabel}</strong>
+                <strong style={{ color: 'var(--navy)', fontFamily: 'var(--display)' }}>{say(lang, opt.name).split(' · ').pop()}</strong>
                 {opt.isBest && opt.verification.valid && <span className="badge badge-best">{t.bestBadge}</span>}
               </div>
 
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-                <span className="plan-eff">{opt.metrics.overallEfficiencyPct.toFixed(2)}%</span>
+                <span className="plan-eff">{num(lang, opt.metrics.overallEfficiencyPct, 2)}%</span>
                 <span style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>
-                  {opt.metrics.totalFabricUsedM.toFixed(2)} m
+                  {num(lang, opt.metrics.totalFabricUsedM, 2)} m
                 </span>
               </div>
 
@@ -69,7 +71,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
                 <progress aria-label={t.m4} max={100} value={opt.metrics.overallEfficiencyPct}/>
                 <progress aria-label={t.m5} max={Math.max(1,...options.map(o=>o.metrics.totalFabricUsedM))} value={opt.metrics.totalFabricUsedM}/>
               </div>
-              <p style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>{lang==='vi'?opt.description:({'plan-mixed':'Combine sizes to fill gaps between larger pieces.','plan-min-markers':'Use more layers to reduce marker changes.','plan-compact':'Use shorter runs on compact tables.'}[opt.id] ?? opt.strategyLabel)}</p>
+              <p style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>{say(lang, opt.description)}</p>
 
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <span className={`badge ${opt.verification.valid ? 'badge-pass' : 'badge-fail'}`}>
@@ -77,11 +79,11 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
                 </span>
                 {worstFabricM - opt.metrics.totalFabricUsedM > 0.05 && (
                   <span className="badge badge-pass">
-                    {lang === 'vi' ? 'Tiết kiệm' : 'Saves'} +{(worstFabricM - opt.metrics.totalFabricUsedM).toFixed(2)} m
+                    {lang === 'vi' ? 'Tiết kiệm' : 'Saves'} +{num(lang, worstFabricM - opt.metrics.totalFabricUsedM, 2)} m
                   </span>
                 )}
                 <span className="badge badge-navy">
-                  {lang==='vi'?'Vải thừa':'Waste'}: {opt.metrics.totalWasteM.toFixed(2)} m
+                  {lang==='vi'?'Vải thừa':'Waste'}: {num(lang, opt.metrics.totalWasteM, 2)} m
                 </span>
               </div>
             </div>
@@ -92,13 +94,13 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
         <details><summary>{lang==='vi'?'Giới hạn áp dụng':'Applied limits'}</summary><div style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', fontSize: 'var(--fs-small)' }}>
           <strong style={{ color: 'var(--navy)' }}>{lang==='vi'?'Giá trị giới hạn đang áp dụng':'Applied constraints'}:</strong>
           <span className="badge badge-navy">
-            {lang==='vi'?'Số lớp tối đa/bàn':'Max layers'}: {pc.maxLayers} ({pc.userProvided.maxLayers ? (lang==='vi'?'Nhập tay':'Manual') : 'Auto'})
+            {lang==='vi'?'Số lớp tối đa/bàn':'Max layers'}: {pc.maxLayers} ({pc.userProvided.maxLayers ? (lang==='vi'?'Nhập tay':'Manual') : L('Tự động', 'Auto')})
           </span>
           <span className="badge badge-navy">
-            {lang==='vi'?'Số bộ tối đa/sơ đồ':'Max sets'}: {pc.maxSetsPerMarker} ({pc.userProvided.maxSetsPerMarker ? (lang==='vi'?'Nhập tay':'Manual') : 'Auto'})
+            {lang==='vi'?'Số bộ tối đa/sơ đồ':'Max sets'}: {pc.maxSetsPerMarker} ({pc.userProvided.maxSetsPerMarker ? (lang==='vi'?'Nhập tay':'Manual') : L('Tự động', 'Auto')})
           </span>
           <span className="badge badge-navy">
-            {lang==='vi'?'Chiều dài bàn cắt':'Table length'}: {(pc.maxMarkerLengthMm / 1000).toFixed(3)} m ({pc.userProvided.maxMarkerLengthMm ? (lang==='vi'?'Nhập tay':'Manual') : 'Auto'})
+            {lang==='vi'?'Chiều dài bàn cắt':'Table length'}: {num(lang, pc.maxMarkerLengthMm / 1000, 3)} m ({pc.userProvided.maxMarkerLengthMm ? (lang==='vi'?'Nhập tay':'Manual') : L('Tự động', 'Auto')})
           </span>
         </div>
       </details></section>
@@ -107,7 +109,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
       <section className="card">
         <div className="card-header">
           <h2 className="section-title">{t.metricsTitle}</h2>
-          <span className="badge badge-navy">{lang==='vi'?selected.name:selected.strategyLabel}</span>
+          <span className="badge badge-navy">{say(lang, selected.name)}</span>
         </div>
 
         <div className="grid-4">
@@ -126,7 +128,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
           <div className="metric-tile">
             <div className="metric-tile-label">{t.m3}</div>
             <div className="metric-tile-val" style={{ fontSize: 'var(--fs-lead)' }}>
-              {m.markerLengthsM.map((x) => `#${x.marker_id}:\u00a0${x.lengthM.toFixed(2)}\u00a0m`).slice(0, 3).join(' · ')}
+              {m.markerLengthsM.map((x) => `#${x.marker_id}:\u00a0${num(lang, x.lengthM, 2)}\u00a0m`).slice(0, 3).join(' · ')}
             </div>
             <div className="metric-tile-sub">{lang==='vi'?'Đo từ x = 0 đến điểm xa nhất (xem bảng dưới)':'From x = 0 to the last vertex'}</div>
           </div>
@@ -134,37 +136,37 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
           <div className="metric-tile">
             <div className="metric-tile-label">{t.m4}</div>
             <div className="metric-tile-val" style={{ color: 'var(--pass)' }}>
-              {m.overallEfficiencyPct.toFixed(2)}%
+              {num(lang, m.overallEfficiencyPct, 2)}%
             </div>
             <div className="metric-tile-sub">{lang==='vi'?'Hiệu suất chung toàn đơn hàng':'Order efficiency'}</div>
           </div>
 
           <div className="metric-tile">
             <div className="metric-tile-label">{t.m5}</div>
-            <div className="metric-tile-val">{m.totalFabricUsedM.toFixed(2)} m</div>
+            <div className="metric-tile-val">{num(lang, m.totalFabricUsedM, 2)} m</div>
             <div className="metric-tile-sub">{lang==='vi'?'Σ (chiều dài sơ đồ × số lớp)':'Σ (length × layers)'}</div>
           </div>
 
           <div className="metric-tile">
             <div className="metric-tile-label">{t.m6}</div>
-            <div className="metric-tile-val">{m.avgConsumptionMPerPc.toFixed(4)}{lang==='vi'?' m/sp':' m/pc'}</div>
+            <div className="metric-tile-val">{num(lang, m.avgConsumptionMPerPc, 4)}{lang==='vi'?' m/sp':' m/pc'}</div>
             <div className="metric-tile-sub">
-              {sizes.map((sz) => `${sz}: ${m.perSizeConsumptionMPerPc[sz].toFixed(3)}`).join(' · ')}
+              {sizes.map((sz) => `${sz}: ${num(lang, m.perSizeConsumptionMPerPc[sz], 3)}`).join(' · ')}
             </div>
           </div>
 
           <div className="metric-tile">
             <div className="metric-tile-label">{t.m7}</div>
             <div className="metric-tile-val" style={{ color: 'var(--red)' }}>
-              {m.totalWasteM.toFixed(2)} m
+              {num(lang, m.totalWasteM, 2)} m
             </div>
             <div className="metric-tile-sub">{lang==='vi'?'Phần vải ngoài chi tiết trên mọi lớp':'Unused fabric across all layers'}</div>
           </div>
 
           <div className="metric-tile">
             <div className="metric-tile-label">{t.m8}</div>
-            <div className="metric-tile-val">{m.processingTimeMin.toFixed(4)}{lang==='vi'?' phút':' min'}</div>
-            <div className="metric-tile-sub">({(m.processingTimeMin * 60).toFixed(2)}{lang==='vi'?' giây':' sec'})</div>
+            <div className="metric-tile-val">{num(lang, m.processingTimeMin, 4)}{lang==='vi'?' phút':' min'}</div>
+            <div className="metric-tile-sub">({num(lang, m.processingTimeMin * 60, 2)}{lang==='vi'?' giây':' sec'})</div>
           </div>
         </div>
 
@@ -172,7 +174,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
         <div className="formula-box" style={{ marginTop: 14 }}>
           <div><strong>{lang==='vi'?'Hiệu suất chung':'Overall efficiency'}</strong> = (Σ {lang==='vi'?'Diện tích chi tiết mọi lớp':'Piece area across layers'}) ÷ (Σ (Lᵢ × nᵢ) × W) × 100</div>
           <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ink-2)', marginTop: 4, fontFamily: 'var(--sans)' }}>
-            {lang==='en'?'Lᵢ = length from x = 0, n = layers, W = fixed width.':<>• <strong>Lᵢ</strong>: chiều dài sơ đồ thứ i (tính từ x = 0 đến max_x) · <strong>nᵢ</strong>: tổng số lớp trải của sơ đồ i · <strong>W</strong>: khổ vải cố định · Xếp hạng: (1) ít bộ lỗi hơn → (2) hiệu suất cao hơn → (3) thời gian ngắn hơn khi chênh ≤ 1 cm.</>}
+            {lang==='en'?<>• <strong>Lᵢ</strong>: length of marker i (from x = 0 to max_x) · <strong>nᵢ</strong>: total layers of marker i · <strong>W</strong>: fixed fabric width · Ranking: (1) fewer incomplete sets → (2) higher efficiency → (3) shorter time when the difference is ≤ 1 cm.</>:<>• <strong>Lᵢ</strong>: chiều dài sơ đồ thứ i (tính từ x = 0 đến max_x) · <strong>nᵢ</strong>: tổng số lớp trải của sơ đồ i · <strong>W</strong>: khổ vải cố định · Xếp hạng: (1) ít bộ lỗi hơn → (2) hiệu suất cao hơn → (3) thời gian ngắn hơn khi chênh ≤ 1 cm.</>}
           </div>
         </div>
       </section>
@@ -180,7 +182,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
       {/* Marker Breakdown Table */}
       <section className="card">
         <div className="card-header">
-          <h2 className="section-title">{lang==='vi'?'Bảng kế hoạch cắt chi tiết (Cutting Plan)':'Cutting plan'}</h2>
+          <h2 className="section-title">{lang==='vi'?'Bảng kế hoạch cắt chi tiết':'Cutting plan'}</h2>
           <span style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>
             {lang==='vi'?'Bấm ':'Click '}<strong>{lang==='vi'?'Xem & Chỉnh CAD':'Edit in CAD'}</strong> {lang==='vi'?'ở bất kỳ sơ đồ nào để mở bản vẽ chi tiết':'to inspect a marker'}
           </span>
@@ -213,9 +215,9 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
                   <td>{mk.totalSetsOnMarker}</td>
                   <td>[{mk.spreads.join(', ')}]</td>
                   <td><strong>{mk.totalLayers}</strong></td>
-                  <td>{mk.lengthM.toFixed(3)} m</td>
-                  <td><strong style={{ color: 'var(--pass)' }}>{mk.efficiencyPct.toFixed(2)}%</strong></td>
-                  <td>{(mk.lengthM * mk.totalLayers).toFixed(2)} m</td>
+                  <td>{num(lang, mk.lengthM, 3)} m</td>
+                  <td><strong style={{ color: 'var(--pass)' }}>{num(lang, mk.efficiencyPct, 2)}%</strong></td>
+                  <td>{num(lang, mk.lengthM * mk.totalLayers, 2)} m</td>
                   <td>
                     <button
                       type="button"

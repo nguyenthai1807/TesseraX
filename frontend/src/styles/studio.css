@@ -490,3 +490,23 @@ progress + progress::-webkit-progress-value {
     display: none;
   }
 }
+
+/* Demo journey steps */
+.demo-journey{display:grid;gap:10px;padding:13px 16px}
+.demo-journey-heading{display:flex;align-items:baseline;justify-content:space-between;gap:10px;color:var(--navy)}
+.demo-journey-heading span{font-size:var(--fs-small);color:var(--ink-2)}
+.demo-journey ol{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;list-style:none;margin:0;padding:0}
+.demo-journey li{min-width:0}
+.demo-journey li button{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:38px;padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:#f8fafc;color:var(--ink-2);font-size:var(--fs-small);font-weight:600;cursor:pointer}
+.demo-journey li.current button{border-color:var(--red);background:#fff5f4;color:var(--red)}
+.demo-journey li.done button{border-color:#9dcbb7;background:#ecf8f2;color:#16634b}
+.demo-journey li button:disabled{cursor:default;opacity:.65}
+.demo-journey-number{display:grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:#e2e8f0;font-variant-numeric:tabular-nums}
+.demo-journey li.current .demo-journey-number{background:var(--red);color:white}
+.demo-journey li.done .demo-journey-number{background:#197a54;color:white}
+@media(max-width:640px){.demo-journey-heading{display:grid}.demo-journey ol{grid-template-columns:repeat(5,minmax(106px,1fr));overflow-x:auto;padding-bottom:4px}.demo-journey li button{min-height:48px}}
+.upload-error-help{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;padding:8px 10px;border:1px solid #f5c2c0;border-radius:7px;background:var(--fail-soft);color:var(--fail);font-size:var(--fs-small)}
+.cad-extra-stats{background:white;padding:8px 16px;border-top:1px solid var(--line)}
+.cad-extra-stats summary{margin:0;font-size:var(--fs-small)}
+.cad-extra-stats .badge{display:inline-flex;margin:8px 6px 0 0}
+.impact-assumptions{margin:16px 0 0;color:var(--ink-2);font-size:var(--fs-small);line-height:1.5}

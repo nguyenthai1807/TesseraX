@@ -1,3 +1,4 @@
+import type { LocalText } from '../i18n/text';
 import type {
   CuttingPlanOption,
   EightMetrics,
@@ -590,36 +591,54 @@ export function solveStrategy(
 
   const strategies: {
     id: string;
-    name: string;
+    name: LocalText;
     strategyLabel: string;
-    description: string;
+    description: LocalText;
     mode: 'mixed' | 'min_markers' | 'compact';
     maxSets: number;
     maxLayers: number;
   }[] = [
     {
       id: 'plan-mixed',
-      name: 'Phương án 1 · Phối cỡ tối ưu hiệu suất',
+      name: {
+        vi: 'Phương án 1 · Phối cỡ tối ưu hiệu suất',
+        en: 'Plan 1 · Mixed sizes for efficiency',
+      },
       strategyLabel: 'Mixed-Size High Utilization',
-      description: 'Phối hợp nhiều cỡ S/M/L/XL trên cùng sơ đồ dài để tận dụng khoảng trống lồng ghép chi tiết nhỏ vào khe chi tiết lớn.',
+      description: {
+        vi: 'Phối hợp nhiều cỡ S/M/L/XL trên cùng sơ đồ dài để tận dụng khoảng trống lồng ghép chi tiết nhỏ vào khe chi tiết lớn.',
+        en: 'Combines several S/M/L/XL sizes on a long marker, so small pieces fill the gaps between large ones.',
+      },
       mode: 'mixed',
       maxSets: Math.min(baseMaxSets, Math.max(sizes.length, 6)),
       maxLayers: defaultMaxLayers,
     },
     {
       id: 'plan-min-markers',
-      name: 'Phương án 2 · Tối ưu ít sơ đồ & bàn trải',
+      name: {
+        vi: 'Phương án 2 · Tối ưu ít sơ đồ & bàn trải',
+        en: 'Plan 2 · Fewest markers & spreads',
+      },
       strategyLabel: 'Minimum Markers & Spreads',
-      description: 'Tối đa hóa số lớp trên mỗi sơ đồ nhằm giảm số lần đổi sơ đồ và thời gian trải vải tại xưởng cắt.',
+      description: {
+        vi: 'Tối đa hóa số lớp trên mỗi sơ đồ nhằm giảm số lần đổi sơ đồ và thời gian trải vải tại xưởng cắt.',
+        en: 'Uses as many layers as possible per marker to reduce marker changes and spreading time on the cutting floor.',
+      },
       mode: 'min_markers',
       maxSets: Math.min(baseMaxSets, Math.max(sizes.length, 8)),
       maxLayers: constraints.maxLayers ?? 120,
     },
     {
       id: 'plan-compact',
-      name: 'Phương án 3 · Sơ đồ gọn & cân bằng bàn cắt',
+      name: {
+        vi: 'Phương án 3 · Sơ đồ gọn & cân bằng bàn cắt',
+        en: 'Plan 3 · Compact, balanced tables',
+      },
       strategyLabel: 'Compact Table Balance',
-      description: 'Chia cụm 2–4 bộ gọn gàng theo cặp cỡ, phù hợp bàn cắt ngắn và dễ kiểm soát sai số khi trải vải.',
+      description: {
+        vi: 'Chia cụm 2–4 bộ gọn gàng theo cặp cỡ, phù hợp bàn cắt ngắn và dễ kiểm soát sai số khi trải vải.',
+        en: 'Groups 2–4 sets by size pairs. Suits short tables and makes spreading tolerances easier to control.',
+      },
       mode: 'compact',
       maxSets: Math.max(1, Math.min(baseMaxSets, 4)),
       maxLayers: constraints.maxLayers ?? 80,

@@ -1,6 +1,12 @@
 import type { Lang } from '../types/cutting';
 
-export const LANG_OPTIONS: { code: Lang; label: string; native: string }[] = [
+/**
+ * Languages offered in the picker: only those translated on every page, in the engine messages, the report and the chat.
+ * ja, ko, zh and fr below are partial drafts. Finish them everywhere before adding them here.
+ */
+const READY: Lang[] = ['vi', 'en'];
+
+const ALL_LANGS: { code: Lang; label: string; native: string }[] = [
   { code: 'vi', label: 'VI', native: 'Tiếng Việt' },
   { code: 'en', label: 'EN', native: 'English' },
   { code: 'ja', label: 'JA', native: '日本語' },
@@ -9,7 +15,9 @@ export const LANG_OPTIONS: { code: Lang; label: string; native: string }[] = [
   { code: 'fr', label: 'FR', native: 'Français' },
 ];
 
-const VI: Record<string, string> = {
+export const LANG_OPTIONS = ALL_LANGS.filter((opt) => READY.includes(opt.code));
+
+const VI = {
   navHome: 'Giới thiệu',
   navPlan: 'Lập kế hoạch',
   navCad: 'Sơ đồ CAD',
@@ -29,7 +37,7 @@ const VI: Record<string, string> = {
   strengthsTitle: 'Thiết kế riêng cho dây chuyền sản xuất & chuỗi cung ứng may mặc hiện đại.',
   strengthsSub: 'Chi phí nguyên phụ liệu chiếm hơn 60% giá thành sản phẩm. TesseraX chuyển hóa đơn hàng đa cỡ thành kế hoạch cắt tối ưu, chính xác tuyệt đối và sẵn sàng đưa xuống chuyền.',
   workflowKicker: 'QUY TRÌNH VẬN HÀNH TRONG 30 GIÂY',
-  workflowTitle: 'Từ file rập JSON đến báo cáo Cutting Plan hoàn chỉnh.',
+  workflowTitle: 'Từ file rập JSON đến báo cáo kế hoạch cắt hoàn chỉnh.',
   uploadTitle: 'Dữ liệu đơn hàng & Bộ rập (.json)',
   uploadDrop: 'Kéo thả file JSON hoặc bấm chọn file rập mới',
   uploadSamples: 'Hoặc dùng nhanh bộ dữ liệu mẫu doanh nghiệp:',
@@ -49,7 +57,7 @@ const VI: Record<string, string> = {
   modeFreeDesc: 'Từng chi tiết xoay 0° hoặc 180°; cho phép đặt riêng từng mảnh.',
   runBtn: 'Lập kế hoạch cắt & Giác ≥ 03 phương án',
   runningBtn: 'Đang tính phương án & kiểm định...',
-  plansTitle: 'So sánh phương án Cutting Plan',
+  plansTitle: 'So sánh phương án cắt',
   bestBadge: 'Hiệu suất cao nhất',
   validBadge: 'HỢP LỆ (0 lỗi)',
   invalidBadge: 'CÓ LỖI KIỂM ĐỊNH',
@@ -75,7 +83,7 @@ const VI: Record<string, string> = {
   ratioRun: 'Giác sơ đồ theo tỷ lệ này',
   exportJson: 'Tải file JSON kết quả',
   exportSvg: 'Tải ảnh SVG sơ đồ hiện tại',
-  printReport: 'In / Xuất báo cáo Cutting Plan',
+  printReport: 'In / Xuất báo cáo kế hoạch cắt',
   checklistTitle: 'Kiểm định chất lượng tự động (8 tiêu chuẩn)',
   aiNoticeTitle: 'Minh bạch AI có trách nhiệm & An toàn dữ liệu',
   aiNoticeBody: 'Mọi sơ đồ và kế hoạch cắt được tính trực tiếp từ file JSON đầu vào bằng thuật toán hình học & tối ưu tổ hợp. Dữ liệu rập được cô lập hoàn toàn trong phiên làm việc.',
@@ -85,8 +93,11 @@ const VI: Record<string, string> = {
   botThinking: 'Tessy đang suy nghĩ...',
 };
 
-const EN: Record<string, string> = {
-  ...VI,
+export type DictKey = keyof typeof VI;
+type Dict = Record<DictKey, string>;
+
+// No fallback to Vietnamese here: a missing key must fail the build
+const EN: Dict = {
   navHome: 'Overview',
   navPlan: 'Cutting Plan',
   navCad: 'CAD Studio',
@@ -113,7 +124,7 @@ const EN: Record<string, string> = {
   fixedWidth: 'Fabric Width W (fixed)',
   orderSummary: 'Exact Order Quantities (100% match)',
   constraintsTitle: 'Production Limits (leave blank = auto-optimize)',
-  maxLayers: 'Max plies / spread',
+  maxLayers: 'Max layers / spread',
   maxSets: 'Max sets / marker',
   maxLength: 'Max table length (mm)',
   autoHint: 'Auto',
@@ -131,6 +142,14 @@ const EN: Record<string, string> = {
   validBadge: 'VALID (0 errors)',
   invalidBadge: 'VERIFICATION ERRORS',
   metricsTitle: '8 Core Cutting Performance Metrics',
+  m1: '1. Number of markers',
+  m2: '2. Number of spreads',
+  m3: '3. Length of each marker',
+  m4: '4. Marker efficiency',
+  m5: '5. Total fabric used',
+  m6: '6. Average & per-size consumption',
+  m7: '7. Fabric waste',
+  m8: '8. Processing time',
   cadTitle: 'Interactive CAD & Manual Editing',
   cadHint: 'Red dot = vertices[0] · Measured from x = 0 · Drag unlocked pieces directly',
   lockPiece: 'Lock Position',
@@ -154,7 +173,7 @@ const EN: Record<string, string> = {
   botThinking: 'Tessy is thinking...',
 };
 
-const JA: Record<string, string> = {
+const JA: Dict = {
   ...EN,
   navHome: '概要',
   navPlan: '裁断計画',
@@ -178,7 +197,7 @@ const JA: Record<string, string> = {
   botThinking: 'Tessyが考えています...',
 };
 
-const KO: Record<string, string> = {
+const KO: Dict = {
   ...EN,
   navHome: '소개',
   navPlan: '재단 계획',
@@ -202,7 +221,7 @@ const KO: Record<string, string> = {
   botThinking: 'Tessy가 생각 중입니다...',
 };
 
-const ZH: Record<string, string> = {
+const ZH: Dict = {
   ...EN,
   navHome: '产品概览',
   navPlan: '裁剪计划',
@@ -226,7 +245,7 @@ const ZH: Record<string, string> = {
   botThinking: 'Tessy 正在思考...',
 };
 
-const FR: Record<string, string> = {
+const FR: Dict = {
   ...EN,
   navHome: 'Aperçu',
   navPlan: 'Plan de coupe',
@@ -250,7 +269,7 @@ const FR: Record<string, string> = {
   botThinking: 'Tessy réfléchit...',
 };
 
-export const DICT: Record<Lang, Record<string, string>> = {
+export const DICT: Record<Lang, Dict> = {
   vi: VI,
   en: EN,
   ja: JA,

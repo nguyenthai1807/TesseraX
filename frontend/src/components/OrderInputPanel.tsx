@@ -1,20 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { DirectionMode, InputDataset, Lang, PlanConstraints, RotationDeg } from '../types/cutting';
 import { DICT } from '../i18n/translations';
+import { pick, type LocalText } from '../i18n/text';
 import { IconUpload } from './Icons';
 
 export interface SampleItem {
   id: string;
   label: string;
   file: string;
-  meta: string;
+  meta: LocalText;
 }
 
 export const OFFICIAL_SAMPLES: SampleItem[] = [
-  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: 'W=1500 · 965 sp' },
-  { id: '228', label: '228.json', file: '/samples/228.json', meta: 'W=1500 · 810 sp' },
-  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: 'W=1390 · 860 sp' },
-  { id: 'dev3-105-pcs', label: 'dev3-105-pcs.json', file: '/samples/dev3-105-pcs.json', meta: 'W=1500 · 105 sp (M)' },
+  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: { vi: 'W=1500 · 965 sp', en: 'W=1500 · 965 pcs' } },
+  { id: '228', label: '228.json', file: '/samples/228.json', meta: { vi: 'W=1500 · 810 sp', en: 'W=1500 · 810 pcs' } },
+  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: { vi: 'W=1390 · 860 sp', en: 'W=1390 · 860 pcs' } },
+  { id: 'dev3-105-pcs', label: 'dev3-105-pcs.json', file: '/samples/dev3-105-pcs.json', meta: { vi: 'W=1500 · 105 sp (M)', en: 'W=1500 · 105 pcs (M)' } },
 ];
 
 interface OrderInputPanelProps {
@@ -47,6 +48,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
   onCancelSolve,
 }) => {
   const t = DICT[lang];
+  const L = pick(lang);
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -198,7 +200,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               <input
                 type="number"
                 min={1}
-                placeholder="Auto"
+                placeholder={L('Tự động', 'Auto')}
                 className="field-input"
                 value={constraints.maxLayers ?? ''}
                 onChange={(e) =>
@@ -215,7 +217,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               <input
                 type="number"
                 min={1}
-                placeholder="Auto"
+                placeholder={L('Tự động', 'Auto')}
                 className="field-input"
                 value={constraints.maxSetsPerMarker ?? ''}
                 onChange={(e) =>
@@ -236,7 +238,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
                 type="number"
                 min={500}
                 step={100}
-                placeholder="Auto"
+                placeholder={L('Tự động', 'Auto')}
                 className="field-input"
                 value={constraints.maxMarkerLengthMm ?? ''}
                 onChange={(e) =>

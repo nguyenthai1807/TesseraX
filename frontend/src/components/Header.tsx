@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
 import type { ActiveTab, Lang } from '../types/cutting';
 import type { BackendHealth } from '../services/apiClient';
-import { DICT, LANG_OPTIONS } from '../i18n/translations';
+import { DICT, LANG_OPTIONS, type DictKey } from '../i18n/translations';
+import { pick, say } from '../i18n/text';
 import { OFFICIAL_SAMPLES, type SampleItem } from './OrderInputPanel';
 import { TesseraXLogo } from './BrandLogo';
 
@@ -21,7 +22,7 @@ type NavKey = 'home' | 'plan' | 'cad' | 'ratio' | 'export';
 
 interface MegaMenuConfig {
   key: NavKey;
-  labelKey: string;
+  labelKey: DictKey;
   targetTab: ActiveTab;
   primaryHeading: string;
   primaryItems: { label: string; action: () => void }[];
@@ -43,6 +44,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleRemoteApi,
 }) => {
   const t = DICT[lang];
+  const L = pick(lang);
   const [hoveredKey, setHoveredKey] = useState<NavKey | null>(null);
   const [langOpen, setLangOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
@@ -86,105 +88,105 @@ export const Header: React.FC<HeaderProps> = ({
       key: 'home',
       labelKey: 'navHome',
       targetTab: 'home',
-      primaryHeading: 'Khám phá TesseraX',
+      primaryHeading: L('Khám phá TesseraX', 'Explore TesseraX'),
       primaryItems: [
-        { label: 'Tổng quan sản phẩm', action: () => go(() => { onTabChange('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }) },
-        { label: 'Doanh nghiệp & Đối tác', action: () => go(() => onScrollToSection('partners')) },
-        { label: 'Điểm mạnh cho ngành dệt may', action: () => go(() => onScrollToSection('strengths')) },
-        { label: 'Chính sách quyền riêng tư', action: () => go(() => onScrollToSection('privacy')) },
+        { label: L('Tổng quan sản phẩm', 'Product overview'), action: () => go(() => { onTabChange('home'); window.scrollTo({ top: 0, behavior: 'smooth' }); }) },
+        { label: L('Doanh nghiệp & Đối tác', 'Enterprises & partners'), action: () => go(() => onScrollToSection('partners')) },
+        { label: L('Điểm mạnh cho ngành dệt may', 'Strengths for the garment industry'), action: () => go(() => onScrollToSection('strengths')) },
+        { label: L('Chính sách quyền riêng tư', 'Privacy policy'), action: () => go(() => onScrollToSection('privacy')) },
       ],
-      secondaryHeading: 'Trải nghiệm ngay',
+      secondaryHeading: L('Trải nghiệm ngay', 'Try it now'),
       secondaryItems: [
-        { label: 'Mở không gian Lập kế hoạch cắt', action: () => go(() => onTabChange('plan')) },
-        { label: 'Mở bản vẽ CAD trực tiếp', action: () => go(() => onTabChange('cad')) },
-        { label: 'Giác sơ đồ theo tỷ lệ cỡ', action: () => go(() => onTabChange('ratio')) },
+        { label: L('Mở không gian Lập kế hoạch cắt', 'Open the cutting planner'), action: () => go(() => onTabChange('plan')) },
+        { label: L('Mở bản vẽ CAD trực tiếp', 'Open live CAD'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Giác sơ đồ theo tỷ lệ cỡ', 'Nest by size ratio'), action: () => go(() => onTabChange('ratio')) },
       ],
-      tertiaryHeading: 'Nền tảng',
+      tertiaryHeading: L('Nền tảng', 'Platform'),
       tertiaryItems: [
-        { label: 'Web · Desktop · Mobile (Tauri v2)', action: () => go(() => onScrollToSection('workflow')) },
-        { label: 'AI có trách nhiệm & An toàn dữ liệu', action: () => go(() => onScrollToSection('privacy')) },
+        { label: L('Web · Máy tính · Điện thoại (Tauri v2)', 'Web · Desktop · Mobile (Tauri v2)'), action: () => go(() => onScrollToSection('workflow')) },
+        { label: L('AI có trách nhiệm & An toàn dữ liệu', 'Responsible AI & data security'), action: () => go(() => onScrollToSection('privacy')) },
       ],
     },
     {
       key: 'plan',
       labelKey: 'navPlan',
       targetTab: 'plan',
-      primaryHeading: 'Lập kế hoạch cắt tự động',
+      primaryHeading: L('Lập kế hoạch cắt tự động', 'Automatic cutting plans'),
       primaryItems: [
-        { label: 'Nhập đơn hàng S · M · L · XL', action: () => go(() => onTabChange('plan')) },
-        { label: 'So sánh ≥ 03 phương án khả thi', action: () => go(() => onTabChange('plan')) },
-        { label: 'Bảng 8 chỉ tiêu hiệu suất cắt', action: () => go(() => onTabChange('plan')) },
+        { label: L('Nhập đơn hàng S · M · L · XL', 'Enter S · M · L · XL orders'), action: () => go(() => onTabChange('plan')) },
+        { label: L('So sánh ≥ 03 phương án khả thi', 'Compare at least 3 feasible plans'), action: () => go(() => onTabChange('plan')) },
+        { label: L('Bảng 8 chỉ tiêu hiệu suất cắt', '8 cutting performance metrics'), action: () => go(() => onTabChange('plan')) },
       ],
-      secondaryHeading: 'Bộ dữ liệu mẫu doanh nghiệp',
+      secondaryHeading: L('Bộ dữ liệu mẫu doanh nghiệp', 'Industrial sample datasets'),
       secondaryItems: OFFICIAL_SAMPLES.map((s) => ({
-        label: `${s.label} (${s.meta})`,
+        label: `${s.label} (${say(lang, s.meta)})`,
         action: () => go(() => onLoadSampleAndOpen(s)),
       })),
-      tertiaryHeading: 'Tiêu chuẩn kỹ thuật',
+      tertiaryHeading: L('Tiêu chuẩn kỹ thuật', 'Technical standards'),
       tertiaryItems: [
-        { label: 'Khổ vải W cố định · 3 giới hạn tùy chọn', action: () => go(() => onTabChange('plan')) },
-        { label: '3 chế độ hướng: 1 chiều / theo bộ / tự do 180°', action: () => go(() => onTabChange('plan')) },
+        { label: L('Khổ vải W cố định · 3 giới hạn tùy chọn', 'Fixed fabric width W · 3 optional limits'), action: () => go(() => onTabChange('plan')) },
+        { label: L('3 chế độ hướng: 1 chiều / theo bộ / tự do 180°', '3 direction modes: one-way / per set / free 180°'), action: () => go(() => onTabChange('plan')) },
       ],
     },
     {
       key: 'cad',
       labelKey: 'navCad',
       targetTab: 'cad',
-      primaryHeading: 'Không gian CAD tương tác',
+      primaryHeading: L('Không gian CAD tương tác', 'Interactive CAD workspace'),
       primaryItems: [
-        { label: 'Xem & phóng to sơ đồ cắt vải', action: () => go(() => onTabChange('cad')) },
-        { label: 'Chỉnh tay, khóa chi tiết & giác lại', action: () => go(() => onTabChange('cad')) },
-        { label: 'Kiểm định đủ bộ & sai số 0,01 mm', action: () => go(() => onTabChange('cad')) },
+        { label: L('Xem & phóng to sơ đồ cắt vải', 'View & zoom cutting markers'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Chỉnh tay, khóa chi tiết & giác lại', 'Edit, lock pieces & re-nest'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Kiểm định đủ bộ & sai số 0,01 mm', 'Check complete sets & 0.01 mm tolerance'), action: () => go(() => onTabChange('cad')) },
       ],
-      secondaryHeading: 'Trực quan hóa chính xác',
+      secondaryHeading: L('Trực quan hóa chính xác', 'Accurate visuals'),
       secondaryItems: [
-        { label: 'Chấm đỏ đỉnh đầu tiên (vertices[0])', action: () => go(() => onTabChange('cad')) },
-        { label: 'Thước đo chuẩn từ x = 0', action: () => go(() => onTabChange('cad')) },
-        { label: 'Xuất file vector SVG', action: () => go(() => onTabChange('cad')) },
+        { label: L('Chấm đỏ đỉnh đầu tiên (vertices[0])', 'Red dot at the first vertex (vertices[0])'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Thước đo chuẩn từ x = 0', 'Ruler measured from x = 0'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Xuất file vector SVG', 'Export SVG vector files'), action: () => go(() => onTabChange('cad')) },
       ],
-      tertiaryHeading: 'Thao tác nhanh',
+      tertiaryHeading: L('Thao tác nhanh', 'Quick actions'),
       tertiaryItems: [
-        { label: 'Xoay 0° / 180° không lật gương', action: () => go(() => onTabChange('cad')) },
-        { label: 'Lọc xem riêng từng bộ rập', action: () => go(() => onTabChange('cad')) },
+        { label: L('Xoay 0° / 180° không lật gương', 'Rotate 0° / 180°, no mirroring'), action: () => go(() => onTabChange('cad')) },
+        { label: L('Lọc xem riêng từng bộ rập', 'View one pattern set at a time'), action: () => go(() => onTabChange('cad')) },
       ],
     },
     {
       key: 'ratio',
       labelKey: 'navRatio',
       targetTab: 'ratio',
-      primaryHeading: 'Giác sơ đồ theo tỷ lệ cỡ',
+      primaryHeading: L('Giác sơ đồ theo tỷ lệ cỡ', 'Nest by size ratio'),
       primaryItems: [
-        { label: 'Tự nhập số bộ S / M / L / XL', action: () => go(() => onTabChange('ratio')) },
-        { label: 'Phần mềm tự gợi ý tỷ lệ tối ưu', action: () => go(() => onTabChange('ratio')) },
+        { label: L('Tự nhập số bộ S / M / L / XL', 'Enter S / M / L / XL set counts'), action: () => go(() => onTabChange('ratio')) },
+        { label: L('Phần mềm tự gợi ý tỷ lệ tối ưu', 'Get a suggested optimal ratio'), action: () => go(() => onTabChange('ratio')) },
       ],
-      secondaryHeading: 'Đo lường tức thì',
+      secondaryHeading: L('Đo lường tức thì', 'Instant measurements'),
       secondaryItems: [
-        { label: 'Tính chiều dài sơ đồ & hiệu suất %', action: () => go(() => onTabChange('ratio')) },
-        { label: 'Chuyển thẳng sang CAD Viewer', action: () => go(() => onTabChange('cad')) },
+        { label: L('Tính chiều dài sơ đồ & hiệu suất %', 'Marker length & efficiency %'), action: () => go(() => onTabChange('ratio')) },
+        { label: L('Chuyển thẳng sang bản vẽ CAD', 'Go straight to CAD'), action: () => go(() => onTabChange('cad')) },
       ],
-      tertiaryHeading: 'Ứng dụng xưởng',
+      tertiaryHeading: L('Ứng dụng xưởng', 'On the factory floor'),
       tertiaryItems: [
-        { label: 'Thử nghiệm nhanh tỷ lệ trước khi trải vải', action: () => go(() => onTabChange('ratio')) },
+        { label: L('Thử nghiệm nhanh tỷ lệ trước khi trải vải', 'Test a ratio before spreading fabric'), action: () => go(() => onTabChange('ratio')) },
       ],
     },
     {
       key: 'export',
       labelKey: 'navExport',
       targetTab: 'export',
-      primaryHeading: 'Xuất kết quả & Báo cáo',
+      primaryHeading: L('Xuất kết quả & Báo cáo', 'Export & reports'),
       primaryItems: [
-        { label: 'Tải file JSON chuẩn { markers, placements }', action: () => go(() => onTabChange('export')) },
-        { label: 'In / Xuất báo cáo Cutting Plan', action: () => go(() => onTabChange('export')) },
-        { label: 'Kiểm định chất lượng 8 tiêu chuẩn', action: () => go(() => onTabChange('export')) },
+        { label: L('Tải file JSON chuẩn { markers, placements }', 'Download standard JSON { markers, placements }'), action: () => go(() => onTabChange('export')) },
+        { label: L('In / Xuất báo cáo kế hoạch cắt', 'Print / export the cutting plan report'), action: () => go(() => onTabChange('export')) },
+        { label: L('Kiểm định chất lượng 8 tiêu chuẩn', '8-standard quality check'), action: () => go(() => onTabChange('export')) },
       ],
-      secondaryHeading: 'An toàn & Minh bạch',
+      secondaryHeading: L('An toàn & Minh bạch', 'Security & transparency'),
       secondaryItems: [
-        { label: 'AI có trách nhiệm & An toàn dữ liệu', action: () => go(() => onTabChange('export')) },
-        { label: 'Chính sách quyền riêng tư', action: () => go(() => onScrollToSection('privacy')) },
+        { label: L('AI có trách nhiệm & An toàn dữ liệu', 'Responsible AI & data security'), action: () => go(() => onTabChange('export')) },
+        { label: L('Chính sách quyền riêng tư', 'Privacy policy'), action: () => go(() => onScrollToSection('privacy')) },
       ],
-      tertiaryHeading: 'Giấy phép',
+      tertiaryHeading: L('Giấy phép', 'Licenses'),
       tertiaryItems: [
-        { label: 'Giấy phép mã nguồn mở (MIT / OFL)', action: () => go(() => onScrollToSection('privacy')) },
+        { label: L('Giấy phép mã nguồn mở (MIT / OFL)', 'Open-source licenses (MIT / OFL)'), action: () => go(() => onScrollToSection('privacy')) },
       ],
     },
   ];
@@ -210,13 +212,13 @@ export const Header: React.FC<HeaderProps> = ({
           type="button"
           className="apple-brand"
           onClick={() => go(() => onTabChange('home'))}
-          aria-label="TesseraX Home"
+          aria-label={L('Trang chủ TesseraX', 'TesseraX home')}
         >
           <TesseraXLogo size={26} />
           <span>TesseraX</span>
         </button>
 
-        <nav className="apple-nav-items" aria-label="Main navigation">
+        <nav className="apple-nav-items" aria-label={L('Thanh điều hướng chính', 'Main navigation')}>
           {menus.map((item) => (
             <button
               key={item.key}
@@ -238,10 +240,10 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             className="nav-icon-pill"
             onClick={onToggleRemoteApi}
-            title="Chuyển giữa Rust API và Client Exact Engine"
+            title={L('Chuyển giữa Rust API và bộ tính trên máy', 'Switch between the Rust API and the local engine')}
           >
             <span className={`status-dot ${backend.connected && useRemoteApi ? '' : 'local'}`} />
-            <span>{backend.connected && useRemoteApi ? 'Rust API' : 'Local'}</span>
+            <span>{backend.connected && useRemoteApi ? 'Rust API' : L('Trên máy', 'Local')}</span>
           </button>
 
           {/* Show only languages supported across the full studio. */}
@@ -258,8 +260,8 @@ export const Header: React.FC<HeaderProps> = ({
               <span>🌐 {lang.toUpperCase()}</span>
             </button>
             {langOpen && (
-              <div className="lang-dropdown" role="menu">
-                {LANG_OPTIONS.filter((opt) => opt.code === 'vi' || opt.code === 'en').map((opt) => (
+              <div className="lang-dropdown" role="menu" aria-label={L('Chọn ngôn ngữ', 'Choose a language')}>
+                {LANG_OPTIONS.map((opt) => (
                   <button
                     key={opt.code}
                     type="button"

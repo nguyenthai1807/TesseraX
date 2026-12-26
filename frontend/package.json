@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173 --host",
-    "build": "tsc -b && vite build",
+    "build": "npm run check:i18n && tsc -b && vite build",
+    "check:i18n": "node scripts/check-i18n.mjs",
     "preview": "vite preview --port 4173 --host",
     "tauri": "tauri"
   },

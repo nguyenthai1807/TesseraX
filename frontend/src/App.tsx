@@ -31,6 +31,7 @@ import {
   markersToOutputJson,
 } from './engine/cuttingPlan';
 import { verifyOutput } from './engine/geometry';
+import { LocalError, num, pick, say, type LocalText } from './i18n/text';
 
 const DEFAULT_CONSTRAINTS: PlanConstraints = {
   maxLayers: null,
@@ -40,27 +41,40 @@ const DEFAULT_CONSTRAINTS: PlanConstraints = {
   pieceRotOverrides: {},
 };
 
-const DEFAULT_TEAM: TeamMember[] = [
-  { name: 'Kỹ sư hệ thống 1', studentId: 'ENG-01', role: 'Frontend & CAD' },
-  { name: 'Kỹ sư hệ thống 2', studentId: 'ENG-02', role: 'AI Assistant' },
-  { name: 'Kỹ sư hệ thống 3', studentId: 'ENG-03', role: 'Solver Engine' },
-  { name: 'Kỹ sư hệ thống 4', studentId: 'ENG-04', role: 'Security & API' },
-];
+const defaultTeam = (lang: Lang): TeamMember[] => {
+  const L = pick(lang);
+  return [
+    { name: L('Kỹ sư hệ thống 1', 'System engineer 1'), studentId: 'ENG-01', role: L('Giao diện & CAD', 'Frontend & CAD') },
+    { name: L('Kỹ sư hệ thống 2', 'System engineer 2'), studentId: 'ENG-02', role: L('Trợ lý AI', 'AI Assistant') },
+    { name: L('Kỹ sư hệ thống 3', 'System engineer 3'), studentId: 'ENG-03', role: L('Bộ giải', 'Solver Engine') },
+    { name: L('Kỹ sư hệ thống 4', 'System engineer 4'), studentId: 'ENG-04', role: L('Bảo mật & API', 'Security & API') },
+  ];
+};
+
+const LANG_KEY = 'tesserax-lang';
+const savedLang = (): Lang => {
+  try {
+    return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'vi';
+  } catch {
+    return 'vi';
+  }
+};
 
 export const App: React.FC = () => {
-  const [lang, setLang] = useState<Lang>('vi');
+  const [lang, setLang] = useState<Lang>(savedLang);
+  const L = pick(lang);
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [visitedCad, setVisitedCad] = useState(false);
   const [downloadedResult, setDownloadedResult] = useState(false);
   const [dataset, setDataset] = useState<InputDataset | null>(null);
   const [datasetName, setDatasetName] = useState<string>('');
-  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<LocalText | null>(null);
   const [helpRequest, setHelpRequest] = useState<{ id: number; code?: 'BAD_FILE' | 'MISSING_PIECE' | 'OVERLAP' | 'OUT_OF_FABRIC'; question?: string } | null>(null);
   const [constraints, setConstraints] = useState<PlanConstraints>(DEFAULT_CONSTRAINTS);
   // Limits the shown plan was solved with: manual edits are checked against these, not unsaved form values
   const [solvedConstraints, setSolvedConstraints] = useState<PlanConstraints>(DEFAULT_CONSTRAINTS);
   const [solving, setSolving] = useState(false);
-  const [solveError, setSolveError] = useState<string | null>(null);
+  const [solveError, setSolveError] = useState(false);
   const [packing, setPacking] = useState(false);
   const solveJob = useRef<AbortController | null>(null);
   const packJob = useRef<AbortController | null>(null);
@@ -69,7 +83,7 @@ export const App: React.FC = () => {
   const [selectedOptionId, setSelectedOptionId] = useState<string>('');
   const [selectedMarkerId, setSelectedMarkerId] = useState<number>(1);
   const [ratioMarkerPreview, setRatioMarkerPreview] = useState<MarkerSummary | null>(null);
-  const [team, setTeam] = useState<TeamMember[]>(DEFAULT_TEAM);
+  const [team, setTeam] = useState<TeamMember[]>(() => defaultTeam(lang));
   const [useRemoteApi, setUseRemoteApi] = useState(false);
   const [backend, setBackend] = useState<BackendHealth>({
     connected: false,
@@ -81,6 +95,35 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (activeTab === 'cad' && selectedOption) setVisitedCad(true);
   }, [activeTab, selectedOption]);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title = pick(lang)('TesseraX — Nền tảng Giác sơ đồ & Lập kế hoạch cắt thông minh', 'TesseraX — Smart Marker Nesting & Cutting Plan Platform');
+    document.querySelector('meta[name="description"]')?.setAttribute(
+      'content',
+      pick(lang)(
+        'Giải pháp giác sơ đồ 2D & lập kế hoạch cắt đa cỡ (S, M, L, XL) chuẩn 0,01 mm dành cho doanh nghiệp dệt may hiện đại.',
+        '2D marker nesting and multi-size (S, M, L, XL) cutting plans to 0.01 mm for modern garment manufacturers.'
+      )
+    );
+  }, [lang]);
+  const changeLang = (next: Lang) => {
+    // Example names follow the language; anything the user typed stays
+    const from = defaultTeam(lang);
+    const to = defaultTeam(next);
+    setTeam((prev) =>
+      prev.map((m, i) => ({
+        ...m,
+        name: m.name === from[i]?.name ? to[i].name : m.name,
+        role: m.role === from[i]?.role ? to[i].role : m.role,
+      }))
+    );
+    setLang(next);
+    try {
+      localStorage.setItem(LANG_KEY, next);
+    } catch {
+      // Private mode: the choice lasts until reload
+    }
+  };
   const requestHelp = (code?: 'BAD_FILE' | 'MISSING_PIECE' | 'OVERLAP' | 'OUT_OF_FABRIC', question?: string) =>
     setHelpRequest((prev) => ({ id: (prev?.id ?? 0) + 1, code, question }));
 
@@ -95,12 +138,12 @@ export const App: React.FC = () => {
   }, []);
 
   const parseAndValidateJson = (raw: unknown): InputDataset => {
-    if (!raw || typeof raw !== 'object') throw new Error('File JSON không hợp lệ.');
+    if (!raw || typeof raw !== 'object') throw new LocalError({ vi: 'File JSON không hợp lệ.', en: 'The JSON file is not valid.' });
     const obj = raw as Record<string, unknown>;
-    if (typeof obj.W !== 'number' || obj.W <= 0) throw new Error('Thiếu trường khổ vải W > 0.');
-    if (!obj.order || typeof obj.order !== 'object') throw new Error('Thiếu trường order.');
+    if (typeof obj.W !== 'number' || obj.W <= 0) throw new LocalError({ vi: 'Thiếu trường khổ vải W > 0.', en: 'The fabric width W > 0 is missing.' });
+    if (!obj.order || typeof obj.order !== 'object') throw new LocalError({ vi: 'Thiếu trường order.', en: 'The order field is missing.' });
     if (!Array.isArray(obj.pieces) || obj.pieces.length === 0) {
-      throw new Error('Thiếu danh sách chi tiết pieces.');
+      throw new LocalError({ vi: 'Thiếu danh sách chi tiết pieces.', en: 'The pieces list is missing.' });
     }
     return raw as InputDataset;
   };
@@ -123,7 +166,7 @@ export const App: React.FC = () => {
     const job = new AbortController();
     solveJob.current = job;
     setSolving(true);
-    setSolveError(null);
+    setSolveError(false);
     setRatioMarkerPreview(null);
     try {
       const { options: nextOptions } = await solveCuttingPlan(ds, cons, useRemoteApi, job.signal);
@@ -138,7 +181,8 @@ export const App: React.FC = () => {
       }
     } catch (err) {
       if (!job.signal.aborted) {
-        setSolveError(err instanceof Error ? err.message : String(err));
+        console.error(err);
+        setSolveError(true);
       }
     } finally {
       if (solveJob.current === job) {
@@ -170,12 +214,12 @@ export const App: React.FC = () => {
     const request = ++loadRequest.current;
     try {
       const res = await fetch(sample.file);
-      if (!res.ok) throw new Error(`Không tải được ${sample.label}`);
+      if (!res.ok) throw new LocalError({ vi: `Không tải được ${sample.label}`, en: `Could not load ${sample.label}` });
       const raw = await res.json();
       if (request !== loadRequest.current) return;
       await openDataset(raw, sample.label, autoSolve);
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Lỗi đọc bộ dữ liệu mẫu.');
+      setUploadError(err instanceof LocalError ? err.text : { vi: 'Lỗi đọc bộ dữ liệu mẫu.', en: 'The sample dataset could not be read.' });
     }
   };
 
@@ -189,11 +233,11 @@ export const App: React.FC = () => {
       try {
         raw = JSON.parse(text.replace(/^\uFEFF/, ''));
       } catch {
-        throw new Error('File không phải JSON hợp lệ.');
+        throw new LocalError({ vi: 'File không phải JSON hợp lệ.', en: 'The file is not valid JSON.' });
       }
       await openDataset(raw, file.name, true);
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'File JSON không đúng định dạng BTC.');
+      setUploadError(err instanceof LocalError ? err.text : { vi: 'File JSON không đúng định dạng BTC.', en: 'The JSON file does not have the required format.' });
     }
   };
 
@@ -235,7 +279,7 @@ export const App: React.FC = () => {
     const job = new AbortController();
     packJob.current = job;
     setPacking(true);
-    setSolveError(null);
+    setSolveError(false);
     try {
       const next = await packMarkerInWorker(
         dataset,
@@ -246,7 +290,10 @@ export const App: React.FC = () => {
       );
       if (!job.signal.aborted) applyMarker(next);
     } catch (err) {
-      if (!job.signal.aborted) setSolveError(err instanceof Error ? err.message : String(err));
+      if (!job.signal.aborted) {
+        console.error(err);
+        setSolveError(true);
+      }
     } finally {
       if (packJob.current === job) {
         packJob.current = null;
@@ -336,7 +383,7 @@ export const App: React.FC = () => {
         }}
         onScrollToSection={handleScrollToSection}
         lang={lang}
-        onSelectLang={setLang}
+        onSelectLang={changeLang}
         backend={backend}
         useRemoteApi={useRemoteApi}
         onToggleRemoteApi={() => setUseRemoteApi((u) => !u)}
@@ -361,18 +408,18 @@ export const App: React.FC = () => {
                   {datasetName}
                 </div>
                 <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 'var(--fs-title)', color: 'var(--navy)' }}>
-                  {selectedOption.name}
+                  {say(lang, selectedOption.name)}
                 </div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                 <span className="badge badge-pass">
-                  Hiệu suất: {selectedOption.metrics.overallEfficiencyPct.toFixed(2)}%
+                  {L('Hiệu suất', 'Efficiency')}: {num(lang, selectedOption.metrics.overallEfficiencyPct, 2)}%
                 </span>
                 <span className="badge badge-navy">
-                  Tổng vải: {selectedOption.metrics.totalFabricUsedM.toFixed(2)} m
+                  {L('Tổng vải', 'Total fabric')}: {num(lang, selectedOption.metrics.totalFabricUsedM, 2)} m
                 </span>
                 <span className="badge badge-navy">
-                  {selectedOption.metrics.markerCount} sơ đồ / {selectedOption.metrics.spreadCount} bàn
+                  {selectedOption.metrics.markerCount} {L('sơ đồ', 'markers')} / {selectedOption.metrics.spreadCount} {L('bàn', 'spreads')}
                 </span>
               </div>
             </div>
@@ -380,8 +427,8 @@ export const App: React.FC = () => {
 
           {solveError && (
             <div className="card" role="alert" style={{ color: 'var(--fail)' }}>
-              {lang === 'vi' ? 'Không tính được' : 'Calculation failed'}: {solveError}
-              <button type="button" className="btn btn-sm" onClick={() => requestHelp(undefined, 'Cách xử lý khi không tính được kế hoạch cắt?')}>
+              {L('Không tính được. Vui lòng kiểm tra dữ liệu và giới hạn rồi thử lại.', 'The calculation failed. Please check the data and limits, then try again.')}
+              <button type="button" className="btn btn-sm" onClick={() => requestHelp(undefined, L('Cách xử lý khi không tính được kế hoạch cắt?', 'What to do when the cutting plan cannot be calculated?'))}>
                 {lang === 'vi' ? 'Hỏi Tessy cách xử lý' : 'Ask Tessy for help'}
               </button>
             </div>
@@ -411,7 +458,7 @@ export const App: React.FC = () => {
                   ))}
                 </ol>
                 {selectedOption && !selectedOption.verification.valid && (
-                  <button type="button" className="btn btn-sm" onClick={() => requestHelp(verificationHelpCode, 'Cách xử lý lỗi kiểm định sơ đồ cắt?')}>
+                  <button type="button" className="btn btn-sm" onClick={() => requestHelp(verificationHelpCode, L('Cách xử lý lỗi kiểm định sơ đồ cắt?', 'How to fix marker validation errors?'))}>
                     {lang === 'vi' ? 'Hỏi Tessy về lỗi kiểm định' : 'Ask Tessy about validation'}
                   </button>
                 )}
@@ -422,7 +469,7 @@ export const App: React.FC = () => {
                 datasetName={datasetName}
                 constraints={constraints}
                 solving={solving}
-                uploadError={uploadError}
+                uploadError={uploadError && say(lang, uploadError)}
                 onAskUploadError={() => requestHelp('BAD_FILE')}
                 onLoadFile={handleUploadFile}
                 onLoadSample={(s) => loadSample(s, true)}
@@ -463,7 +510,7 @@ export const App: React.FC = () => {
               onRelayoutRemaining={repackMarker}
               onResetMarker={(id) => repackMarker(id, [])}
               onDownloadSvg={handleDownloadSvg}
-              onAskVerification={() => requestHelp(verificationHelpCode, 'Cách xử lý lỗi kiểm định sơ đồ cắt?')}
+              onAskVerification={() => requestHelp(verificationHelpCode, L('Cách xử lý lỗi kiểm định sơ đồ cắt?', 'How to fix marker validation errors?'))}
             />
           )}
 

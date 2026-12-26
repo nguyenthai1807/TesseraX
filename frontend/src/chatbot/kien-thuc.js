@@ -1,8 +1,8 @@
 // Câu trả lời soạn sẵn cho bản chạy thử. BE-2 có thể dùng lại làm tài liệu đã duyệt cho RAG.
 // guide[].target là tên do trang chủ đăng ký, không phải CSS selector.
 
-import { IMAGE_MOCK, JSON_ENTRIES, START } from './huong-dan-json.js';
-export { IMAGE_MOCK };
+import { ASK, IMAGE_MOCK, INTRO, JSON_ENTRIES, START, STEPS } from './huong-dan-json.js';
+export { ASK, IMAGE_MOCK, INTRO, STEPS };
 
 export const SCREENS = {
   'nhap-don': { name: 'Nhập đơn hàng', questions: ['Hướng dẫn bắt đầu sử dụng', START, 'Cách thiết lập số lớp tối đa', 'So sánh 3 chế độ chiều hướng giác'] },
@@ -78,9 +78,10 @@ export const ENTRIES = [
   { id: 'cho-lau', source: 'Chạy giác sơ đồ', keys: ['chay lau', 'cho lau', 'qua lau', 'bao lau', 'mat bao lau', 'thoi gian xu ly', 'bi treo', 'dung giac'],
     text: 'Thời gian xử lý phụ thuộc vào số cỡ và số chi tiết, có thể kéo dài vài phút với đơn hàng lớn. Trong quá trình tính, màn hình hiển thị thời gian đã chạy và kết quả tốt nhất hiện có. Quý khách có thể dừng bất kỳ lúc nào.', next: ['Tiêu chí lựa chọn phương án đề xuất'] },
   { id: 'du-lieu', source: 'Dữ liệu trong khung chat', keys: ['du lieu cua toi', 'bao mat', 'luu lich su', 'rieng tu', 'gui file rap', 'lo du lieu'],
-    text: 'File `.json` của Quý khách được kiểm tra ngay trên thiết bị và không được gửi đi. Ảnh đính kèm chỉ được gửi tới trợ lý AI khi Quý khách bấm gửi. Cùng với câu hỏi, hệ thống chỉ nhận tên màn hình, chế độ giác đang chọn và mã lỗi nếu có. Email, số điện thoại và mã số thuế được che trước khi gửi.\n\nNội dung trò chuyện chỉ được giữ trong tab hiện tại và sẽ bị xóa khi Quý khách tải lại trang.', next: ['Cấu trúc file đơn hàng'] },
+    text: 'File `.json` của Quý khách được kiểm tra ngay trên thiết bị và không được gửi đi. Ảnh đính kèm chỉ được gửi tới trợ lý AI khi Quý khách bấm gửi. Cùng với câu hỏi, hệ thống chỉ nhận tên màn hình, ngôn ngữ, chế độ giác đang chọn và mã lỗi nếu có. Email, số điện thoại và mã số thuế được che trước khi gửi.\n\nNội dung trò chuyện chỉ được giữ trong tab hiện tại và sẽ bị xóa khi Quý khách tải lại trang.', next: ['Cấu trúc file đơn hàng'] },
 ];
 
 /** Câu về TesseraX nhưng bản soạn sẵn chưa có. Khác với câu ngoài phạm vi, nên không từ chối. */
 export const UNSURE = { id: 'chua-co', text: 'Rất tiếc, bản chạy thử chưa có nội dung trả lời cho câu hỏi này. Quý khách vui lòng cho biết tên nút, ô nhập hoặc thông báo đang hiển thị, hoặc chọn một chủ đề bên dưới.', next: ['Hướng dẫn bắt đầu sử dụng', 'Tổng quan các màn hình'] };
+export const THANKS = 'Cảm ơn Quý khách đã sử dụng TesseraX. Trợ lý luôn sẵn sàng hỗ trợ khi Quý khách cần thêm thông tin.';
 export const TOPIC = ['json', 'file', 'tesserax', 'tessera', 'phan mem', 'ung dung', 'trang web', 'web nay', 'trang nay', 'app nay', 'nut', 'man hinh', 'o nhap', 'bao loi', 'bam', 'so do', 'giac', 'vai', 'rap', 'chi tiet', 'don hang', 'ban cat', 'ke hoach cat', 'lop', 'ket qua', 'huong dan', 'su dung'];
