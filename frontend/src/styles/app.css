@@ -2198,3 +2198,171 @@ main.main-content {
   from { stroke-dashoffset: 0; }
   to { stroke-dashoffset: -520; }
 }
+
+
+/* =========================================================
+   ARTICULATED TESSY JOINT RIG — BUTTER-SMOOTH POSE MORPHING
+   Walking ↔ Greeting ↔ Thinking (Image 1) ↔ Eureka (Image 2)
+   ========================================================= */
+.mascot-rig {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.mascot-flip {
+  transition: transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center center;
+}
+
+.mascot-flip.is-left {
+  transform: scaleX(-1);
+}
+
+/* Joint pivot points & continuous silk-spring transitions */
+.rig-leg-l {
+  transform-origin: 33px 74px;
+  will-change: transform;
+}
+
+.rig-leg-r {
+  transform-origin: 51px 74px;
+  will-change: transform;
+}
+
+.rig-head {
+  transform-origin: 42px 46px;
+  transition: transform 820ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rig-torso {
+  transform-origin: 42px 62px;
+  transition: transform 820ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rig-arm-l {
+  transform-origin: 24px 56px;
+  transform: rotate(-16deg);
+  transition: transform 820ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rig-arm-r {
+  transform-origin: 59px 56px;
+  transform: rotate(16deg);
+  transition: transform 860ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Pose: Greeting (friendly tilt + gentle waving left arm) */
+.mascot-rig.pose-greeting .rig-head {
+  transform: rotate(-6deg) translateY(-1px);
+}
+
+.mascot-rig.pose-greeting .rig-arm-l {
+  transform: rotate(38deg) translateY(-3px);
+  animation: gentleWaveSmooth 1.8s ease-in-out 0.35s infinite;
+}
+
+@keyframes gentleWaveSmooth {
+  0%, 100% { transform: rotate(34deg) translateY(-3px); }
+  50% { transform: rotate(52deg) translateY(-5px); }
+}
+
+/* Pose: Thinking (Image 1 — right arm glides smoothly up onto chin, thoughtful tilt) */
+.mascot-rig.pose-thinking .rig-head {
+  transform: rotate(6deg) translateY(1.5px);
+}
+
+.mascot-rig.pose-thinking .rig-torso {
+  transform: rotate(2deg);
+}
+
+.mascot-rig.pose-thinking .rig-arm-l {
+  transform: rotate(6deg) translateY(1px);
+}
+
+.mascot-rig.pose-thinking .rig-arm-r {
+  transform: translate(-12px, -9px) rotate(-132deg);
+}
+
+/* Pose: Eureka (Image 2 — right arm sweeps smoothly outward & upward toward lightbulb & bubble!) */
+.mascot-rig.pose-eureka .rig-head {
+  transform: rotate(-7deg) translateY(-3px);
+}
+
+.mascot-rig.pose-eureka .rig-torso {
+  transform: translateY(-2.5px) scale(1.02);
+}
+
+.mascot-rig.pose-eureka .rig-arm-l {
+  transform: rotate(16deg) translateY(-2px);
+}
+
+.mascot-rig.pose-eureka .rig-arm-r {
+  transform: translate(3px, -5px) rotate(-46deg);
+}
+
+/* Always-mounted Props with Smooth Scale + Opacity Morphing */
+.mascot-prop-think {
+  position: absolute;
+  top: -26px;
+  right: -28px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(53, 95, 143, 0.25);
+  border-radius: 999px;
+  padding: 6px 12px;
+  display: inline-flex;
+  gap: 5px;
+  box-shadow: 0 10px 24px rgba(7, 29, 60, 0.14);
+  opacity: 0;
+  transform: translate3d(-10px, 12px, 0) scale(0.55);
+  pointer-events: none;
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 680ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mascot-prop-think.show {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.mascot-prop-think span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #355f8f;
+  display: inline-block;
+  animation: dotBlink 1.5s ease-in-out infinite;
+}
+
+.mascot-prop-think span:nth-child(2) { animation-delay: 0.22s; }
+.mascot-prop-think span:nth-child(3) { animation-delay: 0.44s; }
+
+.mascot-prop-bulb {
+  position: absolute;
+  top: -38px;
+  right: -4px;
+  opacity: 0;
+  transform: translate3d(0, 16px, 0) scale(0.45) rotate(-14deg);
+  pointer-events: none;
+  transition:
+    opacity 580ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 760ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.mascot-prop-bulb.show {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+}
+
+.mascot-prop-bulb.show .bulb-rays {
+  transform-origin: 18px 18px;
+  animation: raysSoftPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes raysSoftPulse {
+  0%, 100% { opacity: 0.7; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.08); }
+}

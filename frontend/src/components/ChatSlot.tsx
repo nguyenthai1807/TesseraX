@@ -15,24 +15,35 @@ interface ChatSlotProps {
   onNavigate?: (tab: ActiveTab) => void;
 }
 
-const DenimMascotFigure: React.FC<{ pose: BotPose; facingLeft: boolean }> = ({
-  pose,
-  facingLeft,
-}) => {
+/**
+ * Fully Articulated Denim-Blue Tessy Rig:
+ * Every joint (head, left arm, right arm, legs) and prop (thinking bubble •••,
+ * glowing Eureka lightbulb) stays permanently mounted in the DOM so transitions
+ * between walking ↔ greeting ↔ thinking (Image 1) ↔ eureka (Image 2) ↔ idle
+ * morph continuously with fluid velocity and zero snapping.
+ */
+const DenimMascotFigure: React.FC<{
+  pose: BotPose;
+  facingLeft: boolean;
+  legLRef: React.RefObject<SVGGElement | null>;
+  legRRef: React.RefObject<SVGGElement | null>;
+}> = ({ pose, facingLeft, legLRef, legRRef }) => {
   const isThinking = pose === 'thinking';
   const isEureka = pose === 'eureka';
-  const isMoving = pose === 'walking' || pose === 'running';
+  const flipped = facingLeft && (pose === 'walking' || pose === 'running');
 
   return (
-    <div
-      className={`mascot-figure pose-${pose}`}
-      style={{
-        transform: facingLeft && (pose === 'walking' || pose === 'running') ? 'scaleX(-1)' : 'scaleX(1)',
-      }}
-    >
-      {isEureka && (
-        <svg className="mascot-lightbulb" width="32" height="36" viewBox="0 0 36 40" fill="none">
-          <path d="M18 4V1M6 9L3.5 6.5M30 9L32.5 6.5M3 19H0M36 19H33" stroke="#f59e0b" strokeWidth="2.4" strokeLinecap="round" />
+    <div className={`mascot-rig pose-${pose}`}>
+      {/* Always-mounted Glowing Lightbulb (Image 2) — blooms & fades smoothly */}
+      <div className={`mascot-prop-bulb ${isEureka ? 'show' : ''}`} aria-hidden="true">
+        <svg width="36" height="40" viewBox="0 0 36 40" fill="none">
+          <g className="bulb-rays">
+            <path d="M18 4V1" stroke="#f59e0b" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M6.5 9.5L4 7" stroke="#f59e0b" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M29.5 9.5L32 7" stroke="#f59e0b" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M3.5 19H0.5" stroke="#f59e0b" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M35.5 19H32.5" stroke="#f59e0b" strokeWidth="2.4" strokeLinecap="round" />
+          </g>
           <path
             d="M11 19C11 14.58 14.13 11 18 11C21.87 11 25 14.58 25 19C25 21.8 23.4 23.7 22 25.5C21.4 26.3 21 27.2 21 28H15C15 27.2 14.6 26.3 14 25.5C12.6 23.7 11 21.8 11 19Z"
             fill="#fef08a"
@@ -41,103 +52,131 @@ const DenimMascotFigure: React.FC<{ pose: BotPose; facingLeft: boolean }> = ({
           />
           <rect x="14.5" y="29" width="7" height="4" rx="1.5" fill="#94a3b8" />
         </svg>
-      )}
+      </div>
 
-      {isThinking && (
-        <div className="mascot-think-dots" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </div>
-      )}
+      {/* Always-mounted Thinking Speech Bubble • • • (Image 1) — blooms & fades smoothly */}
+      <div className={`mascot-prop-think ${isThinking ? 'show' : ''}`} aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </div>
 
-      <svg width="68" height="82" viewBox="0 0 84 100" fill="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="jeanBodyGrad" x1="12" y1="8" x2="72" y2="92" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#5b88bc" />
-            <stop offset="55%" stopColor="#355f8f" />
-            <stop offset="100%" stopColor="#213f66" />
-          </linearGradient>
-        </defs>
+      {/* Smoothly turning body wrapper (no abrupt horizontal flip) */}
+      <div className={`mascot-flip ${flipped ? 'is-left' : ''}`}>
+        <svg width="74" height="88" viewBox="-8 0 100 104" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="jeanBodyGrad" x1="12" y1="8" x2="72" y2="92" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#608ec2" />
+              <stop offset="52%" stopColor="#355f8f" />
+              <stop offset="100%" stopColor="#1f3d63" />
+            </linearGradient>
+          </defs>
 
-        <ellipse cx="42" cy="95" rx="22" ry="4" fill="rgba(7, 29, 60, 0.16)" />
+          {/* Soft ground shadow */}
+          <ellipse className="rig-shadow" cx="42" cy="96" rx="22" ry="4.2" fill="rgba(7, 29, 60, 0.16)" />
 
-        <path
-          className={isMoving ? 'mascot-leg-l' : ''}
-          d="M28 72 L26 88 C26 92 36 92 37 88 L39 74 Z"
-          fill="url(#jeanBodyGrad)"
-          stroke="#193354"
-          strokeWidth="2"
-        />
-        <path
-          className={isMoving ? 'mascot-leg-r' : ''}
-          d="M45 74 L47 88 C48 92 58 92 58 88 L56 72 Z"
-          fill="url(#jeanBodyGrad)"
-          stroke="#193354"
-          strokeWidth="2"
-        />
+          {/* Articulated Left Leg (driven directly by 60fps velocity stride) */}
+          <g ref={legLRef} className="rig-leg-l">
+            <path
+              d="M28 72 L26 88 C26 92.5 36 92.5 37 88 L39 74 Z"
+              fill="url(#jeanBodyGrad)"
+              stroke="#183152"
+              strokeWidth="2"
+            />
+          </g>
 
-        <rect x="21" y="46" width="42" height="32" rx="16" fill="url(#jeanBodyGrad)" stroke="#193354" strokeWidth="2" />
-        <path
-          d="M34 59 H50 V66 C50 69 46 71 42 71 C38 71 34 69 34 66 Z"
-          fill="rgba(255,255,255,0.1)"
-          stroke="#f3d28c"
-          strokeWidth="1.2"
-          strokeDasharray="2.5 2"
-        />
+          {/* Articulated Right Leg (driven directly by 60fps velocity stride) */}
+          <g ref={legRRef} className="rig-leg-r">
+            <path
+              d="M45 74 L47 88 C48 92.5 58 92.5 58 88 L56 72 Z"
+              fill="url(#jeanBodyGrad)"
+              stroke="#183152"
+              strokeWidth="2"
+            />
+          </g>
 
-        <path
-          className={pose === 'greeting' ? 'mascot-arm-wave' : ''}
-          d="M22 52 C10 53 7 62 14 66 C19 69 24 64 25 59"
-          fill="url(#jeanBodyGrad)"
-          stroke="#193354"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
+          {/* Articulated Left Arm (shoulder pivot: 23, 55) */}
+          <g className="rig-arm-l">
+            <rect
+              x="6"
+              y="50"
+              width="22"
+              height="13"
+              rx="6.5"
+              fill="url(#jeanBodyGrad)"
+              stroke="#183152"
+              strokeWidth="2"
+            />
+          </g>
 
-        {isThinking ? (
-          <path
-            d="M61 54 C69 57 65 44 50 45 C44 46 43 52 50 56"
-            fill="url(#jeanBodyGrad)"
-            stroke="#193354"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        ) : isEureka ? (
-          <path
-            className="mascot-arm-eureka"
-            d="M60 53 C72 45 77 32 71 27 C66 23 59 34 57 47"
-            fill="url(#jeanBodyGrad)"
-            stroke="#193354"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        ) : (
-          <path
-            d="M62 52 C74 53 77 62 70 66 C65 69 60 64 59 59"
-            fill="url(#jeanBodyGrad)"
-            stroke="#193354"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        )}
+          {/* Torso + Stitched Jean Pocket */}
+          <g className="rig-torso">
+            <rect
+              x="21"
+              y="46"
+              width="42"
+              height="32"
+              rx="16"
+              fill="url(#jeanBodyGrad)"
+              stroke="#183152"
+              strokeWidth="2"
+            />
+            <path
+              d="M34 59 H50 V66 C50 69 46 71 42 71 C38 71 34 69 34 66 Z"
+              fill="rgba(255,255,255,0.1)"
+              stroke="#f3d28c"
+              strokeWidth="1.25"
+              strokeDasharray="2.5 2"
+            />
+          </g>
 
-        <rect x="18" y="10" width="48" height="40" rx="19" fill="url(#jeanBodyGrad)" stroke="#193354" strokeWidth="2" />
-        <path
-          d="M24 17 Q42 12 60 17"
-          stroke="rgba(255,255,255,0.28)"
-          strokeWidth="1.3"
-          strokeDasharray="3 3"
-          strokeLinecap="round"
-        />
+          {/* Articulated Head (neck pivot: 42, 46) */}
+          <g className="rig-head">
+            <rect
+              x="18"
+              y="10"
+              width="48"
+              height="40"
+              rx="19"
+              fill="url(#jeanBodyGrad)"
+              stroke="#183152"
+              strokeWidth="2"
+            />
+            <path
+              d="M24 17 Q42 12 60 17"
+              stroke="rgba(255,255,255,0.28)"
+              strokeWidth="1.3"
+              strokeDasharray="3 3"
+              strokeLinecap="round"
+            />
+            {/* Signature × T × Face */}
+            <g className="rig-face" transform="rotate(-4 42 30)">
+              <path d="M27 23 Q42 20 57 23" stroke="#0d1e36" strokeWidth="2.8" strokeLinecap="round" />
+              <path d="M42 22 L42 38" stroke="#0d1e36" strokeWidth="2.7" strokeLinecap="round" />
+              <path d="M29 29 L35 35 M35 29 L29 35" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" />
+              <path d="M49 29 L55 35 M55 29 L49 35" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" />
+            </g>
+          </g>
 
-        <g transform="rotate(-4 42 30)">
-          <path d="M27 23 Q42 20 57 23" stroke="#0d1e36" strokeWidth="2.8" strokeLinecap="round" />
-          <path d="M42 22 L42 38" stroke="#0d1e36" strokeWidth="2.7" strokeLinecap="round" />
-          <path d="M29 29 L35 35 M35 29 L29 35" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" />
-          <path d="M49 29 L55 35 M55 29 L49 35" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" />
-        </g>
-      </svg>
+          {/* Articulated Right Arm (in front of torso/chin so thinking chin-rest looks natural!)
+              Shoulder pivot: (60, 56). Morphs smoothly between:
+              - Idle/Walk: relaxed slightly down
+              - Thinking (Image 1): swings smoothly up across chin
+              - Eureka (Image 2): sweeps smoothly outward & upward toward lightbulb/answer */}
+          <g className="rig-arm-r">
+            <rect
+              x="56"
+              y="50"
+              width="24"
+              height="13.5"
+              rx="6.75"
+              fill="url(#jeanBodyGrad)"
+              stroke="#183152"
+              strokeWidth="2"
+            />
+          </g>
+        </svg>
+      </div>
     </div>
   );
 };
@@ -171,11 +210,15 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
   const txHostRef = useRef<HTMLDivElement>(null);
   const chatElRef = useRef<TxChat | null>(null);
   const walkerRef = useRef<HTMLDivElement>(null);
+  const legLRef = useRef<SVGGElement>(null);
+  const legRRef = useRef<SVGGElement>(null);
+
   const physicsRef = useRef({
     x: 110,
-    vx: 44,
+    vx: 42,
     dir: 1,
     phase: 0,
+    strideAmp: 1,
     lastTs: 0,
   });
   const modeRef = useRef({ open: false, showWelcome: false });
@@ -184,7 +227,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
     modeRef.current = { open, showWelcome };
   }, [open, showWelcome]);
 
-  // Mount FE-2's official <tx-chat> web component and bridge its lifecycle to Tessy's poses!
+  // Mount FE-2's official <tx-chat> web component and bridge its lifecycle to Tessy's articulated poses!
   useEffect(() => {
     const host = txHostRef.current;
     if (!host) return;
@@ -192,18 +235,24 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
     const el = document.createElement('tx-chat') as TxChat;
     el.screen = mapTabToScreen(activeTab);
 
-    // Wrap FE-2 adapter so Tessy reacts live with Thinking -> Eureka animations during real answers!
     const baseAdapter = createMockAdapter();
     el.adapter = {
       isMock: baseAdapter.isMock,
       feedback: (v) => baseAdapter.feedback(v),
       async *send(req) {
+        // Smoothly glide into Thinking Pose (Image 1)
         setPose('thinking');
+        const startedAt = performance.now();
         try {
           for await (const ev of baseAdapter.send(req)) {
             if (ev.type === 'done') {
-              setPose('eureka');
-              window.setTimeout(() => setPose('idle'), 3000);
+              // Ensure Tessy holds Thinking pose gracefully for at least 750ms before sweeping into Eureka (Image 2)
+              const elapsed = performance.now() - startedAt;
+              const wait = Math.max(0, 750 - elapsed);
+              window.setTimeout(() => {
+                setPose('eureka');
+                window.setTimeout(() => setPose('idle'), 3600);
+              }, wait);
             }
             yield ev;
           }
@@ -220,7 +269,6 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
       else onNavigate?.('plan');
     };
 
-    // Hide internal default FAB of <tx-chat> so our Grok-style Denim Orb is the sole trigger
     if (el.shadowRoot) {
       const style = document.createElement('style');
       style.textContent = `.fab { display: none !important; }`;
@@ -232,7 +280,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
       setWelcomeDismissed(true);
       setOpen(true);
       setPose('running');
-      window.setTimeout(() => setPose('idle'), 900);
+      window.setTimeout(() => setPose('idle'), 950);
     };
     const onCloseEv = () => {
       setOpen(false);
@@ -270,7 +318,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
     };
   }, [activeTab, directionMode, verification]);
 
-  // Welcome greeting shortly after page load + auto-dismiss gracefully if user doesn't interact or scrolls down
+  // Welcome greeting shortly after page load + auto-dismiss gracefully
   useEffect(() => {
     const showTimer = window.setTimeout(() => {
       if (!open && !welcomeDismissed) {
@@ -302,7 +350,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
     };
   }, [showWelcome, open]);
 
-  // Continuous 60fps requestAnimationFrame physics loop for Tessy
+  // Continuous 60fps physics loop driving position, smooth body tilt, AND smooth leg stride amplitude!
   useEffect(() => {
     let rafId = 0;
 
@@ -326,28 +374,30 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
           ? Math.max(24, vw - 420)
           : Math.max(16, vw - 165);
         const diff = targetX - p.x;
-        const targetVx = diff * 4.2;
-        p.vx += (targetVx - p.vx) * Math.min(1, dt * 8);
+        const targetVx = diff * 3.6;
+        p.vx += (targetVx - p.vx) * Math.min(1, dt * 6.5);
         p.x += p.vx * dt;
-        if (Math.abs(diff) > 12) {
+        const speedNorm = Math.min(1.4, Math.abs(p.vx) / 48);
+        p.strideAmp += (speedNorm - p.strideAmp) * Math.min(1, dt * 7);
+        p.phase += dt * (2.2 + speedNorm * 6.5);
+        if (Math.abs(diff) > 16) {
           setFacingLeft(diff < 0);
-          p.phase += dt * 10;
-        } else {
-          p.phase += dt * 2.2;
         }
       } else {
-        const edgeBuffer = 110;
+        const edgeBuffer = 120;
         let speedScale = 1;
         if (p.dir === 1 && p.x > maxX - edgeBuffer) {
-          speedScale = Math.max(0.28, (maxX - p.x) / edgeBuffer);
+          speedScale = Math.max(0.25, (maxX - p.x) / edgeBuffer);
         } else if (p.dir === -1 && p.x < minX + edgeBuffer) {
-          speedScale = Math.max(0.28, (p.x - minX) / edgeBuffer);
+          speedScale = Math.max(0.25, (p.x - minX) / edgeBuffer);
         }
 
-        const desiredVx = p.dir * 46 * speedScale;
-        p.vx += (desiredVx - p.vx) * Math.min(1, dt * 4.5);
+        const desiredVx = p.dir * 42 * speedScale;
+        p.vx += (desiredVx - p.vx) * Math.min(1, dt * 4.2);
         p.x += p.vx * dt;
-        p.phase += dt * (4.2 * speedScale + 1.4);
+        const speedNorm = Math.min(1, Math.abs(p.vx) / 42);
+        p.strideAmp += (speedNorm - p.strideAmp) * Math.min(1, dt * 6);
+        p.phase += dt * (1.8 + speedNorm * 4.4);
 
         if (p.x >= maxX) {
           p.x = maxX;
@@ -363,11 +413,20 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
       const el = walkerRef.current;
       if (el) {
         const bobY =
-          isOpen || isGreeting
-            ? Math.sin(p.phase) * 2.2
-            : -Math.abs(Math.sin(p.phase)) * 4.5;
-        const tiltDeg = Math.max(-5, Math.min(5, p.vx * 0.04));
+          p.strideAmp > 0.12
+            ? -Math.abs(Math.sin(p.phase)) * (4.2 * p.strideAmp)
+            : Math.sin(p.phase) * 2.0;
+        const tiltDeg = Math.max(-4.5, Math.min(4.5, p.vx * 0.036));
         el.style.transform = `translate3d(${p.x.toFixed(2)}px, ${bobY.toFixed(2)}px, 0) rotate(${tiltDeg.toFixed(2)}deg)`;
+      }
+
+      // Smoothly drive leg swing from actual velocity (eases smoothly to 0° on stop!)
+      const legAngle = Math.sin(p.phase) * 13 * p.strideAmp;
+      if (legLRef.current) {
+        legLRef.current.style.transform = `rotate(${legAngle.toFixed(2)}deg)`;
+      }
+      if (legRRef.current) {
+        legRRef.current.style.transform = `rotate(${(-legAngle).toFixed(2)}deg)`;
       }
 
       rafId = window.requestAnimationFrame(tick);
@@ -391,10 +450,8 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
 
   return (
     <>
-      {/* FE-2 Official <tx-chat> Web Component Mount */}
       <div ref={txHostRef} />
 
-      {/* 60fps GPU-composited Roaming Denim Mascot */}
       <div
         ref={walkerRef}
         className="mascot-walker-gpu"
@@ -406,10 +463,14 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
           if (e.key === 'Enter' || e.key === ' ') toggleChat();
         }}
       >
-        <DenimMascotFigure pose={pose} facingLeft={facingLeft} />
+        <DenimMascotFigure
+          pose={pose}
+          facingLeft={facingLeft}
+          legLRef={legLRef}
+          legRRef={legRRef}
+        />
       </div>
 
-      {/* Prominent Bottom-Right Welcome Bubble anchored cleanly above the Denim Orb */}
       {showWelcome && !open && (
         <div className="mascot-welcome-floating" role="dialog" aria-label="Lời chào từ Tessy">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
@@ -452,7 +513,6 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
         </div>
       )}
 
-      {/* Large Grok-style Glossy Denim Orb Chatbot Button (triggers FE-2 <tx-chat>) */}
       {!open && (
         <button
           type="button"
