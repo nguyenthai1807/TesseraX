@@ -162,20 +162,22 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
           </div>
 
           {dataset && (
-            <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div className="field-group">
-                <label className="field-label">{t.fixedWidth}</label>
-                <input className="field-input" value={`${dataset.W} mm`} disabled />
+            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 'var(--fs-small)', fontWeight: 600, color: 'var(--ink-2)' }}>
+                  {t.fixedWidth}: <strong style={{ color: 'var(--navy)' }}>{dataset.W} mm</strong>
+                </span>
+                <span className="badge badge-navy">
+                  {lang === 'vi' ? 'Tổng đơn' : 'Total'}: {totalOrder}
+                </span>
               </div>
-              <div className="field-group">
-                <label className="field-label">{t.orderSummary}</label>
-                <input
-                  className="field-input"
-                  value={`${Object.entries(dataset.order)
-                    .map(([k, v]) => `${k}:${v}`)
-                    .join(' · ')} (${lang==='vi'?'Tổng':'Total'} ${totalOrder})`}
-                  disabled
-                />
+              <div className="size-pill-row" aria-label={t.orderSummary}>
+                {Object.entries(dataset.order).map(([sz, qty]) => (
+                  <span key={sz} className={`size-pill sz-${sz}`}>
+                    <span>{sz}</span>
+                    <span>{qty}</span>
+                  </span>
+                ))}
               </div>
             </div>
           )}
@@ -311,16 +313,23 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
             </details>
           )}
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 6 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}>
             {solving && (
-              <>
-                <span role="status" style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>
-                  {lang==='vi'?'Đang tính 3 phương án':'Computing 3 plans'} · {elapsed}{lang==='vi'?' giây':' s'}
-                </span>
-                <button type="button" className="btn" onClick={onCancelSolve}>
-                  {lang==='vi'?'Hủy':'Cancel'}
-                </button>
-              </>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span role="status" style={{ fontSize: 'var(--fs-small)', color: 'var(--navy)', fontWeight: 600 }}>
+                    {elapsed < 2
+                      ? (lang === 'vi' ? 'Đang phối cỡ & tách bàn trải…' : 'Generating size ratios…')
+                      : (lang === 'vi' ? 'Đang giác sơ đồ & kiểm định 0,01 mm…' : 'Nesting & verifying 0.01 mm…')} · {elapsed}s
+                  </span>
+                  <button type="button" className="btn btn-sm" onClick={onCancelSolve}>
+                    {lang === 'vi' ? 'Dừng' : 'Cancel'}
+                  </button>
+                </div>
+                <div className="solve-progress-strip">
+                  <div className="solve-progress-bar" />
+                </div>
+              </div>
             )}
             <button
               type="button"

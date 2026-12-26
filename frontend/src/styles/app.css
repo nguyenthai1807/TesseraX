@@ -2353,10 +2353,10 @@ main.main-content {
 /* Always-mounted Props with Smooth Scale + Opacity Morphing */
 .mascot-prop-think {
   position: absolute;
-  top: -26px;
-  right: -28px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px);
+  top: -32px;
+  left: 50%;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px);
   border: 1.5px solid rgba(53, 95, 143, 0.25);
   border-radius: 999px;
   padding: 6px 12px;
@@ -2364,7 +2364,7 @@ main.main-content {
   gap: 5px;
   box-shadow: 0 10px 24px rgba(7, 29, 60, 0.14);
   opacity: 0;
-  transform: translate3d(-10px, 12px, 0) scale(0.55);
+  transform: translate3d(-50%, 12px, 0) scale(0.55);
   pointer-events: none;
   transition:
     opacity 540ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -2373,7 +2373,7 @@ main.main-content {
 
 .mascot-prop-think.show {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: translate3d(-50%, 0, 0) scale(1);
 }
 
 .mascot-prop-think span {
@@ -2390,10 +2390,10 @@ main.main-content {
 
 .mascot-prop-bulb {
   position: absolute;
-  top: -38px;
-  right: -4px;
+  top: -42px;
+  left: 50%;
   opacity: 0;
-  transform: translate3d(0, 16px, 0) scale(0.45) rotate(-14deg);
+  transform: translate3d(-50%, 16px, 0) scale(0.45) rotate(-10deg);
   pointer-events: none;
   transition:
     opacity 580ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -2402,7 +2402,7 @@ main.main-content {
 
 .mascot-prop-bulb.show {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  transform: translate3d(-50%, 0, 0) scale(1) rotate(0deg);
 }
 
 .mascot-prop-bulb.show .bulb-rays {

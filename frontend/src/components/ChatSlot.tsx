@@ -391,7 +391,9 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
       const vw = window.innerWidth;
       const minX = 28;
       const maxX = Math.max(120, vw - 170);
-      const dockX = vw > 560 ? Math.max(24, vw - 490) : Math.max(20, vw - 165);
+      // Leave generous clearance from <tx-chat> drawer (width ~420px + 20px right + Tessy 74px + 42px margin)
+      const insetPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tx-chat-inset')) || 440;
+      const dockX = vw > 640 ? Math.max(20, vw - insetPx - 118) : Math.max(16, vw - 168);
 
       const { open: isOpen, showWelcome: isGreeting } = modeRef.current;
 

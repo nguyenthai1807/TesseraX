@@ -60,6 +60,8 @@ export const CadViewer: React.FC<CadViewerProps> = ({
   const t = DICT[lang];
   const pan=useRef<number[]|null>(null);
   const [hand,setHand]=useState(false);
+  const [darkBlueprint, setDarkBlueprint] = useState(false);
+  const [undoStack, setUndoStack] = useState<UIPlacement[][]>([]);
   const svgRef = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
@@ -75,6 +77,23 @@ export const CadViewer: React.FC<CadViewerProps> = ({
   const [dragged, setDragged] = useState<UIPlacement | null>(null);
   const [canvasEl, setCanvasEl] = useState<HTMLDivElement | null>(null);
   const [canvas, setCanvas] = useState({ w: 1000, h: 450 });
+
+  useEffect(() => {
+    setUndoStack([]);
+  }, [activeMarkerId]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && undoStack.length > 0 && !busy) {
+        e.preventDefault();
+        const prev = undoStack[undoStack.length - 1];
+        setUndoStack((s) => s.slice(0, -1));
+        onUpdatePlacements(activeMarkerId, prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [undoStack, activeMarkerId, busy, onUpdatePlacements]);
 
   useEffect(() => {
     if (!canvasEl) return;
@@ -164,19 +183,44 @@ export const CadViewer: React.FC<CadViewerProps> = ({
     const pl = marker.placements.find((p) => p.uid === dragState.uid);
     const base = pl && pieceDefMap.get(`${pl.size}::${pl.piece_id}`);
     if (!pl || !base) return;
-    const newTx = round3(dragState.origTx + dxMm);
-    const newTy = round3(dragState.origTy + dyMm);
-    const verts = transformVertices(base, pl.rotation, newTx, newTy);
-    setDragged({ ...pl, tx: newTx, ty: newTy, vertices: verts, bbox: computeBBox(verts) });
+    let newTx = round3(dragState.origTx + dxMm);
+    let newTy = round3(dragState.origTy + dyMm);
+    let verts = transformVertices(base, pl.rotation, newTx, newTy);
+    let bbox = computeBBox(verts);
+    // Smart gentle magnetic snap to fabric boundaries (x=0, y=0, y=W) within 20 mm
+    const SNAP = 20;
+    if (Math.abs(bbox.minX) < SNAP || bbox.minX < 0) {
+      newTx = round3(newTx - bbox.minX);
+      verts = transformVertices(base, pl.rotation, newTx, newTy);
+      bbox = computeBBox(verts);
+    }
+    if (Math.abs(bbox.minY) < SNAP || bbox.minY < 0) {
+      newTy = round3(newTy - bbox.minY);
+      verts = transformVertices(base, pl.rotation, newTx, newTy);
+      bbox = computeBBox(verts);
+    } else if (Math.abs(W - bbox.maxY) < SNAP || bbox.maxY > W) {
+      newTy = round3(newTy + (W - bbox.maxY));
+      verts = transformVertices(base, pl.rotation, newTx, newTy);
+      bbox = computeBBox(verts);
+    }
+    setDragged({ ...pl, tx: newTx, ty: newTy, vertices: verts, bbox });
   };
 
   const handlePointerUp = () => {
     pan.current=null;
     if (dragState) setDragState(null);
     if (dragged) {
+      setUndoStack((s) => [...s.slice(-14), marker.placements]);
       onUpdatePlacements(marker.marker_id, placements);
       setDragged(null);
     }
+  };
+
+  const handleUndo = () => {
+    if (undoStack.length === 0 || busy) return;
+    const prev = undoStack[undoStack.length - 1];
+    setUndoStack((s) => s.slice(0, -1));
+    onUpdatePlacements(marker.marker_id, prev);
   };
 
   const toggleLock = () => {
@@ -250,80 +294,22 @@ export const CadViewer: React.FC<CadViewerProps> = ({
         <span className="badge badge-navy">{marker.placements.length} {lang === 'vi' ? 'chi tiết' : 'pieces'}</span>
       </details>
 
-      {/* Marker selector + CAD Controls */}
-      <div className="cad-toolbar">
-        <div className="cad-toolbar-group">
-          {markers.map((mk) => (
-            <button
-              key={mk.marker_id}
-              type="button"
-              className={`btn btn-sm ${mk.marker_id === marker.marker_id ? 'btn-navy' : ''}`}
-              onClick={() => {
-                onSelectMarker(mk.marker_id);
-                setSelectedUid(null);
-                setIsolatedSetId(null);
-              }}
-            >
-              #{mk.marker_id}
-            </button>
-          ))}
-        </div>
-
-        <div className="cad-toolbar-group">
-          <button className={'btn btn-sm '+(hand?'btn-navy':'')} aria-pressed={hand} onClick={()=>setHand(!hand)}>✥ Pan</button>
-          <button aria-label="Zoom out" type="button" className="btn btn-sm" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.25).toFixed(2)))}>
-            −
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => setZoom(1)}>
-            {Math.round(zoom*100)}%
-          </button>
-          <button type="button" className="btn btn-sm" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(12, +(z + 0.25).toFixed(2)))}>
-            +
-          </button>
+      {/* Marker Selector Strip */}
+      <div className="cad-marker-bar">
+        {markers.map((mk) => (
           <button
+            key={mk.marker_id}
             type="button"
-            className="btn btn-sm"
-            disabled={!selectedPiece || busy}
-            onClick={toggleLock}
+            className={`btn btn-sm ${mk.marker_id === marker.marker_id ? 'btn-navy' : ''}`}
+            onClick={() => {
+              onSelectMarker(mk.marker_id);
+              setSelectedUid(null);
+              setIsolatedSetId(null);
+            }}
           >
-            {selectedPiece?.locked ? <IconUnlock size={14} /> : <IconLock size={14} />}
-            {selectedPiece?.locked ? t.unlockPiece : t.lockPiece}
+            {lang === 'vi' ? 'Sơ đồ' : 'Marker'} #{mk.marker_id} · {mk.efficiencyPct.toFixed(1)}%
           </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            disabled={!canRotate}
-            title={setHasLock ? (lang==='vi'?'Bộ này có chi tiết đang khóa. Mở khóa để xoay cả bộ.':'This set has a locked piece. Unlock it to rotate the set.') : undefined}
-            onClick={toggleRotateSelected}
-          >
-            <IconRotate size={14} />
-            {t.rotate180}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
-            disabled={busy}
-            onClick={() =>
-              onRelayoutRemaining(
-                marker.marker_id,
-                marker.placements.filter((p) => p.locked)
-              )
-            }
-          >
-            {busy ? (lang==='vi'?'Đang giác lại…':'Nesting…') : t.relayoutBtn}
-          </button>
-          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onResetMarker(marker.marker_id)}>
-            {t.resetMarker}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-navy"
-            onClick={() => onDownloadSvg(svgRef.current, marker.marker_id)}
-          >
-            <IconDownload size={14} />
-            SVG
-          </button>
-        </div>
+        ))}
       </div>
 
       {/* Live Verification Alert Banner */}
@@ -421,10 +407,11 @@ export const CadViewer: React.FC<CadViewerProps> = ({
         </div>
       )}
 
-      {/* Interactive SVG Fabric Sheet */}
+      {/* Interactive SVG Fabric Sheet + Figma-style Floating Dock + Minimap */}
+      <div className="cad-stage-wrap">
       <div
         ref={setCanvasEl}
-        className={'cad-canvas-wrap '+(hand?'hand':'')}
+        className={`cad-canvas-wrap ${hand ? 'hand' : ''} ${darkBlueprint ? 'blueprint-dark' : ''}`}
         onPointerDown={e=>{
           const el=e.currentTarget;
           el.setPointerCapture(e.pointerId);
@@ -442,15 +429,15 @@ export const CadViewer: React.FC<CadViewerProps> = ({
           viewBox={`0 0 ${viewLen + padLeft + padRight} ${W + padTop + padBottom}`}
           onClick={() => setSelectedUid(null)}
         >
-          <defs><pattern id="fabric-grid" x={toSvgX(0)} y={toSvgY(0)} width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" stroke="#cedae8" strokeWidth="1.6" fill="none"/></pattern></defs>
+          <defs><pattern id="fabric-grid" x={toSvgX(0)} y={toSvgY(0)} width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" stroke={darkBlueprint ? 'rgba(148,197,255,0.16)' : '#cedae8'} strokeWidth="1.6" fill="none"/></pattern></defs>
           {/* Fabric sheet background */}
           <rect
             x={toSvgX(0)}
             y={toSvgY(W)}
             width={viewLen}
             height={W}
-            fill="#ffffff"
-            stroke="#071d3c"
+            fill={darkBlueprint ? '#0d2240' : '#ffffff'}
+            stroke={darkBlueprint ? '#60a5fa' : '#071d3c'}
             strokeWidth={3}
           />
 
@@ -599,7 +586,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
                     x={toSvgX(cx)}
                     y={toSvgY(cy) + 4.5 * u}
                     fontSize={labelSize}
-                    fill="#071d3c"
+                    fill={darkBlueprint ? '#f8fafc' : '#071d3c'}
                     textAnchor="middle"
                     fontWeight="700"
                     pointerEvents="none"
@@ -611,6 +598,96 @@ export const CadViewer: React.FC<CadViewerProps> = ({
             );
           })}
         </svg>
+      </div>
+
+      {/* Live Minimap when zoomed in > 135% */}
+      {zoom > 1.35 && (
+        <div className="cad-minimap" aria-hidden="true">
+          <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--navy)', marginBottom: 3 }}>
+            Minimap · {Math.round(zoom * 100)}%
+          </div>
+          <svg viewBox={`0 0 ${Math.max(400, marker.lengthMm + 60)} ${W}`} style={{ width: '100%', height: 42, display: 'block', background: darkBlueprint ? '#0d2240' : '#fff', borderRadius: 6 }}>
+            {placements.map((pl) => (
+              <polygon
+                key={pl.uid}
+                points={pl.vertices.map(([x, y]) => `${x},${W - y}`).join(' ')}
+                fill={SIZE_FILL[pl.size] ?? 'rgba(7,29,60,0.3)'}
+                stroke={SIZE_STROKE[pl.size] ?? '#071d3c'}
+                strokeWidth={18}
+              />
+            ))}
+          </svg>
+        </div>
+      )}
+
+      {/* Figma-style Floating Liquid Glass Pill Dock */}
+      <div className="cad-floating-dock" role="toolbar" aria-label="CAD Controls">
+        <button className={'btn btn-sm ' + (hand ? 'btn-navy' : '')} aria-pressed={hand} onClick={() => setHand(!hand)}>
+          ✥ {hand ? 'Pan' : 'Chọn/Kéo'}
+        </button>
+        <button aria-label="Zoom out" type="button" className="btn btn-sm" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.25).toFixed(2)))}>
+          −
+        </button>
+        <button type="button" className="btn btn-sm" onClick={() => setZoom(1)}>
+          {Math.round(zoom * 100)}%
+        </button>
+        <button type="button" className="btn btn-sm" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(12, +(z + 0.25).toFixed(2)))}>
+          +
+        </button>
+        <span className="cad-dock-sep" aria-hidden="true" />
+        <button
+          type="button"
+          className={'btn btn-sm ' + (darkBlueprint ? 'btn-navy' : '')}
+          onClick={() => setDarkBlueprint((d) => !d)}
+          title="Chuyển nền bàn cắt Sáng / Blueprint Tối"
+        >
+          {darkBlueprint ? '☀ Sáng' : '◐ Blueprint'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={undoStack.length === 0 || busy}
+          onClick={handleUndo}
+          title="Hoàn tác thao tác kéo gần nhất (Ctrl+Z)"
+        >
+          ↶ Undo{undoStack.length > 0 ? ` (${undoStack.length})` : ''}
+        </button>
+        <span className="cad-dock-sep" aria-hidden="true" />
+        <button type="button" className="btn btn-sm" disabled={!selectedPiece || busy} onClick={toggleLock}>
+          {selectedPiece?.locked ? <IconUnlock size={14} /> : <IconLock size={14} />}
+          {selectedPiece?.locked ? t.unlockPiece : t.lockPiece}
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={!canRotate}
+          title={setHasLock ? (lang === 'vi' ? 'Bộ này có chi tiết đang khóa. Mở khóa để xoay cả bộ.' : 'Unlock piece to rotate set.') : undefined}
+          onClick={toggleRotateSelected}
+        >
+          <IconRotate size={14} />
+          180°
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm btn-primary"
+          disabled={busy}
+          onClick={() =>
+            onRelayoutRemaining(
+              marker.marker_id,
+              marker.placements.filter((p) => p.locked)
+            )
+          }
+        >
+          {busy ? (lang === 'vi' ? 'Đang giác…' : 'Nesting…') : t.relayoutBtn}
+        </button>
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onResetMarker(marker.marker_id)}>
+          {t.resetMarker}
+        </button>
+        <button type="button" className="btn btn-sm btn-navy" onClick={() => onDownloadSvg(svgRef.current, marker.marker_id)}>
+          <IconDownload size={14} />
+          SVG
+        </button>
+      </div>
       </div>
     </section>
   );

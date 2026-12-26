@@ -27,6 +27,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
   const m = selected.metrics;
   const pc = selected.proposedConstraints;
   const sizes = Object.keys(m.perSizeConsumptionMPerPc);
+  const worstFabricM = Math.max(...options.map((o) => o.metrics.totalFabricUsedM));
 
   return (
     <>
@@ -74,6 +75,11 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
                 <span className={`badge ${opt.verification.valid ? 'badge-pass' : 'badge-fail'}`}>
                   {opt.verification.valid ? (lang==='vi'?'Đúng 100% đơn hàng':'Exact order') : `${opt.verification.errors.length} ${lang==='vi'?'lỗi':'errors'}`}
                 </span>
+                {worstFabricM - opt.metrics.totalFabricUsedM > 0.05 && (
+                  <span className="badge badge-pass">
+                    {lang === 'vi' ? 'Tiết kiệm' : 'Saves'} +{(worstFabricM - opt.metrics.totalFabricUsedM).toFixed(2)} m
+                  </span>
+                )}
                 <span className="badge badge-navy">
                   {lang==='vi'?'Vải thừa':'Waste'}: {opt.metrics.totalWasteM.toFixed(2)} m
                 </span>
