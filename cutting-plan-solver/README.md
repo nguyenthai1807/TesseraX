@@ -1,7 +1,5 @@
 # TesseraX Sparrow-NFP v2 (giác sơ đồ + kế hoạch cắt)
 
-Giải thích thuật toán để thuyết trình: `THUYET_MINH_THUAT_TOAN.md`.
-
 Lõi C++20 kiểu Sparrow, lập kế hoạch bằng OR-Tools, validator độc lập bằng Shapely.
 
 | Thư mục | Trạng thái |
