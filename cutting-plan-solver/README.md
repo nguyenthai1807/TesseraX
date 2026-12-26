@@ -6,7 +6,7 @@ Lõi C++20 kiểu Sparrow, lập kế hoạch bằng OR-Tools, validator độc 
 |---|---|
 | `solver/` | **Bản dùng được** (Giai đoạn 2): 42/42 ca stress, 15/15 test API. Web app gọi `solver/api.py` |
 | `phase3_wip/a_operators/` | Đang thử: Ruin & Recreate, hoán đổi khác cỡ, ép dải dài. Chưa chạy lại đủ 42 ca |
-| `phase3_wip/b_islands/` | Đang thử: mô hình đảo, đuổi theo, Set-Flip. **Mới biên dịch được, chưa chạy lần nào** |
+| `phase3_wip/b_islands/` | Đang thử: mô hình đảo, đuổi theo, Set-Flip. Đã chạy thử nhanh 7 cấu hình ở cả 3 chế độ xoay, chưa có số đo ablation |
 | `scripts/`, `data_stress/` | bộ test, benchmark, ablation |
 | `BAO_CAO_GIAI_DOAN_1.md`, `BAO_CAO_GIAI_DOAN_2.md`, `DATASET_AUDIT_REPORT.md` | báo cáo |
 
@@ -29,7 +29,7 @@ Mỗi biến thể: 7 bộ × 3 hạt giống × 45 giây, một bộ một lúc
 **Máy 1** đo nhóm `a_operators`. **Máy 2** đo nhóm `b_islands`:
 
 ```powershell
-# thử nhanh 15 giây trước, vì bản này chưa chạy lần nào
+# thử nhanh 15 giây trước để chắc máy đã cài đủ
 $env:PYTHONIOENCODING="utf-8"; $env:ABLATION_STORE="results/ablation_may2.json"
 python scripts/ablation.py run thu --dir phase3_wip/b_islands --time 15 --seeds 1 --env HALVE=1 ISL=1 CHASE=1
 # mốc và các biến thể
