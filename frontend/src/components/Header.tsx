@@ -58,6 +58,16 @@ export const Header: React.FC<HeaderProps> = ({
   const [isScrolled, setIsScrolled] = useState(false);
   const [scrollPct, setScrollPct] = useState(0);
   const closeTimer = useRef<number | null>(null);
+  const drawerRef = useRef<HTMLDialogElement>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // The drawer only exists on narrow screens: close it when the window becomes wide (rotating a tablet)
+  React.useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const onWide = () => wide.matches && drawerRef.current?.close();
+    wide.addEventListener('change', onWide);
+    return () => wide.removeEventListener('change', onWide);
+  }, []);
 
   React.useEffect(() => {
     const onScroll = () => {
@@ -218,6 +228,24 @@ export const Header: React.FC<HeaderProps> = ({
       <header className={`apple-nav ${isScrolled ? 'scrolled-pill' : ''} ${activeMega ? 'mega-open' : ''}`}>
         <button
           type="button"
+          className="nav-circle-btn nav-menu-btn"
+          onClick={() => {
+            setHoveredKey(null);
+            setLangOpen(false);
+            drawerRef.current?.showModal();
+            setDrawerOpen(true);
+          }}
+          aria-label={L('Mở menu', 'Open menu')}
+          aria-haspopup="dialog"
+          aria-expanded={drawerOpen}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
           className="apple-brand"
           onClick={() => go(() => onTabChange('home'))}
           aria-label={L('Trang chủ TesseraX', 'TesseraX home')}
@@ -350,6 +378,76 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
       </header>
+
+      {/* Phones and narrow screens: everything in the bar moves into a drawer that slides in from the left */}
+      <dialog
+        ref={drawerRef}
+        className="nav-drawer"
+        aria-label={L('Menu chính', 'Main menu')}
+        onClose={() => setDrawerOpen(false)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        }}
+      >
+        <div className="nav-drawer-body">
+          <div className="nav-drawer-head">
+            <span className="nav-drawer-brand">
+              <TesseraXLogo size={28} />
+              <span>TesseraX</span>
+            </span>
+            <button type="button" className="nav-circle-btn" onClick={() => drawerRef.current?.close()} aria-label={L('Đóng menu', 'Close menu')}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+          </div>
+
+          <nav className="nav-drawer-links" aria-label={L('Các trang', 'Pages')}>
+            {[...menus.map((m) => ({ tab: m.targetTab, label: t[m.labelKey] })), { tab: 'demo' as ActiveTab, label: L('Demo cắt vải', 'Fabric cutting demo') }].map((item) => (
+              <button
+                key={item.tab}
+                type="button"
+                className={activeTab === item.tab ? 'active' : ''}
+                aria-current={activeTab === item.tab ? 'page' : undefined}
+                onClick={() => {
+                  drawerRef.current?.close();
+                  go(() => onTabChange(item.tab));
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="nav-drawer-settings">
+            <div className="nav-drawer-row">
+              <span>{L('Ngôn ngữ', 'Language')}</span>
+              <div className="nav-drawer-seg" role="group" aria-label={L('Chọn ngôn ngữ', 'Choose a language')}>
+                {LANG_OPTIONS.map((opt) => (
+                  <button key={opt.code} type="button" aria-pressed={lang === opt.code} aria-label={opt.native} onClick={() => onSelectLang(opt.code)}>
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <button type="button" className="nav-drawer-row" role="switch" aria-checked={theme === 'dark'} onClick={onToggleTheme}>
+              <span>{L('Giao diện tối', 'Dark mode')}</span>
+              <span className="nav-drawer-switch" aria-hidden="true" />
+            </button>
+            <button type="button" className="nav-drawer-row" role="switch" aria-checked={soundEnabled} onClick={onToggleSound}>
+              <span>{L('Âm thanh', 'Sound')}</span>
+              <span className="nav-drawer-switch" aria-hidden="true" />
+            </button>
+            <button type="button" className="nav-drawer-row" onClick={onToggleRemoteApi}>
+              <span>{L('Nơi tính toán', 'Calculation engine')}</span>
+              <span className="nav-drawer-value">
+                <span className={`status-dot ${backend.connected && useRemoteApi ? '' : 'local'}`} />
+                {backend.connected && useRemoteApi ? 'BE v6.0' : L('Trên máy', 'Local')}
+              </span>
+            </button>
+          </div>
+        </div>
+      </dialog>
 
       {/* Smooth blurred backdrop */}
       <div
