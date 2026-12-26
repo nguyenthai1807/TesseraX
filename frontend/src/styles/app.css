@@ -2666,7 +2666,7 @@ main.main-content {
     flex: none;
   }
   .apple-nav-items,
-  .apple-nav-right > :not(.nav-demo-pill),
+  .apple-nav-right > :not(.nav-demo-pill):not(.nav-download-pill),
   .mega-panel,
   .mega-backdrop {
     display: none !important;
@@ -2674,7 +2674,8 @@ main.main-content {
   .apple-nav-right {
     margin-left: auto;
   }
-  .apple-nav .nav-demo-pill {
+  .apple-nav .nav-demo-pill,
+  .apple-nav .nav-download-pill {
     min-height: 40px;
   }
 }

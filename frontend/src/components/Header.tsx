@@ -189,6 +189,13 @@ export const Header: React.FC<HeaderProps> = ({
         keywords: 'xem thu demo mo phong vai nhung vai in 1 chieu',
         action: () => go(() => onTabChange('demo')),
       },
+      {
+        group: L('Chức năng chính', 'Main Features'),
+        title: L('Tải ứng dụng TesseraX Desktop', 'Download TesseraX Desktop App'),
+        desc: L('Cài đặt bản máy tính chạy ngoại tuyến cho Windows, macOS và Linux.', 'Install the offline desktop app for Windows, macOS, and Linux.'),
+        keywords: 'tai ve download desktop app windows macos linux cai dat',
+        action: () => go(() => onTabChange('download')),
+      },
     ];
 
     const samples = friendlySamples.map((fs) => ({
@@ -539,6 +546,19 @@ export const Header: React.FC<HeaderProps> = ({
             {L('Xem thử', 'Demo')}
           </button>
 
+          {/* Desktop App "Tải về" / "Download" pill */}
+          <button
+            type="button"
+            className={`nav-download-pill ${activeTab === 'download' ? 'active' : ''}`}
+            onClick={() => go(() => onTabChange('download'))}
+            aria-current={activeTab === 'download' ? 'page' : undefined}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5M4 19h16" />
+            </svg>
+            <span>{L('Tải về', 'Download')}</span>
+          </button>
+
           {/* Scrolled CTA pill */}
           <button
             type="button"
@@ -585,7 +605,11 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           <nav className="nav-drawer-links" aria-label={L('Các trang', 'Pages')}>
-            {[...menus.map((m) => ({ tab: m.targetTab, label: t[m.labelKey] })), { tab: 'demo' as ActiveTab, label: L('Xem thử cắt vải', 'Interactive Demo') }].map((item) => (
+            {[
+              ...menus.map((m) => ({ tab: m.targetTab, label: t[m.labelKey] })),
+              { tab: 'demo' as ActiveTab, label: L('Xem thử cắt vải', 'Interactive Demo') },
+              { tab: 'download' as ActiveTab, label: L('Tải ứng dụng Desktop', 'Download Desktop') },
+            ].map((item) => (
               <button
                 key={item.tab}
                 type="button"
