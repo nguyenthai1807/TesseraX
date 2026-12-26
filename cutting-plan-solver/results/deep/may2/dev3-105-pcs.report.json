@@ -1,0 +1,361 @@
+{
+ "status": "OK",
+ "reasons": [],
+ "alerts": [],
+ "limits": {
+  "mode": "free_180",
+  "max_plies": null,
+  "max_sets": null,
+  "max_length": null
+ },
+ "runtime_s": 297.53,
+ "plans": [
+  {
+   "name": "Balanced-19sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "marker_id": 1,
+     "ratio": {
+      "M": 15
+     },
+     "sets": 15,
+     "plies": 7,
+     "spreads": [
+      7
+     ],
+     "length_m": 5.6301,
+     "util": 95.146
+    }
+   ],
+   "kpis": {
+    "n_markers": 1,
+    "n_spreads": 1,
+    "marker_lengths_m": [
+     5.6301
+    ],
+    "marker_utils": [
+     95.146
+    ],
+    "util": 95.146,
+    "fabric_m": 39.4106,
+    "ideal_m": 37.4975,
+    "m_per_unit": 0.37534,
+    "m_per_unit_by_size": {
+     "M": 0.37534
+    },
+    "waste_m": 1.9131,
+    "runtime_min": 4.959
+   },
+   "proposed": {
+    "max_plies_per_spread": 7,
+    "max_sets_per_marker": 15,
+    "max_table_length_mm": 5631
+   },
+   "clearance_mm": {
+    "pieces": 0.00302,
+    "edges": 0.0025
+   },
+   "file": "dev3-105-pcs.plan1.json"
+  },
+  {
+   "name": "Balanced-14sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "marker_id": 1,
+     "ratio": {
+      "M": 14
+     },
+     "sets": 14,
+     "plies": 7,
+     "spreads": [
+      7
+     ],
+     "length_m": 5.2905,
+     "util": 94.503
+    },
+    {
+     "marker_id": 2,
+     "ratio": {
+      "M": 7
+     },
+     "sets": 7,
+     "plies": 1,
+     "spreads": [
+      1
+     ],
+     "length_m": 2.8871,
+     "util": 86.587
+    }
+   ],
+   "kpis": {
+    "n_markers": 2,
+    "n_spreads": 2,
+    "marker_lengths_m": [
+     5.2905,
+     2.8871
+    ],
+    "marker_utils": [
+     94.503,
+     86.587
+    ],
+    "util": 93.93,
+    "fabric_m": 39.9205,
+    "ideal_m": 37.4975,
+    "m_per_unit": 0.3802,
+    "m_per_unit_by_size": {
+     "M": 0.3802
+    },
+    "waste_m": 2.423,
+    "runtime_min": 4.959
+   },
+   "proposed": {
+    "max_plies_per_spread": 7,
+    "max_sets_per_marker": 14,
+    "max_table_length_mm": 5291
+   },
+   "clearance_mm": {
+    "pieces": 0.003,
+    "edges": 0.0025
+   },
+   "file": "dev3-105-pcs.plan2.json"
+  },
+  {
+   "name": "High-25sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "marker_id": 1,
+     "ratio": {
+      "M": 21
+     },
+     "sets": 21,
+     "plies": 5,
+     "spreads": [
+      5
+     ],
+     "length_m": 8.1736,
+     "util": 91.753
+    }
+   ],
+   "kpis": {
+    "n_markers": 1,
+    "n_spreads": 1,
+    "marker_lengths_m": [
+     8.1736
+    ],
+    "marker_utils": [
+     91.753
+    ],
+    "util": 91.753,
+    "fabric_m": 40.868,
+    "ideal_m": 37.4975,
+    "m_per_unit": 0.38922,
+    "m_per_unit_by_size": {
+     "M": 0.38922
+    },
+    "waste_m": 3.3706,
+    "runtime_min": 4.958
+   },
+   "proposed": {
+    "max_plies_per_spread": 5,
+    "max_sets_per_marker": 21,
+    "max_table_length_mm": 8174
+   },
+   "clearance_mm": {
+    "pieces": 0.00302,
+    "edges": 0.0025
+   },
+   "file": "dev3-105-pcs.plan3.json"
+  },
+  {
+   "name": "Balanced-11sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "marker_id": 1,
+     "ratio": {
+      "M": 11
+     },
+     "sets": 11,
+     "plies": 9,
+     "spreads": [
+      9
+     ],
+     "length_m": 4.2605,
+     "util": 92.202
+    },
+    {
+     "marker_id": 2,
+     "ratio": {
+      "M": 6
+     },
+     "sets": 6,
+     "plies": 1,
+     "spreads": [
+      1
+     ],
+     "length_m": 2.5807,
+     "util": 83.029
+    }
+   ],
+   "kpis": {
+    "n_markers": 2,
+    "n_spreads": 2,
+    "marker_lengths_m": [
+     4.2605,
+     2.5807
+    ],
+    "marker_utils": [
+     92.202,
+     83.029
+    ],
+    "util": 91.624,
+    "fabric_m": 40.9255,
+    "ideal_m": 37.4975,
+    "m_per_unit": 0.38977,
+    "m_per_unit_by_size": {
+     "M": 0.38977
+    },
+    "waste_m": 3.4281,
+    "runtime_min": 4.959
+   },
+   "proposed": {
+    "max_plies_per_spread": 9,
+    "max_sets_per_marker": 11,
+    "max_table_length_mm": 4261
+   },
+   "clearance_mm": {
+    "pieces": 0.00301,
+    "edges": 0.0025
+   },
+   "file": "dev3-105-pcs.plan4.json"
+  },
+  {
+   "name": "Balanced-8sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "marker_id": 1,
+     "ratio": {
+      "M": 7
+     },
+     "sets": 7,
+     "plies": 15,
+     "spreads": [
+      15
+     ],
+     "length_m": 2.8871,
+     "util": 86.587
+    }
+   ],
+   "kpis": {
+    "n_markers": 1,
+    "n_spreads": 1,
+    "marker_lengths_m": [
+     2.8871
+    ],
+    "marker_utils": [
+     86.587
+    ],
+    "util": 86.587,
+    "fabric_m": 43.3063,
+    "ideal_m": 37.4975,
+    "m_per_unit": 0.41244,
+    "m_per_unit_by_size": {
+     "M": 0.41244
+    },
+    "waste_m": 5.8088,
+    "runtime_min": 4.959
+   },
+   "proposed": {
+    "max_plies_per_spread": 15,
+    "max_sets_per_marker": 7,
+    "max_table_length_mm": 2888
+   },
+   "clearance_mm": {
+    "pieces": 0.00358,
+    "edges": 0.0025
+   },
+   "file": "dev3-105-pcs.plan5.json"
+  },
+  {
+   "name": "Compact-6sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "marker_id": 1,
+     "ratio": {
+      "M": 6
+     },
+     "sets": 6,
+     "plies": 17,
+     "spreads": [
+      17
+     ],
+     "length_m": 2.5807,
+     "util": 83.029
+    },
+    {
+     "marker_id": 2,
+     "ratio": {
+      "M": 3
+     },
+     "sets": 3,
+     "plies": 1,
+     "spreads": [
+      1
+     ],
+     "length_m": 1.72,
+     "util": 62.288
+    }
+   ],
+   "kpis": {
+    "n_markers": 2,
+    "n_spreads": 2,
+    "marker_lengths_m": [
+     2.5807,
+     1.72
+    ],
+    "marker_utils": [
+     83.029,
+     62.288
+    ],
+    "util": 82.247,
+    "fabric_m": 45.5915,
+    "ideal_m": 37.4975,
+    "m_per_unit": 0.4342,
+    "m_per_unit_by_size": {
+     "M": 0.4342
+    },
+    "waste_m": 8.094,
+    "runtime_min": 4.959
+   },
+   "proposed": {
+    "max_plies_per_spread": 17,
+    "max_sets_per_marker": 6,
+    "max_table_length_mm": 2581
+   },
+   "clearance_mm": {
+    "pieces": 0.00307,
+    "edges": 0.0025
+   },
+   "file": "dev3-105-pcs.plan6.json"
+  }
+ ],
+ "fabric_model": {
+  "slope": 1.1596,
+  "end_loss_mm": 85.1,
+  "sets_range": [
+   6,
+   25
+  ]
+ }
+}
