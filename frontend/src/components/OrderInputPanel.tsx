@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { DirectionMode, InputDataset, Lang, PlanConstraints, RotationDeg } from '../types/cutting';
+import type { QualifyingRecord } from '../services/apiClient';
 import { DICT } from '../i18n/translations';
 import { IconUpload } from './Icons';
 
@@ -8,13 +9,21 @@ export interface SampleItem {
   label: string;
   file: string;
   meta: string;
+  v6EffPct?: number;
 }
 
 export const OFFICIAL_SAMPLES: SampleItem[] = [
-  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: 'W=1500 · 965 sp' },
-  { id: '228', label: '228.json', file: '/samples/228.json', meta: 'W=1500 · 810 sp' },
-  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: 'W=1390 · 860 sp' },
-  { id: 'dev3-105-pcs', label: 'dev3-105-pcs.json', file: '/samples/dev3-105-pcs.json', meta: 'W=1500 · 105 sp (M)' },
+  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: 'W=1500 · 965 sp', v6EffPct: 84.31 },
+  { id: '228', label: '228.json', file: '/samples/228.json', meta: 'W=1500 · 810 sp', v6EffPct: 81.56 },
+  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: 'W=1390 · 860 sp', v6EffPct: 80.23 },
+  { id: 'dev3-105-pcs', label: 'dev3-105-pcs.json', file: '/samples/dev3-105-pcs.json', meta: 'W=1500 · 105 sp (M)', v6EffPct: 95.15 },
+  { id: '282626', label: '282626.json', file: '/samples/282626.json', meta: 'W=1500 · V6.0', v6EffPct: 88.20 },
+  { id: 'Z80252', label: 'Z80252.json', file: '/samples/Z80252.json', meta: 'W=1500 · V6.0', v6EffPct: 87.85 },
+  { id: '44720', label: '44720.json', file: '/samples/44720.json', meta: 'W=1500 · V6.0', v6EffPct: 86.59 },
+  { id: 'IN51', label: 'IN51.json', file: '/samples/IN51.json', meta: 'W=1500 · V6.0', v6EffPct: 85.65 },
+  { id: '232161', label: '232161.json', file: '/samples/232161.json', meta: 'W=1500 · V6.0', v6EffPct: 84.98 },
+  { id: '54304', label: '54304.json', file: '/samples/54304.json', meta: 'W=1500 · V6.0', v6EffPct: 84.78 },
+  { id: 'V3207-BLUE', label: 'V3207-BLUE.json', file: '/samples/V3207-BLUE.json', meta: 'W=1500 · V6.0', v6EffPct: 80.72 },
 ];
 
 interface OrderInputPanelProps {
@@ -24,12 +33,16 @@ interface OrderInputPanelProps {
   constraints: PlanConstraints;
   solving: boolean;
   uploadError: string | null;
+  qualifyingList: QualifyingRecord[];
+  qualifyingLoading?: boolean;
   onAskUploadError: () => void;
   onLoadFile: (file: File) => void;
   onLoadSample: (sample: SampleItem) => void;
+  onLoadQualifyingSet: (sid: number) => void;
   onChangeConstraints: (next: PlanConstraints) => void;
   onRunSolve: () => void;
   onCancelSolve: () => void;
+  onReplaySimulation?: () => void;
 }
 
 export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
@@ -39,17 +52,24 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
   constraints,
   solving,
   uploadError,
+  qualifyingList,
+  qualifyingLoading = false,
   onAskUploadError,
   onLoadFile,
   onLoadSample,
+  onLoadQualifyingSet,
   onChangeConstraints,
   onRunSolve,
   onCancelSolve,
+  onReplaySimulation,
 }) => {
   const t = DICT[lang];
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [libraryTab, setLibraryTab] = useState<'final' | 'qualifying'>('final');
+  const [qSearch, setQSearch] = useState('');
+  const [qCluster, setQCluster] = useState<string>('all');
 
   useEffect(() => {
     if (!solving) return;
@@ -58,6 +78,15 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
     const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - t0) / 1000)), 1000);
     return () => window.clearInterval(timer);
   }, [solving, dataset]);
+
+  const filteredQualifying = useMemo(() => {
+    const needle = qSearch.trim().toLowerCase();
+    return qualifyingList.filter((r) => {
+      if (qCluster !== 'all' && r.cluster !== qCluster) return false;
+      if (!needle) return true;
+      return String(r.id).includes(needle) || r.file.toLowerCase().includes(needle);
+    });
+  }, [qualifyingList, qSearch, qCluster]);
 
   const handleNumber = (raw: string): number | null => {
     const trimmed = raw.trim();
@@ -86,25 +115,42 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
     onChangeConstraints({ ...constraints, pieceRotOverrides: next });
   };
 
+  const pickRandomQualifying = () => {
+    const pool = filteredQualifying.length > 0 ? filteredQualifying : qualifyingList;
+    if (pool.length === 0) return;
+    const item = pool[Math.floor(Math.random() * pool.length)];
+    onLoadQualifyingSet(item.id);
+  };
+
   return (
     <section className="card">
       <div className="card-header">
         <h2 className="section-title">
           <IconUpload size={18} />
-          {lang==='vi'?'Đơn hàng':'Order'}
+          {lang === 'vi' ? 'Đơn hàng & Kho 1.011 bộ dữ liệu' : 'Order & 1,011 Dataset Library'}
         </h2>
-        {dataset && (
-          <span className="badge badge-navy">
-            {datasetName} · W = {dataset.W} mm · {dataset.pieces.length} {lang==='vi'?'chi tiết':'pieces'}
-          </span>
-        )}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {dataset && (
+            <span className="badge badge-navy">
+              {datasetName} · W = {dataset.W} mm · {dataset.pieces.length} {lang === 'vi' ? 'chi tiết' : 'pieces'}
+            </span>
+          )}
+          {dataset && onReplaySimulation && (
+            <button type="button" className="btn btn-sm btn-emerald-soft" onClick={onReplaySimulation}>
+              ▶ {lang === 'vi' ? 'Mô phỏng máy cắt' : 'Run Machine Sim'}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid-2">
-        {/* Upload & Sample Column */}
+        {/* Upload & 11 Final + 1,000 Qualifying Library Column */}
         <div>
           <div
-            role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter") fileRef.current?.click()}} className={`dropzone ${dragOver ? 'dragover' : ''}`}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter') fileRef.current?.click(); }}
+            className={`dropzone ${dragOver ? 'dragover' : ''}`}
             onClick={() => fileRef.current?.click()}
             onDragOver={(e) => {
               e.preventDefault();
@@ -126,14 +172,17 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (f) onLoadFile(f);
-                // Let the same file be chosen again after it was edited
                 e.target.value = '';
               }}
             />
             <div style={{ fontWeight: 700, color: 'var(--navy)', marginBottom: 4 }}>
               {t.uploadDrop}
             </div>
-
+            <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ink-3)' }}>
+              {lang === 'vi'
+                ? 'Hỗ trợ cả định dạng Chung kết ({ W, order, pieces }) và Vòng loại ({ placements }) — tự động mô phỏng máy cắt khi nạp'
+                : 'Supports both Final ({ W, order, pieces }) & Qualifying ({ placements }) JSON — launches live simulation automatically'}
+            </div>
           </div>
 
           {uploadError && (
@@ -145,21 +194,96 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
             </div>
           )}
 
-          <div style={{ marginTop: 12, fontSize: 'var(--fs-small)', fontWeight: 600, color: 'var(--ink-2)' }}>
-            {t.uploadSamples}
+          {/* Switch between 11 Final Round datasets (BE v6.0 84.43%) and 1,000 Qualifying JSONs */}
+          <div className="dataset-lib-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={libraryTab === 'final'}
+              className={`dataset-lib-tab ${libraryTab === 'final' ? 'active' : ''}`}
+              onClick={() => setLibraryTab('final')}
+            >
+              {lang === 'vi' ? '11 bộ Chung kết (BE v6.0 · 84,43%)' : '11 Final Sets (BE v6.0 · 84.43%)'}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={libraryTab === 'qualifying'}
+              className={`dataset-lib-tab ${libraryTab === 'qualifying' ? 'active' : ''}`}
+              onClick={() => setLibraryTab('qualifying')}
+            >
+              {lang === 'vi' ? `1.000 bộ Vòng loại (${qualifyingList.length || 1000})` : `1,000 Qualifying (${qualifyingList.length || 1000})`}
+            </button>
           </div>
-          <div className="sample-chips">
-            {OFFICIAL_SAMPLES.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                className={`sample-chip ${datasetName === s.label ? 'active' : ''}`}
-                onClick={() => onLoadSample(s)}
-              >
-                {s.id}
-              </button>
-            ))}
-          </div>
+
+          {libraryTab === 'final' ? (
+            <div className="sample-chips" style={{ marginTop: 10 }}>
+              {OFFICIAL_SAMPLES.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`sample-chip ${datasetName === s.label ? 'active' : ''}`}
+                  onClick={() => onLoadSample(s)}
+                  title={`${s.label} · ${s.meta}${s.v6EffPct ? ` · BE v6.0: ${s.v6EffPct}%` : ''}`}
+                >
+                  <span>{s.id}</span>
+                  {s.v6EffPct && <span className="sample-chip-eff">{s.v6EffPct.toFixed(1)}%</span>}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="qualifying-browser">
+              <div className="qualifying-toolbar">
+                <input
+                  type="search"
+                  className="field-input qualifying-search"
+                  placeholder={lang === 'vi' ? 'Tìm số hiệu 0–999 (vd: 252, 00042)…' : 'Search set 0–999…'}
+                  value={qSearch}
+                  onChange={(e) => setQSearch(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm btn-navy"
+                  onClick={pickRandomQualifying}
+                  disabled={qualifyingLoading || qualifyingList.length === 0}
+                >
+                  🎲 {lang === 'vi' ? 'Ngẫu nhiên' : 'Random'}
+                </button>
+              </div>
+              <div className="qualifying-clusters">
+                {['all', '000-250', '251-500', '501-750', '751-999'].map((cl) => (
+                  <button
+                    key={cl}
+                    type="button"
+                    className={`sample-chip ${qCluster === cl ? 'active' : ''}`}
+                    onClick={() => setQCluster(cl)}
+                  >
+                    {cl === 'all' ? (lang === 'vi' ? 'Tất cả (1.000)' : 'All (1,000)') : cl}
+                  </button>
+                ))}
+              </div>
+              <div className="qualifying-grid">
+                {filteredQualifying.slice(0, 60).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`qualifying-item ${datasetName === item.file ? 'active' : ''}`}
+                    onClick={() => onLoadQualifyingSet(item.id)}
+                    disabled={qualifyingLoading}
+                  >
+                    <span className="q-id">#{String(item.id).padStart(3, '0')}</span>
+                    <span className="q-util">{item.util.toFixed(1)}%</span>
+                    <span className="q-meta">{item.n}/{item.n_upper} bộ</span>
+                  </button>
+                ))}
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 6 }}>
+                {lang === 'vi'
+                  ? `Hiển thị ${Math.min(60, filteredQualifying.length)} / ${filteredQualifying.length} bộ khớp (gõ số 0–999 để nhảy thẳng tới bất kỳ bộ nào).`
+                  : `Showing ${Math.min(60, filteredQualifying.length)} / ${filteredQualifying.length} matching sets (type 0–999 to jump).`}
+              </div>
+            </div>
+          )}
 
           {dataset && (
             <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -186,7 +310,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
         {/* Constraints Column */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ fontSize: 'var(--fs-ui)', fontWeight: 700, color: 'var(--navy)' }}>
-            {lang==='vi'?'Giới hạn · Trống để tự đề xuất':'Limits · Blank for auto'}
+            {lang === 'vi' ? 'Giới hạn · Trống để tự đề xuất' : 'Limits · Blank for auto'}
           </div>
 
           <div className="grid-3">
@@ -250,7 +374,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
           </div>
 
           <div style={{ fontSize: 'var(--fs-ui)', fontWeight: 700, color: 'var(--navy)', marginTop: 4 }}>
-            {lang==='vi'?'Chiều giác · 0° / 180°':'Orientation · 0° / 180°'}
+            {lang === 'vi' ? 'Chiều giác · 0° / 180°' : 'Orientation · 0° / 180°'}
           </div>
 
           <div className="mode-grid">
@@ -267,20 +391,19 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
             ))}
           </div>
 
-          {/* Per-piece 0°/180° override when Free mode is selected */}
           {constraints.directionMode === 'free_180' && dataset && (
             <details style={{ marginTop: 4 }}>
               <summary style={{ cursor: 'pointer', fontSize: 'var(--fs-small)', fontWeight: 600, color: 'var(--navy)' }}>
-                {lang==='vi'?'Tùy chỉnh góc xoay 0° / 180° riêng cho từng chi tiết':'Per-piece rotation'} ({dataset.pieces.length}{lang==='vi'?' mục':' items'})
+                {lang === 'vi' ? 'Tùy chỉnh góc xoay 0° / 180° riêng cho từng chi tiết' : 'Per-piece rotation'} ({dataset.pieces.length}{lang === 'vi' ? ' mục' : ' items'})
               </summary>
               <div className="table-wrap" style={{ maxHeight: 190, overflowY: 'auto', marginTop: 8 }}>
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>{lang==='vi'?'Cỡ':'Size'}</th>
-                      <th>{lang==='vi'?'Chi tiết':'Piece'}</th>
-                      <th>{lang==='vi'?'SL/bộ':'Qty/set'}</th>
-                      <th>{lang==='vi'?'Góc xoay quy định':'Rotation'}</th>
+                      <th>{lang === 'vi' ? 'Cỡ' : 'Size'}</th>
+                      <th>{lang === 'vi' ? 'Chi tiết' : 'Piece'}</th>
+                      <th>{lang === 'vi' ? 'SL/bộ' : 'Qty/set'}</th>
+                      <th>{lang === 'vi' ? 'Góc xoay quy định' : 'Rotation'}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -299,9 +422,9 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
                               value={cur === undefined ? 'auto' : String(cur)}
                               onChange={(e) => setPieceOverride(key, e.target.value)}
                             >
-                              <option value="auto">{lang==='vi'?'Tự động (0° hoặc 180°)':'Auto (0° or 180°)'}</option>
-                              <option value="0">{lang==='vi'?'Cố định':'Fixed'} 0°</option>
-                              <option value="180">{lang==='vi'?'Cố định':'Fixed'} 180°</option>
+                              <option value="auto">{lang === 'vi' ? 'Tự động (0° hoặc 180°)' : 'Auto (0° or 180°)'}</option>
+                              <option value="0">{lang === 'vi' ? 'Cố định' : 'Fixed'} 0°</option>
+                              <option value="180">{lang === 'vi' ? 'Cố định' : 'Fixed'} 180°</option>
                             </select>
                           </td>
                         </tr>

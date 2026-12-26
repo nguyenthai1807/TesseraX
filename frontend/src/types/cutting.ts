@@ -130,6 +130,8 @@ export interface TeamMember {
   role: string;
 }
 
-export type ActiveTab = 'home' | 'plan' | 'cad' | 'ratio' | 'export';
+export type ActiveTab = 'home' | 'demo' | 'plan' | 'cad' | 'ratio' | 'export';
+
+export type ThemeMode = 'light' | 'dark';
 
 export type Lang = 'vi' | 'en' | 'ja' | 'ko' | 'zh' | 'fr';

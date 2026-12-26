@@ -2,11 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ActiveTab,
   CuttingPlanOption,
+  DirectionMode,
   InputDataset,
   Lang,
   MarkerSummary,
+  OutputJson,
   PlanConstraints,
   TeamMember,
+  ThemeMode,
   UIPlacement,
 } from './types/cutting';
 import { Header } from './components/Header';
@@ -19,12 +22,21 @@ import { RatioNestingPanel } from './components/RatioNestingPanel';
 import { ExportAndChecklist } from './components/ExportAndChecklist';
 import { ChatSlot } from './components/ChatSlot';
 import { PrintReport } from './components/PrintReport';
+import { LiveNestingSimulator } from './components/LiveNestingSimulator';
+import { InteractiveDemoShowcase } from './components/InteractiveDemoShowcase';
 import {
+  buildOptionsFromOutputJson,
   checkBackendHealth,
+  fetchFinalDatasetBundle,
+  fetchQualifyingIndex,
+  fetchQualifyingSet,
+  renestLockedRemote,
   solveCuttingPlan,
   type BackendHealth,
+  type QualifyingRecord,
 } from './services/apiClient';
 import { packMarkerInWorker } from './services/engineWorker';
+import { soundEngine } from './services/soundEngine';
 import {
   buildMarkerSummary,
   computeEightMetrics,
@@ -36,19 +48,31 @@ const DEFAULT_CONSTRAINTS: PlanConstraints = {
   maxLayers: null,
   maxSetsPerMarker: null,
   maxMarkerLengthMm: null,
-  directionMode: 'one_way_per_set',
+  directionMode: 'free_180',
   pieceRotOverrides: {},
 };
 
 const DEFAULT_TEAM: TeamMember[] = [
   { name: 'Kỹ sư hệ thống 1', studentId: 'ENG-01', role: 'Frontend & CAD' },
   { name: 'Kỹ sư hệ thống 2', studentId: 'ENG-02', role: 'AI Assistant' },
-  { name: 'Kỹ sư hệ thống 3', studentId: 'ENG-03', role: 'Solver Engine' },
+  { name: 'Kỹ sư hệ thống 3', studentId: 'ENG-03', role: 'Solver Engine v6.0' },
   { name: 'Kỹ sư hệ thống 4', studentId: 'ENG-04', role: 'Security & API' },
 ];
 
+function getInitialTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem('tesserax_theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // ignore
+  }
+  return 'light';
+}
+
 export const App: React.FC = () => {
   const [lang, setLang] = useState<Lang>('vi');
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(() => soundEngine.isEnabled());
   const [activeTab, setActiveTab] = useState<ActiveTab>('home');
   const [visitedCad, setVisitedCad] = useState(false);
   const [downloadedResult, setDownloadedResult] = useState(false);
@@ -57,11 +81,14 @@ export const App: React.FC = () => {
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [helpRequest, setHelpRequest] = useState<{ id: number; code?: 'BAD_FILE' | 'MISSING_PIECE' | 'OVERLAP' | 'OUT_OF_FABRIC'; question?: string } | null>(null);
   const [constraints, setConstraints] = useState<PlanConstraints>(DEFAULT_CONSTRAINTS);
-  // Limits the shown plan was solved with: manual edits are checked against these, not unsaved form values
   const [solvedConstraints, setSolvedConstraints] = useState<PlanConstraints>(DEFAULT_CONSTRAINTS);
   const [solving, setSolving] = useState(false);
   const [solveError, setSolveError] = useState<string | null>(null);
   const [packing, setPacking] = useState(false);
+  const [showLiveSim, setShowLiveSim] = useState(false);
+  const [simRunKey, setSimRunKey] = useState(0);
+  const [qualifyingList, setQualifyingList] = useState<QualifyingRecord[]>([]);
+  const [qualifyingLoading, setQualifyingLoading] = useState(false);
   const solveJob = useRef<AbortController | null>(null);
   const packJob = useRef<AbortController | null>(null);
   const loadRequest = useRef(0);
@@ -77,10 +104,32 @@ export const App: React.FC = () => {
     baseUrl: '',
   });
 
+  // Sync theme attribute on <html> + localStorage
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem('tesserax_theme', theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
+
+  const handleToggleTheme = () => {
+    soundEngine.playStep();
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    soundEngine.setEnabled(next);
+    setSoundEnabled(next);
+  };
+
   const selectedOption = options.find((o) => o.id === selectedOptionId) ?? options[0] ?? null;
   useEffect(() => {
     if (activeTab === 'cad' && selectedOption) setVisitedCad(true);
   }, [activeTab, selectedOption]);
+
   const requestHelp = (code?: 'BAD_FILE' | 'MISSING_PIECE' | 'OVERLAP' | 'OUT_OF_FABRIC', question?: string) =>
     setHelpRequest((prev) => ({ id: (prev?.id ?? 0) + 1, code, question }));
 
@@ -89,20 +138,86 @@ export const App: React.FC = () => {
       setBackend(h);
       if (h.connected) setUseRemoteApi(true);
     });
-    // Preload default official sample metadata so switching to Studio is instant
-    loadSample(OFFICIAL_SAMPLES[3], true);
+    fetchQualifyingIndex().then((list) => {
+      if (list.length > 0) setQualifyingList(list);
+    });
+    // Preload default official sample silently (no auto sound/sim until user interacts)
+    loadSample(OFFICIAL_SAMPLES[3], true, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const parseAndValidateJson = (raw: unknown): InputDataset => {
+  /** Supports BOTH Final Round JSON ({ W, order, pieces }) AND Qualifying Round JSON ({ placements: [...] }) */
+  const parseAndValidateJson = (
+    raw: unknown
+  ): { dataset: InputDataset; verifiedOutput?: OutputJson } => {
     if (!raw || typeof raw !== 'object') throw new Error('File JSON không hợp lệ.');
     const obj = raw as Record<string, unknown>;
-    if (typeof obj.W !== 'number' || obj.W <= 0) throw new Error('Thiếu trường khổ vải W > 0.');
-    if (!obj.order || typeof obj.order !== 'object') throw new Error('Thiếu trường order.');
-    if (!Array.isArray(obj.pieces) || obj.pieces.length === 0) {
-      throw new Error('Thiếu danh sách chi tiết pieces.');
+
+    // Case 1: Standard Final Round schema { W, order, pieces }
+    if (typeof obj.W === 'number' && obj.W > 0 && obj.order && Array.isArray(obj.pieces)) {
+      if (obj.pieces.length === 0) throw new Error('Thiếu danh sách chi tiết pieces.');
+      return { dataset: raw as InputDataset };
     }
-    return raw as InputDataset;
+
+    // Case 2: Qualifying Round schema { placements: [{ set_id, piece_id, vertices }] }
+    if (Array.isArray(obj.placements) && obj.placements.length > 0) {
+      const rawPls = obj.placements as {
+        set_id?: number;
+        size?: string;
+        piece_id?: string;
+        vertices?: [number, number][];
+      }[];
+      const setIds = Array.from(new Set(rawPls.map((p) => Number(p.set_id ?? 1)))).sort((a, b) => a - b);
+      const firstSet = setIds[0] ?? 1;
+      const counts = new Map<string, number>();
+      const vertsMap = new Map<string, [number, number][]>();
+
+      for (const p of rawPls) {
+        if (Number(p.set_id ?? 1) !== firstSet || !Array.isArray(p.vertices) || p.vertices.length < 3) continue;
+        const pid = String(p.piece_id ?? 'piece');
+        counts.set(pid, (counts.get(pid) ?? 0) + 1);
+        if (!vertsMap.has(pid)) {
+          let minX = Infinity;
+          let minY = Infinity;
+          for (const [x, y] of p.vertices) {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+          }
+          vertsMap.set(
+            pid,
+            p.vertices.map(([x, y]) => [Number((x - minX).toFixed(3)), Number((y - minY).toFixed(3))])
+          );
+        }
+      }
+
+      const pieces = Array.from(counts.entries()).map(([id, quantity]) => ({
+        id,
+        size: 'M',
+        quantity,
+        vertices: vertsMap.get(id)!,
+      }));
+
+      if (pieces.length === 0) throw new Error('File vòng loại không có chi tiết hợp lệ.');
+
+      const converted: InputDataset = {
+        W: 1500,
+        order: { M: Math.max(1, setIds.length) },
+        pieces,
+      };
+      const verifiedOutput: OutputJson = {
+        markers: [{ marker_id: 1, spreads: [1] }],
+        placements: rawPls.map((p) => ({
+          marker_id: 1,
+          set_id: Number(p.set_id ?? 1),
+          size: String(p.size ?? 'M'),
+          piece_id: String(p.piece_id ?? 'piece'),
+          vertices: p.vertices ?? [],
+        })),
+      };
+      return { dataset: converted, verifiedOutput };
+    }
+
+    throw new Error('File JSON thiếu trường { W, order, pieces } hoặc { placements }.');
   };
 
   const cancelSolve = () => {
@@ -117,7 +232,12 @@ export const App: React.FC = () => {
     setPacking(false);
   };
 
-  const runSolveFor = async (ds: InputDataset, cons: PlanConstraints) => {
+  const runSolveFor = async (
+    ds: InputDataset,
+    cons: PlanConstraints,
+    launchSim = true,
+    precomputedV6?: { output: OutputJson; label: string } | null
+  ) => {
     solveJob.current?.abort();
     cancelPack();
     const job = new AbortController();
@@ -125,8 +245,20 @@ export const App: React.FC = () => {
     setSolving(true);
     setSolveError(null);
     setRatioMarkerPreview(null);
+    if (launchSim) {
+      soundEngine.unlock();
+      setShowLiveSim(true);
+      setSimRunKey((k) => k + 1);
+    }
     try {
-      const { options: nextOptions } = await solveCuttingPlan(ds, cons, useRemoteApi, job.signal);
+      const { options: nextOptions } = await solveCuttingPlan(
+        ds,
+        cons,
+        useRemoteApi && backend.connected,
+        job.signal,
+        undefined,
+        precomputedV6
+      );
       if (job.signal.aborted) return;
       cancelPack();
       setRatioMarkerPreview(null);
@@ -148,34 +280,95 @@ export const App: React.FC = () => {
     }
   };
 
-  // Plans belong to one order: drop the old ones as soon as another order is loaded
-  const openDataset = async (raw: unknown, name: string, autoSolve: boolean) => {
-    const json = parseAndValidateJson(raw);
+  const openDataset = async (
+    raw: unknown,
+    name: string,
+    autoSolve: boolean,
+    launchSim = true,
+    precomputedV6?: { output: OutputJson; label: string } | null
+  ) => {
+    const parsed = parseAndValidateJson(raw);
     cancelSolve();
     cancelPack();
     setOptions([]);
     setVisitedCad(false);
     setDownloadedResult(false);
     setRatioMarkerPreview(null);
-    // Per-piece rotations refer to the previous order's pieces
     const cons = { ...constraints, pieceRotOverrides: {} };
     setConstraints(cons);
-    setDataset(json);
+    setDataset(parsed.dataset);
     setDatasetName(name);
-    if (autoSolve) await runSolveFor(json, cons);
+
+    const pre =
+      precomputedV6 ??
+      (parsed.verifiedOutput
+        ? { output: parsed.verifiedOutput, label: 'Verified Qualifying Layout' }
+        : null);
+
+    if (autoSolve) await runSolveFor(parsed.dataset, cons, launchSim, pre);
   };
 
-  const loadSample = async (sample: SampleItem, autoSolve = true) => {
+  const loadSample = async (sample: SampleItem, autoSolve = true, launchSim = true) => {
     setUploadError(null);
     const request = ++loadRequest.current;
     try {
-      const res = await fetch(sample.file);
-      if (!res.ok) throw new Error(`Không tải được ${sample.label}`);
-      const raw = await res.json();
+      const bundle = await fetchFinalDatasetBundle(sample.id);
       if (request !== loadRequest.current) return;
-      await openDataset(raw, sample.label, autoSolve);
+      const pre = bundle.v6Output
+        ? { output: bundle.v6Output, label: bundle.v6BestName || 'BE v6.0 Optimal' }
+        : null;
+      await openDataset(bundle.dataset, sample.label, autoSolve, launchSim, pre);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Lỗi đọc bộ dữ liệu mẫu.');
+    }
+  };
+
+  const handleLoadQualifyingSet = async (sid: number) => {
+    setUploadError(null);
+    setQualifyingLoading(true);
+    const request = ++loadRequest.current;
+    try {
+      const data = await fetchQualifyingSet(sid);
+      if (request !== loadRequest.current) return;
+      cancelSolve();
+      cancelPack();
+      setVisitedCad(false);
+      setDownloadedResult(false);
+      setRatioMarkerPreview(null);
+      const cons: PlanConstraints = { ...DEFAULT_CONSTRAINTS, directionMode: 'free_180' };
+      setConstraints(cons);
+      setSolvedConstraints(cons);
+      setDataset(data.dataset);
+      setDatasetName(data.file);
+
+      // Build verified Qualifying option directly from outputs/000_999/set_XXXXXX.json so all 1,000 sets open instantaneously with their true optimal layout + live simulation!
+      const verifiedOpt = buildOptionsFromOutputJson(
+        data.dataset,
+        cons,
+        data.verifiedOutput,
+        `qualifying_${sid}`,
+        `Vòng loại #${String(sid).padStart(3, '0')} · Verified Optimal (${data.meta?.util?.toFixed(2) ?? ''}% util)`,
+        'Vòng loại 000–999 · Verified Exact',
+        `Sơ đồ tối ưu đã kiểm định 100% hợp lệ (${data.meta?.n ?? data.dataset.order.M}/${data.meta?.n_upper ?? '?'} bộ · min_gap ${data.meta?.min_gap ?? 1.0} mm).`,
+        120,
+        true,
+        {
+          n: data.meta?.n ?? data.dataset.order.M ?? 1,
+          n_upper: data.meta?.n_upper ?? data.dataset.order.M ?? 1,
+          min_gap: data.meta?.min_gap ?? 1.0,
+          util: data.meta?.util ?? 80,
+        }
+      );
+      setOptions([verifiedOpt]);
+      setSelectedOptionId(verifiedOpt.id);
+      setSelectedMarkerId(1);
+      soundEngine.unlock();
+      setShowLiveSim(true);
+      setSimRunKey((k) => k + 1);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Không tải được bộ dữ liệu vòng loại.');
+    } finally {
+      setQualifyingLoading(false);
     }
   };
 
@@ -191,9 +384,9 @@ export const App: React.FC = () => {
       } catch {
         throw new Error('File không phải JSON hợp lệ.');
       }
-      await openDataset(raw, file.name, true);
+      await openDataset(raw, file.name, true, true);
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'File JSON không đúng định dạng BTC.');
+      setUploadError(err instanceof Error ? err.message : 'File JSON không đúng định dạng.');
     }
   };
 
@@ -215,7 +408,6 @@ export const App: React.FC = () => {
           markers,
           outputJson,
           verification: verifyOutput(dataset, outputJson, solvedConstraints),
-          // Editing by hand does not change how long the plan took to compute
           metrics: computeEightMetrics(dataset, markers, opt.metrics.processingTimeMin * 60000),
         };
       })
@@ -237,14 +429,23 @@ export const App: React.FC = () => {
     setPacking(true);
     setSolveError(null);
     try {
-      const next = await packMarkerInWorker(
-        dataset,
-        cadConstraints,
-        mk,
-        lockedPlacements,
-        job.signal
-      );
-      if (!job.signal.aborted) applyMarker(next);
+      let next: MarkerSummary | null = null;
+      if (useRemoteApi && backend.connected && lockedPlacements.length > 0) {
+        next = await renestLockedRemote(dataset, mk, lockedPlacements, cadConstraints);
+      }
+      if (!next) {
+        next = await packMarkerInWorker(
+          dataset,
+          cadConstraints,
+          mk,
+          lockedPlacements,
+          job.signal
+        );
+      }
+      if (!job.signal.aborted && next) {
+        soundEngine.playComplete();
+        applyMarker(next);
+      }
     } catch (err) {
       if (!job.signal.aborted) setSolveError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -290,6 +491,14 @@ export const App: React.FC = () => {
     }, 60);
   };
 
+  const handleOpenScenarioInStudio = (sampleId: string, mode: DirectionMode) => {
+    const sample = OFFICIAL_SAMPLES.find((s) => s.id === sampleId) ?? OFFICIAL_SAMPLES[0];
+    setConstraints((prev) => ({ ...prev, directionMode: mode }));
+    setActiveTab('plan');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    loadSample(sample, true, true);
+  };
+
   const cadMarkers = ratioMarkerPreview
     ? [ratioMarkerPreview, ...(selectedOption?.markers ?? [])]
     : selectedOption?.markers ?? [];
@@ -298,7 +507,6 @@ export const App: React.FC = () => {
   const isPreview = !!ratioMarkerPreview && activeCadMarker === ratioMarkerPreview;
   const cadConstraints = isPreview ? constraints : solvedConstraints;
 
-  // A trial marker is not part of the plan, so it is checked against its own size ratio
   const previewVerification = useMemo(
     () =>
       dataset && ratioMarkerPreview
@@ -332,11 +540,15 @@ export const App: React.FC = () => {
         }}
         onLoadSampleAndOpen={(sample) => {
           setActiveTab('plan');
-          loadSample(sample, true);
+          loadSample(sample, true, true);
         }}
         onScrollToSection={handleScrollToSection}
         lang={lang}
         onSelectLang={setLang}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        soundEnabled={soundEnabled}
+        onToggleSound={handleToggleSound}
         backend={backend}
         useRemoteApi={useRemoteApi}
         onToggleRemoteApi={() => setUseRemoteApi((u) => !u)}
@@ -351,9 +563,23 @@ export const App: React.FC = () => {
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
         />
+      ) : activeTab === 'demo' ? (
+        <main className="main-content">
+          <InteractiveDemoShowcase
+            lang={lang}
+            dataset={dataset}
+            marker={selectedOption?.markers[0] ?? null}
+            soundEnabled={soundEnabled}
+            onToggleSound={handleToggleSound}
+            onOpenScenarioInStudio={handleOpenScenarioInStudio}
+            onExitDemo={() => {
+              setActiveTab('home');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        </main>
       ) : (
         <main className="main-content">
-          {/* Frosted Glass Studio Summary Bar */}
           {selectedOption && activeTab !== 'cad' && (
             <div className="studio-topbar">
               <div>
@@ -391,13 +617,13 @@ export const App: React.FC = () => {
             <>
               <nav className="demo-journey card" aria-label={lang === 'vi' ? 'Tiến trình demo' : 'Demo progress'}>
                 <div className="demo-journey-heading">
-                  <strong>{lang === 'vi' ? 'Hành trình demo' : 'Demo journey'}</strong>
-                  <span>{lang === 'vi' ? 'Theo dõi từng bước từ dữ liệu đến kết quả' : 'Follow each step from data to output'}</span>
+                  <strong>{lang === 'vi' ? 'Hành trình vận hành' : 'Workflow progress'}</strong>
+                  <span>{lang === 'vi' ? 'Theo dõi trực tiếp từ dữ liệu rập đến bàn cắt CNC' : 'Live step-by-step from pattern JSON to CNC cutting'}</span>
                 </div>
                 <ol>
                   {[
                     { label: lang === 'vi' ? 'Chọn đề' : 'Choose data', done: !!dataset, active: !dataset || !!uploadError },
-                    { label: lang === 'vi' ? 'Chạy giải' : 'Solve', done: !!selectedOption, active: !!dataset && (solving || !selectedOption) },
+                    { label: lang === 'vi' ? 'Mô phỏng & Giải' : 'Simulate & Solve', done: !!selectedOption, active: !!dataset && (solving || !selectedOption) },
                     { label: lang === 'vi' ? 'Kiểm định' : 'Validate', done: !!selectedOption?.verification.valid, active: !!selectedOption && !selectedOption.verification.valid },
                     { label: lang === 'vi' ? 'Xem CAD' : 'View CAD', done: visitedCad, active: !!selectedOption?.verification.valid && !visitedCad },
                     { label: lang === 'vi' ? 'Tải kết quả' : 'Export', done: downloadedResult, active: visitedCad && !downloadedResult },
@@ -416,6 +642,31 @@ export const App: React.FC = () => {
                   </button>
                 )}
               </nav>
+
+              {/* LIVE STEP-BY-STEP MACHINE SIMULATOR (Replaces boring loading spinner!) */}
+              {dataset && (showLiveSim || solving) && (
+                <LiveNestingSimulator
+                  key={simRunKey}
+                  lang={lang}
+                  dataset={dataset}
+                  datasetName={datasetName}
+                  marker={selectedOption?.markers[0] ?? null}
+                  constraints={constraints}
+                  solving={solving}
+                  soundEnabled={soundEnabled}
+                  onToggleSound={handleToggleSound}
+                  onOpenCad={
+                    selectedOption?.markers[0]
+                      ? () => {
+                          setSelectedMarkerId(selectedOption.markers[0].marker_id);
+                          setActiveTab('cad');
+                        }
+                      : undefined
+                  }
+                  onClose={() => setShowLiveSim(false)}
+                />
+              )}
+
               <OrderInputPanel
                 lang={lang}
                 dataset={dataset}
@@ -423,12 +674,21 @@ export const App: React.FC = () => {
                 constraints={constraints}
                 solving={solving}
                 uploadError={uploadError}
+                qualifyingList={qualifyingList}
+                qualifyingLoading={qualifyingLoading}
                 onAskUploadError={() => requestHelp('BAD_FILE')}
                 onLoadFile={handleUploadFile}
-                onLoadSample={(s) => loadSample(s, true)}
+                onLoadSample={(s) => loadSample(s, true, true)}
+                onLoadQualifyingSet={handleLoadQualifyingSet}
                 onChangeConstraints={setConstraints}
-                onRunSolve={() => dataset && runSolveFor(dataset, constraints)}
+                onRunSolve={() => dataset && runSolveFor(dataset, constraints, true)}
                 onCancelSolve={cancelSolve}
+                onReplaySimulation={() => {
+                  soundEngine.unlock();
+                  setShowLiveSim(true);
+                  setSimRunKey((k) => k + 1);
+                  window.scrollTo({ top: 120, behavior: 'smooth' });
+                }}
               />
               <PlanComparison
                 lang={lang}
@@ -450,21 +710,43 @@ export const App: React.FC = () => {
           )}
 
           {activeTab === 'cad' && dataset && (
-            <CadViewer
-              lang={lang}
-              dataset={dataset}
-              markers={cadMarkers}
-              activeMarkerId={selectedMarkerId}
-              constraints={cadConstraints}
-              verification={isPreview ? previewVerification : selectedOption?.verification ?? null}
-              busy={packing}
-              onSelectMarker={setSelectedMarkerId}
-              onUpdatePlacements={handleUpdatePlacements}
-              onRelayoutRemaining={repackMarker}
-              onResetMarker={(id) => repackMarker(id, [])}
-              onDownloadSvg={handleDownloadSvg}
-              onAskVerification={() => requestHelp(verificationHelpCode, 'Cách xử lý lỗi kiểm định sơ đồ cắt?')}
-            />
+            <>
+              {showLiveSim && (
+                <LiveNestingSimulator
+                  key={`cad_${simRunKey}`}
+                  lang={lang}
+                  dataset={dataset}
+                  datasetName={datasetName}
+                  marker={activeCadMarker ?? null}
+                  constraints={cadConstraints}
+                  solving={packing}
+                  soundEnabled={soundEnabled}
+                  onToggleSound={handleToggleSound}
+                  onClose={() => setShowLiveSim(false)}
+                />
+              )}
+              <CadViewer
+                lang={lang}
+                theme={theme}
+                dataset={dataset}
+                markers={cadMarkers}
+                activeMarkerId={selectedMarkerId}
+                constraints={cadConstraints}
+                verification={isPreview ? previewVerification : selectedOption?.verification ?? null}
+                busy={packing}
+                onSelectMarker={setSelectedMarkerId}
+                onUpdatePlacements={handleUpdatePlacements}
+                onRelayoutRemaining={repackMarker}
+                onResetMarker={(id) => repackMarker(id, [])}
+                onDownloadSvg={handleDownloadSvg}
+                onAskVerification={() => requestHelp(verificationHelpCode, 'Cách xử lý lỗi kiểm định sơ đồ cắt?')}
+                onReplaySimulation={() => {
+                  setShowLiveSim(true);
+                  setSimRunKey((k) => k + 1);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            </>
           )}
 
           {activeTab === 'ratio' && (
@@ -500,7 +782,7 @@ export const App: React.FC = () => {
 
       <ChatSlot
         lang={lang}
-        activeTab={activeTab}
+        activeTab={activeTab === 'demo' ? 'home' : activeTab}
         directionMode={constraints.directionMode}
         verification={activeTab === 'cad' && isPreview ? previewVerification : selectedOption?.verification ?? null}
         hasResults={!!selectedOption}

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import type { ActiveTab, Lang } from '../types/cutting';
+import type { ActiveTab, Lang, ThemeMode } from '../types/cutting';
 import type { BackendHealth } from '../services/apiClient';
 import { DICT, LANG_OPTIONS } from '../i18n/translations';
 import { OFFICIAL_SAMPLES, type SampleItem } from './OrderInputPanel';
@@ -12,6 +12,10 @@ interface HeaderProps {
   onScrollToSection: (sectionId: string) => void;
   lang: Lang;
   onSelectLang: (lang: Lang) => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
   backend: BackendHealth;
   useRemoteApi: boolean;
   onToggleRemoteApi: () => void;
@@ -38,6 +42,10 @@ export const Header: React.FC<HeaderProps> = ({
   onScrollToSection,
   lang,
   onSelectLang,
+  theme,
+  onToggleTheme,
+  soundEnabled,
+  onToggleSound,
   backend,
   useRemoteApi,
   onToggleRemoteApi,
@@ -238,13 +246,56 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             className="nav-icon-pill"
             onClick={onToggleRemoteApi}
-            title="Chuyển giữa Rust API và Client Exact Engine"
+            title={backend.connected ? 'Đang kết nối BE v6.0 (InnerBit+SDF Sparrow)' : 'Chuyển giữa BE v6.0 API và Client Exact Engine'}
           >
             <span className={`status-dot ${backend.connected && useRemoteApi ? '' : 'local'}`} />
-            <span>{backend.connected && useRemoteApi ? 'Rust API' : 'Local'}</span>
+            <span>{backend.connected && useRemoteApi ? 'BE v6.0' : 'Local'}</span>
           </button>
 
-          {/* Show only languages supported across the full studio. */}
+          {/* Sound Toggle */}
+          <button
+            type="button"
+            className="nav-circle-btn"
+            onClick={onToggleSound}
+            title={soundEnabled ? 'Tắt âm thanh mô phỏng' : 'Bật âm thanh mô phỏng'}
+            aria-label={soundEnabled ? 'Tắt âm thanh' : 'Bật âm thanh'}
+          >
+            {soundEnabled ? (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+              </svg>
+            ) : (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                <line x1="23" y1="9" x2="17" y2="15" />
+                <line x1="17" y1="9" x2="23" y2="15" />
+              </svg>
+            )}
+          </button>
+
+          {/* Dark / Light Mode Toggle (Innate-style circular button) */}
+          <button
+            type="button"
+            className="nav-circle-btn"
+            onClick={onToggleTheme}
+            title={theme === 'dark' ? 'Chuyển sang Giao diện Sáng (Light Mode)' : 'Chuyển sang Giao diện Tối (Dark Mode)'}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark' ? (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+              </svg>
+            ) : (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            )}
+          </button>
+
+          {/* Language Picker */}
           <div className="lang-picker-wrap">
             <button
               type="button"
@@ -277,6 +328,15 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             )}
           </div>
+
+          {/* Prominent Innate-style Interactive Demo Pill */}
+          <button
+            type="button"
+            className={`nav-demo-pill ${activeTab === 'demo' ? 'active' : ''}`}
+            onClick={() => go(() => onTabChange('demo'))}
+          >
+            Demo
+          </button>
 
           {/* DeepSeek-style crisp white CTA pill that smoothly glides in when scrolled */}
           <button

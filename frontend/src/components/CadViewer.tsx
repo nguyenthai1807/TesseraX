@@ -5,15 +5,18 @@ import type {
   MarkerSummary,
   PlanConstraints,
   RotationDeg,
+  ThemeMode,
   UIPlacement,
   VerificationReport,
 } from '../types/cutting';
 import { DICT } from '../i18n/translations';
 import { computeBBox, round3, transformVertices } from '../engine/geometry';
+import { soundEngine } from '../services/soundEngine';
 import { IconAlert, IconCheck, IconDownload, IconLock, IconRotate, IconUnlock } from './Icons';
 
 interface CadViewerProps {
   lang: Lang;
+  theme?: ThemeMode;
   dataset: InputDataset;
   markers: MarkerSummary[];
   activeMarkerId: number;
@@ -26,6 +29,7 @@ interface CadViewerProps {
   onResetMarker: (markerId: number) => void;
   onDownloadSvg: (svgEl: SVGSVGElement | null, markerId: number) => void;
   onAskVerification: () => void;
+  onReplaySimulation?: () => void;
 }
 
 export const SIZE_STROKE: Record<string, string> = {
@@ -44,6 +48,7 @@ export const SIZE_FILL: Record<string, string> = {
 
 export const CadViewer: React.FC<CadViewerProps> = ({
   lang,
+  theme = 'light',
   dataset,
   markers,
   activeMarkerId,
@@ -56,11 +61,16 @@ export const CadViewer: React.FC<CadViewerProps> = ({
   onResetMarker,
   onDownloadSvg,
   onAskVerification,
+  onReplaySimulation,
 }) => {
   const t = DICT[lang];
   const pan=useRef<number[]|null>(null);
   const [hand,setHand]=useState(false);
-  const [darkBlueprint, setDarkBlueprint] = useState(false);
+  const [darkBlueprint, setDarkBlueprint] = useState(theme === 'dark');
+
+  useEffect(() => {
+    setDarkBlueprint(theme === 'dark');
+  }, [theme]);
   const [undoStack, setUndoStack] = useState<UIPlacement[][]>([]);
   const svgRef = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -683,6 +693,19 @@ export const CadViewer: React.FC<CadViewerProps> = ({
         <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onResetMarker(marker.marker_id)}>
           {t.resetMarker}
         </button>
+        {onReplaySimulation && (
+          <button
+            type="button"
+            className="btn btn-sm btn-emerald-soft"
+            onClick={() => {
+              soundEngine.unlock();
+              soundEngine.playStep();
+              onReplaySimulation();
+            }}
+          >
+            ▶ {lang === 'vi' ? 'Mô phỏng' : 'Simulate'}
+          </button>
+        )}
         <button type="button" className="btn btn-sm btn-navy" onClick={() => onDownloadSvg(svgRef.current, marker.marker_id)}>
           <IconDownload size={14} />
           SVG

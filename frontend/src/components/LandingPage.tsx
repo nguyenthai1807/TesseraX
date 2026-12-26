@@ -104,14 +104,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </button>
             <button
               type="button"
+              className="btn btn-emerald btn-lg"
+              onClick={() => onStartStudio('demo')}
+            >
+              ▶ {lang === 'vi' ? 'Xem Demo tình huống' : 'Interactive Demo'}
+            </button>
+            <button
+              type="button"
               className="btn btn-lg"
               onClick={() => onStartStudio('cad')}
             >
               {t.ctaCad}
             </button>
-            <a href="#strengths" className="btn btn-lg" style={{ textDecoration: 'none' }}>
-              {t.ctaExplore} ↓
-            </a>
           </div>
         </div>
       </section>
