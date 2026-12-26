@@ -1,0 +1,12 @@
+9968.json                valid=True eff=83.5118 v9=82.0051 d=+1.5067 wall=10.1s nplans=10 Plan_E_HistoricalBest_Ratio
+V3207-BLUE.json          valid=True eff=85.0281 v9=84.1006 d=+0.9275 wall=9.9s nplans=10 Plan_C_HighDensity_Bulk
+228.json                 valid=True eff=82.6281 v9=81.6818 d=+0.9463 wall=9.8s nplans=10 Plan_E_HistoricalBest_Ratio
+54304.json               valid=True eff=88.0323 v9=87.1681 d=+0.8642 wall=9.9s nplans=11 Plan_E_HistoricalBest_Ratio
+PPJ-QJM-002-100CT.json   valid=True eff=86.2475 v9=85.4038 d=+0.8437 wall=9.6s nplans=11 Plan_E_HistoricalBest_Ratio
+44720.json               valid=True eff=88.7371 v9=87.4756 d=+1.2615 wall=9.8s nplans=11 Plan_E_HistoricalBest_Ratio
+232161.json              valid=True eff=87.0054 v9=85.9178 d=+1.0876 wall=10.3s nplans=11 Plan_E_HistoricalBest_Ratio
+IN51.json                valid=True eff=86.7616 v9=86.2725 d=+0.4891 wall=10.6s nplans=12 Plan_E_HistoricalBest_Ratio
+282626.json              valid=True eff=89.7717 v9=89.1085 d=+0.6632 wall=9.4s nplans=11 Plan_OPT1_ExactBnB_pre
+Z80252.json              valid=True eff=90.2832 v9=88.6368 d=+1.6464 wall=10.2s nplans=12 Plan_OPT1_ExactBnB_pre
+dev3-105-pcs.json        valid=True eff=96.2143 v9=95.4847 d=+0.7296 wall=9.2s nplans=5 Plan_S_ExactDiv_SuperFull
+GLOBAL 86.7856  v9=85.7614  invalid=0

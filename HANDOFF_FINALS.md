@@ -1,7 +1,47 @@
 # HANDOFF: Finals Cutting Plan & 2D Marker Nesting Engine (IT Hackathon 2026)
 
 > Tài liệu này dành cho chatbot / thành viên tiếp quản. **Đọc hết phần 1 (Quy tắc) trước khi sửa code.**
-> Branch: `cutting_plan_v6_optimization` · Cập nhật: 2026-12-26 · Trạng thái: **v10.0 đang làm dở (WIP)**
+> Branch: `cutting_plan_v6_optimization` · Cập nhật: 2026-12-26 · Trạng thái: **v10.1, 86.7856% global, 11/11 hợp lệ (xem mục 0)**
+
+---
+
+## 0. Cập nhật v10.1: NFP-Sparrow (đọc trước mục 4 và 5)
+
+**Mục 5.1 đã được giải quyết.** Penalty SDF (ô 2 mm, khoảng 48 điểm mẫu trên chu vi) được thay bằng khoảng cách tách chính xác lấy từ biên No-Fit Polygon của từng cặp chi tiết.
+
+- File mới: `src/nfp_sparrow.hpp` (không cần thư viện ngoài), được include trong `src/marker_solver.cpp`. Lệnh build không đổi.
+- Stage 2: 3/4 số luồng chạy NFP-Sparrow, phần còn lại chạy Macro-LNS. Chỉ bật khi Stage 2 còn từ 3 s trở lên.
+- `MS_NFP=<số luồng>` để đổi số luồng, `MS_NFP=0` để quay về hành vi v10.0. Dòng `[STATS]` có thêm `nfp_tries / nfp_ok / nfp_bad / nfp_evals`.
+- Marker 9968 `S4_M4_L4_XL4`, 30 s, 16 luồng: v10.0 giữ nguyên 82.44%, v10.1 lên 83.09%.
+
+| Lượt chạy (FREE_180) | Global | Hợp lệ |
+|---|---|---|
+| v9 fast | 85.7614% | 11/11 |
+| v10.0 `--time 10` (regression) | 85.7730% | 11/11 |
+| v10.1 `--time 10`, cache cũ | 86.1165% | 11/11 |
+| v10.1 `--time 260` | 86.7699% | 11/11 |
+| v10.1 `--time 10`, cache mới | **86.7856%** | 11/11 |
+
+| Dataset | v9.0 | v10.1 |
+|---|---|---|
+| 9968 | 82.0051% | 83.5118% |
+| V3207-BLUE | 84.1006% | 85.0281% |
+| 228 | 81.6818% | 82.6281% |
+| 54304 | 87.1681% | 88.0323% |
+| PPJ-QJM-002-100CT | 85.4038% | 86.2475% |
+| 44720 | 87.4756% | 88.7371% |
+| 232161 | 85.9178% | 87.0054% |
+| IN51 | 86.2725% | 86.7616% |
+| 282626 | 89.1085% | 89.7717% |
+| Z80252 | 88.6368% | 90.2832% |
+| dev3-105-pcs | 95.4847% | 96.2143% |
+
+Đã thử trên 9968: `ALL_ONE_WAY`, `SET_ONE_WAY`, giới hạn bàn 6 m + tối đa 6 bộ + 40 lớp, và khoá 12 chi tiết; tất cả đều hợp lệ.
+
+**Lưu ý**
+- Kết quả 10 s với cache mới dựa vào marker đã lưu. Đơn hàng mới (cold start) chưa được đo riêng.
+- `marker_solver.exe` trong commit này build bằng MSVC (`/O2 /arch:AVX2 /MT`), không cần DLL MinGW nhưng cần CPU có AVX2. Chưa build thử lại bằng `g++`.
+- Các lượt chạy v10.1 chưa được log lên Google Sheet và chưa mirror sang `google_doc_analysis`.
 
 ---
 
@@ -93,7 +133,7 @@ Global weighted **85.7614%** · Mean **86.6596%** · Tổng vải 7,111.10 m (ba
 
 ## 5. VIỆC ĐANG DỞ (ưu tiên từ trên xuống)
 
-### 5.1 [QUAN TRỌNG NHẤT] Stage 2 gần như không cải thiện được marker warm-start
+### 5.1 [ĐÃ XỬ LÝ ở v10.1, xem mục 0] Stage 2 gần như không cải thiện được marker warm-start
 Đo trên marker 320 chi tiết của `9968` (`S4_M4_L4_XL4`, warm-start 82.44%, 30 s, 20 luồng):
 ```
 [STATS] sparrow_calls=57 sparrow_ok=0 lns_calls=72..78 lns_ok=0..1 evo_blf=49..52
@@ -118,12 +158,12 @@ Công cụ smoke test (không đụng vào cache):
 `find_even_core_plans` có thể sinh ra phần đuôi lạ như `({'L':5},1)` hoặc `({'XL':5},1)` (1 lớp của marker 1 size). Cần lọc bỏ các phần đuôi gồm 1 size với `p=1`, hoặc chấm điểm thấp hơn.
 
 ### 5.4 Chưa làm
-- **Chưa từng chạy benchmark đầy đủ 260 s × 11 bộ cho v10.** Lệnh dự kiến:
+- (Đã chạy 260 s × 11 bộ ở v10.1, xem mục 0.) Lệnh chạy lại kèm log Google Sheet:
   `python src/run_all_datasets.py --mode FREE_180 --time 260.0 --version iter10_0_full260s --prefix v10_full --note "v10.0-full260s"`
   rồi `python src/seed_marker_cache.py`, log Google Sheet, mirror sang `google_doc_analysis`.
 - Chưa mirror `src/*` của v10 sang worktree `google_doc_analysis`.
 - Sau khi có đột phá: tối ưu lại về `< 10 s`.
-- **Bắt buộc:** chạy regression ở chế độ fast (`--time 10`) cho 11/11 bộ để chắc chắn v10 không làm giảm kết quả v9 (chưa chạy).
+- **Bắt buộc:** chạy regression ở chế độ fast (`--time 10`) cho 11/11 bộ để chắc chắn v10 không làm giảm kết quả v9 (đã chạy, đạt).
 
 ---
 

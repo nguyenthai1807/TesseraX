@@ -4208,9 +4208,13 @@ static bool sparrow_strip_compress(const Job& job, const vector<Instance>& insts
     return false;
 }
 
+#include "nfp_sparrow.hpp"
+
 static atomic<long long> g_sp_calls(0), g_sp_ok(0), g_sp_badverify(0), g_lns_calls(0), g_lns_ok(0), g_evo(0);
 
 // ---------------- Output Writer ----------------
+static nfps::Stats g_nfp;
+
 static void write_output(const string& path, const Job& job, const vector<Instance>& insts,
                          const vector<Placement>& pls, double length_mm, double min_gap_mm,
                          bool valid, double elapsed_sec) {
@@ -4827,9 +4831,27 @@ int main(int argc, char** argv) {
         int n_lns_threads = max(1, (num_threads * 7) / 20);
         int n_sparrow_end = max(n_lns_threads + 1, (num_threads * 14) / 20);
         if (num_threads <= 2) { n_lns_threads = 1; n_sparrow_end = num_threads; }
+        // v10.1: most threads run the exact-NFP separation; MS_NFP=<count> overrides (0 = v10.0 behaviour).
+        double stage2_sec = chrono::duration<double>(total_deadline - chrono::steady_clock::now()).count();
+        int n_nfp = (stage2_sec >= 3.0) ? (num_threads * 3 + 3) / 4 : 0;
+        if (const char* e = getenv("MS_NFP")) n_nfp = max(0, min(num_threads, atoi(e)));
+        nfps::NfpTable nfp_tab(job.defs);
         vector<thread> ths;
         for (int tid = 0; tid < num_threads; ++tid) {
-            if (tid < n_lns_threads) {
+            if (tid >= num_threads - n_nfp) {
+                ths.emplace_back([&, tid]() {
+                    nfps::worker(job, insts, nfp_tab, tid, ideal_L, total_deadline, g_nfp,
+                        [&](const vector<Placement>& pls, double L) {
+                            if (L < atomic_best_L.load(memory_order_relaxed) - 1e-4) try_record_best("NFP_SPARROW", pls, L);
+                        },
+                        [&](vector<Placement>& pls, double& L, double slack) {
+                            lock_guard<mutex> lk(best_mtx);
+                            if (best_L_val >= L - slack - 1e-4) return false;
+                            pls = best_pls; L = best_L_val;
+                            return true;
+                        });
+                });
+            } else if (tid < n_lns_threads) {
                 // Team A: Dedicated High-Throughput Macro-LNS (structural jumps of 20..250mm!)
                 ths.emplace_back([&, tid]() {
                     mt19937 rng(777701 + tid * 6151);
@@ -4986,7 +5008,8 @@ int main(int argc, char** argv) {
 
     cerr << "[STATS] sparrow_calls=" << g_sp_calls.load() << " sparrow_ok=" << g_sp_ok.load()
          << " sparrow_badverify=" << g_sp_badverify.load() << " lns_calls=" << g_lns_calls.load()
-         << " lns_ok=" << g_lns_ok.load() << " evo_blf=" << g_evo.load() << " sp_col0_sum=" << g_sp_col0_sum.load() << " sp_mincol_sum=" << g_sp_mincol_sum.load() << "\n";
+         << " lns_ok=" << g_lns_ok.load() << " evo_blf=" << g_evo.load() << " sp_col0_sum=" << g_sp_col0_sum.load() << " sp_mincol_sum=" << g_sp_mincol_sum.load()
+         << " nfp_tries=" << g_nfp.tries.load() << " nfp_ok=" << g_nfp.ok.load() << " nfp_bad=" << g_nfp.bad.load() << " nfp_evals=" << g_nfp.evals.load() << "\n";
     double eff = (final_L > 0 && job.W > 0) ? (100.0 * job.total_area / (final_L * job.W)) : 0.0;
     cerr << "[DONE] valid=" << (ok ? "true" : "false") << " L=" << fixed << setprecision(2) << final_L
          << "mm eff=" << setprecision(2) << eff << "% min_gap=" << setprecision(4) << min_gap
