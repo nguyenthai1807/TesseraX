@@ -642,6 +642,7 @@ export const App: React.FC = () => {
       {activeTab === 'home' ? (
         <LandingPage
           lang={lang}
+          theme={theme}
           bestEfficiencyPct={selectedOption?.metrics.overallEfficiencyPct ?? null}
           onStartStudio={(tab = 'plan') => {
             setActiveTab(tab);

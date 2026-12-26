@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import type { Lang } from '../types/cutting';
+import type { Lang, ThemeMode } from '../types/cutting';
 import { pick } from '../i18n/text';
 
 interface Pt {
@@ -190,7 +190,7 @@ function easeInOutQuart(t: number): number {
   return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
 }
 
-export const FabricCutHero: React.FC<{ lang: Lang }> = ({ lang }) => {
+export const FabricCutHero: React.FC<{ lang: Lang; theme: ThemeMode }> = ({ lang, theme }) => {
   const L = pick(lang);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -200,8 +200,10 @@ export const FabricCutHero: React.FC<{ lang: Lang }> = ({ lang }) => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    // Dark mode uses the same letters cut out of their white studio backdrop
+    const dark = theme === 'dark';
     const img = new Image();
-    img.src = '/tesserax_fabric_hero.jpg';
+    img.src = dark ? '/tesserax_fabric_hero_dark.webp' : '/tesserax_fabric_hero.jpg';
 
     const W = 1040;
     const H = 585;
@@ -289,8 +291,11 @@ export const FabricCutHero: React.FC<{ lang: Lang }> = ({ lang }) => {
         });
         ctx.closePath();
 
-        // Subtle lift shadow when shards burst apart
-        if (spread > 0.03) {
+        // Subtle lift shadow when shards burst apart (on dark, a faint sheer cloth instead)
+        if (dark && spread > 0.01) {
+          ctx.fillStyle = `rgba(148, 184, 232, ${(0.07 * Math.min(1, spread)).toFixed(3)})`;
+          ctx.fill();
+        } else if (!dark && spread > 0.03) {
           ctx.save();
           ctx.shadowColor = 'rgba(7, 29, 60, 0.16)';
           ctx.shadowBlur = 16 * Math.min(1, spread);
@@ -307,7 +312,9 @@ export const FabricCutHero: React.FC<{ lang: Lang }> = ({ lang }) => {
 
         // Crisp cut seam edge highlight while slicing / separated
         if (seamAlpha > 0.02) {
-          ctx.strokeStyle = `rgba(173, 3, 3, ${(seamAlpha * 0.36).toFixed(3)})`;
+          ctx.strokeStyle = dark
+            ? `rgba(148, 184, 232, ${(seamAlpha * 0.5).toFixed(3)})`
+            : `rgba(173, 3, 3, ${(seamAlpha * 0.36).toFixed(3)})`;
           ctx.lineWidth = 1.25;
           ctx.setLineDash([5, 4]);
           ctx.stroke();
@@ -399,7 +406,7 @@ export const FabricCutHero: React.FC<{ lang: Lang }> = ({ lang }) => {
       motion.removeEventListener('change', syncAnimation);
       document.removeEventListener('visibilitychange', syncAnimation);
     };
-  }, []);
+  }, [theme]);
 
   return (
     <div className="fabric-cut-hero-wrap">

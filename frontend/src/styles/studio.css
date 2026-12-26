@@ -1635,11 +1635,22 @@ progress + progress::-webkit-progress-value {
   color: #071d3c;
 }
 
+/* Dark hero: transparent letters straight on the page, with a soft light behind the navy denim */
 [data-theme="dark"] .fabric-cut-hero-wrap {
-  background: #eef2f7;
-  border-radius: 28px;
-  padding: 10px 14px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(148, 184, 232, 0.26);
+  background: radial-gradient(ellipse 50% 42% at 50% 50%, rgba(96, 150, 225, 0.2), transparent 100%);
+}
+
+[data-theme="dark"] .fabric-cut-hero-canvas {
+  mix-blend-mode: normal;
+}
+
+/* Text stays above flying pieces */
+[data-theme="dark"] .hero-eyebrow,
+[data-theme="dark"] .hero-headline,
+[data-theme="dark"] .hero-lead,
+[data-theme="dark"] .hero-cta-row {
+  position: relative;
+  z-index: 1;
 }
 
 [data-theme="dark"] .impact-stat {

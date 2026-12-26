@@ -2196,8 +2196,8 @@ main.main-content {
 }
 
 .apple-nav.scrolled-pill {
-  width: min(1040px, 100%);
-  max-width: 1040px;
+  width: min(1160px, 100%);
+  max-width: 1160px;
   border-radius: 999px;
   transform: translate3d(0, 4px, 0) scale(0.992);
 }
@@ -2603,10 +2603,26 @@ main.main-content {
   gap: 6px;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1479px) {
   /* The extra button would push the header onto a second row */
   .nav-scroll-cta {
     display: none !important;
+  }
+}
+
+@media (min-width: 1480px) {
+  .apple-nav.scrolled-pill {
+    width: min(1420px, 100%);
+    max-width: 1420px;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1240px) {
+  .apple-nav {
+    column-gap: 10px;
+  }
+  .apple-nav-items {
+    gap: 2px;
   }
 }
 

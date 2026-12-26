@@ -1,17 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { ActiveTab, Lang } from '../types/cutting';
+import type { ActiveTab, Lang, ThemeMode } from '../types/cutting';
 import { DICT } from '../i18n/translations';
 import { num, pick } from '../i18n/text';
 import { FabricCutHero } from './FabricCutHero';
 
 interface LandingPageProps {
   lang: Lang;
+  theme: ThemeMode;
   bestEfficiencyPct: number | null;
   onStartStudio: (tab?: ActiveTab) => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   lang,
+  theme,
   bestEfficiencyPct,
   onStartStudio,
 }) => {
@@ -87,7 +89,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <span className="hero-eyebrow">{t.heroEyebrow}</span>
 
           {/* Real-Time Random Diagonal Polygon-Slicing & "BÙM!" Re-Assembly Hero */}
-          <FabricCutHero lang={lang} />
+          <FabricCutHero lang={lang} theme={theme} />
 
           <h1 className="hero-headline">
             <span className="thin">{t.heroThin}</span>
