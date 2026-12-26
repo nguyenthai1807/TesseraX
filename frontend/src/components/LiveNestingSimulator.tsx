@@ -782,7 +782,7 @@ export const LiveNestingSimulator: React.FC<LiveNestingSimulatorProps> = ({
     { id: 'scan', label: lang === 'vi' ? '1. Quét rập' : '1. Scan' },
     { id: 'nest', label: lang === 'vi' ? '2. Xoay & Giác sơ đồ' : '2. Rotate & Nest' },
     { id: 'cut', label: lang === 'vi' ? '3. Cắt dao CNC' : '3. CNC Cut' },
-    { id: 'verify', label: lang === 'vi' ? '4. Kiểm định 0,01mm' : '4. Verify 0.01mm' },
+    { id: 'verify', label: lang === 'vi' ? '4. Kiểm định' : '4. Verify' },
   ];
 
   const handleStepNext = () => {

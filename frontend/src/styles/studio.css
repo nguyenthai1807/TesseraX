@@ -3892,40 +3892,82 @@ progress + progress::-webkit-progress-value {
    FIRST-FOLD HERO FIT (IMAGE 13 FIX) & STACKED TERMINAL FADE
    ========================================================= */
 .hero-showcase.hero-first-fold {
-  min-height: calc(100dvh - 64px);
-  max-height: 820px;
+  min-height: calc(100dvh - 58px);
+  max-height: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 12px var(--gutter, 24px) 28px;
+  justify-content: flex-end;
+  padding: 4px var(--gutter, 24px) 24px;
 }
 
 .hero-showcase.hero-first-fold .hero-content {
-  width: min(1100px, 100%);
+  width: min(1320px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
 }
 
 .hero-showcase.hero-first-fold .fabric-cut-hero-wrap {
-  width: min(1060px, 94vw);
-  margin: -18px auto -16px;
+  width: min(1280px, 96vw);
+  margin: -24px auto -16px;
 }
 
 .hero-showcase.hero-first-fold .fabric-cut-hero-canvas {
-  max-height: min(460px, 52vh);
-  width: auto;
+  max-height: 62vh;
+  width: 100%;
   max-width: 100%;
+  object-fit: contain;
   margin: 0 auto;
 }
 
 .hero-showcase.hero-first-fold .hero-headline {
-  margin-top: 2px;
+  margin-top: 0;
   margin-bottom: 2px;
   font-size: clamp(24px, 3vw, 38px);
   line-height: 1.22;
+}
+
+.tessy-history-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--line, rgba(15, 39, 77, 0.1));
+}
+
+.tessy-clear-btn {
+  appearance: none;
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 180ms ease, color 180ms ease;
+}
+
+.tessy-clear-btn:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .tessy-clear-btn {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.34);
+  background: rgba(248, 113, 113, 0.12);
+}
+
+[data-theme="dark"] .tessy-clear-btn:hover {
+  background: #ef4444;
+  color: #ffffff;
 }
 
 /* =========================================================

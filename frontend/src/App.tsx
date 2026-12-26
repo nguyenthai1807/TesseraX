@@ -1056,6 +1056,7 @@ export const App: React.FC = () => {
         activeTab={activeTab === 'demo' ? 'demo' : (activeNavSection === 'ratio' || activeNavSection === 'export' ? activeNavSection : 'plan')}
         statusEvents={statusEvents}
         latestEvent={statusEvents[0] ?? null}
+        onClearHistory={() => setStatusEvents([])}
       />
     </div>
   );

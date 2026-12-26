@@ -23,6 +23,7 @@ interface ChatSlotProps {
   activeTab: ActiveTab;
   statusEvents: TessyStatusEvent[];
   latestEvent: TessyStatusEvent | null;
+  onClearHistory?: () => void;
 }
 
 const DenimMascotFigure: React.FC<{
@@ -142,6 +143,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
   activeTab,
   statusEvents,
   latestEvent,
+  onClearHistory,
 }) => {
   const L = pick(lang);
   const [visible, setVisible] = useState(false);
@@ -151,6 +153,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
   const [facingLeft, setFacingLeft] = useState(false);
 
   const lastSeenId = useRef<number>(0);
+  const poseTimerRef = useRef<number | null>(null);
   const walkerRef = useRef<HTMLDivElement>(null);
   const legLRef = useRef<SVGGElement>(null);
   const legRRef = useRef<SVGGElement>(null);
@@ -168,16 +171,34 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
     visibleRef.current = visible;
   }, [visible]);
 
-  // Automatically pop up Tessy & update mascot pose whenever a new operation status event fires
+  // Automatically pop up Tessy & play Thinking (• • •) -> Eureka (💡) solution animation when a JSON order is processed
   useEffect(() => {
     if (!latestEvent || latestEvent.id === lastSeenId.current) return;
     lastSeenId.current = latestEvent.id;
     setShowHistory(false);
     setVisible(true);
-    if (latestEvent.kind === 'loading') setPose('thinking');
-    else if (latestEvent.kind === 'success') setPose('eureka');
-    else setPose('greeting');
+    if (poseTimerRef.current) {
+      window.clearTimeout(poseTimerRef.current);
+      poseTimerRef.current = null;
+    }
+    if (latestEvent.kind === 'loading') {
+      setPose('thinking');
+    } else if (latestEvent.kind === 'success') {
+      setPose('thinking');
+      poseTimerRef.current = window.setTimeout(() => {
+        setPose('eureka');
+        poseTimerRef.current = null;
+      }, 1250);
+    } else {
+      setPose('greeting');
+    }
   }, [latestEvent]);
+
+  useEffect(() => {
+    return () => {
+      if (poseTimerRef.current) window.clearTimeout(poseTimerRef.current);
+    };
+  }, []);
 
   // Return mascot to walking when status popup closes
   useEffect(() => {
@@ -377,7 +398,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
               </div>
 
               <div className="tessy-status-controls">
-                {statusEvents.length > 1 && (
+                {statusEvents.length > 0 && (
                   <button
                     type="button"
                     className="tessy-status-tab-btn"
@@ -401,22 +422,42 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
             </div>
 
             {showHistory ? (
-              <ul className="tessy-status-history">
-                {statusEvents.slice(0, 6).map((ev) => (
-                  <li key={ev.id} className={`tessy-history-item kind-${ev.kind}`}>
-                    <span className={`tessy-status-icon small kind-${ev.kind}`} aria-hidden="true">
-                      {statusGlyph(ev.kind)}
-                    </span>
-                    <div className="tessy-history-copy">
-                      <div className="tessy-history-row">
-                        <strong>{say(lang, ev.title)}</strong>
-                        <span className="tessy-history-time">{ev.timestamp}</span>
+              <>
+                <ul className="tessy-status-history">
+                  {statusEvents.slice(0, 6).map((ev) => (
+                    <li key={ev.id} className={`tessy-history-item kind-${ev.kind}`}>
+                      <span className={`tessy-status-icon small kind-${ev.kind}`} aria-hidden="true">
+                        {statusGlyph(ev.kind)}
+                      </span>
+                      <div className="tessy-history-copy">
+                        <div className="tessy-history-row">
+                          <strong>{say(lang, ev.title)}</strong>
+                          <span className="tessy-history-time">{ev.timestamp}</span>
+                        </div>
+                        {ev.detail && <p>{say(lang, ev.detail)}</p>}
                       </div>
-                      {ev.detail && <p>{say(lang, ev.detail)}</p>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+                {onClearHistory && statusEvents.length > 0 && (
+                  <div className="tessy-history-footer">
+                    <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>
+                      {L(`${statusEvents.length} thông báo gần đây`, `${statusEvents.length} recent events`)}
+                    </span>
+                    <button
+                      type="button"
+                      className="tessy-clear-btn"
+                      onClick={() => {
+                        onClearHistory();
+                        setShowHistory(false);
+                        lastSeenId.current = 0;
+                      }}
+                    >
+                      {L('Xóa lịch sử', 'Clear history')}
+                    </button>
+                  </div>
+                )}
+              </>
             ) : (
               <div className="tessy-status-body">
                 <p>
