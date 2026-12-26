@@ -21,7 +21,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ lang, onScrollTop }) => 
           aria-label={L('Về đầu trang TesseraX', 'Back to top of TesseraX')}
         >
           <TesseraXLogo size={24} />
-          <span>TesseraX</span>
+          <span>{'TesseraX'}</span>
         </button>
 
         <div className="minimal-footer-credit">
@@ -32,8 +32,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ lang, onScrollTop }) => 
             rel="noopener noreferrer"
             className="minimal-credit-mark"
           >
-            <TesseraXLogo size={18} />
-            <strong>{'TESSERAX'}</strong>
+            <strong>{'UIT.CodongCanTinIU'}</strong>
           </a>
         </div>
       </div>

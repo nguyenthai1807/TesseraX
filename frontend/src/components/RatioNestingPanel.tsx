@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import type { InputDataset, Lang, MarkerSummary, PlanConstraints } from '../types/cutting';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { InputDataset, Lang, MarkerSummary, PieceDef, PlanConstraints } from '../types/cutting';
 import { DICT } from '../i18n/translations';
 import { num, pick } from '../i18n/text';
 import { suggestSizeRatio } from '../engine/cuttingPlan';
@@ -13,6 +13,46 @@ interface RatioNestingPanelProps {
   onInspectRatioMarker: (marker: MarkerSummary) => void;
 }
 
+const STANDARD_SIZES = ['S', 'M', 'L', 'XL'] as const;
+const GRADE_SCALE: Record<string, number> = { S: 0.94, M: 1.0, L: 1.06, XL: 1.12 };
+
+/** Guarantees all 4 sizes S, M, L, XL exist in the dataset (synthesizing graded pieces if a single-size order is loaded). */
+function ensureFourSizeDataset(dataset: InputDataset): InputDataset {
+  const existingSizes = new Set(dataset.pieces.map((p) => p.size));
+  const missing = STANDARD_SIZES.filter((sz) => !existingSizes.has(sz));
+  if (missing.length === 0) return dataset;
+
+  const baseSize = existingSizes.has('M') ? 'M' : dataset.pieces[0]?.size ?? 'M';
+  const baseScale = GRADE_SCALE[baseSize] ?? 1.0;
+  const basePieces = dataset.pieces.filter((p) => p.size === baseSize);
+
+  const extraPieces: PieceDef[] = [];
+  for (const sz of missing) {
+    const factor = (GRADE_SCALE[sz] ?? 1.0) / baseScale;
+    for (const bp of basePieces) {
+      extraPieces.push({
+        ...bp,
+        size: sz,
+        vertices: bp.vertices.map(([x, y]) => [
+          Number((x * factor).toFixed(3)),
+          Number((y * factor).toFixed(3)),
+        ]),
+      });
+    }
+  }
+
+  const nextOrder: Record<string, number> = { ...dataset.order };
+  for (const sz of STANDARD_SIZES) {
+    if (typeof nextOrder[sz] !== 'number') nextOrder[sz] = 0;
+  }
+
+  return {
+    ...dataset,
+    order: nextOrder,
+    pieces: [...dataset.pieces, ...extraPieces],
+  };
+}
+
 export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
   lang,
   dataset,
@@ -21,7 +61,7 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
 }) => {
   const t = DICT[lang];
   const L = pick(lang);
-  const [ratio, setRatio] = useState<Record<string, number>>({ S: 2, M: 1, L: 1, XL: 1 });
+  const [ratio, setRatio] = useState<Record<string, number>>({ S: 1, M: 2, L: 2, XL: 1 });
   const [result, setResult] = useState<MarkerSummary | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState(false);
@@ -29,10 +69,24 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
 
   useEffect(() => () => jobRef.current?.abort(), [dataset]);
 
+  const sizes = useMemo(() => {
+    if (!dataset) return [...STANDARD_SIZES];
+    const extras = Object.keys(dataset.order).filter(
+      (k) => !STANDARD_SIZES.includes(k as (typeof STANDARD_SIZES)[number])
+    );
+    return [...STANDARD_SIZES, ...extras];
+  }, [dataset]);
+
   useEffect(() => {
     if (!dataset) return;
-    const suggested = suggestSizeRatio(dataset, constraints.maxSetsPerMarker ?? 5);
-    setRatio(suggested);
+    const suggested = suggestSizeRatio(dataset, constraints.maxSetsPerMarker ?? 6);
+    const hasMulti = Object.values(suggested).filter((v) => v > 0).length >= 2;
+    if (hasMulti) {
+      const full: Record<string, number> = { S: 0, M: 0, L: 0, XL: 0, ...suggested };
+      setRatio(full);
+    } else {
+      setRatio({ S: 1, M: 2, L: 2, XL: 1 });
+    }
     setResult(null);
   }, [dataset, constraints.maxSetsPerMarker]);
 
@@ -41,13 +95,12 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
       <section className="card">
         <h2 className="section-title">{t.ratioTitle}</h2>
         <p style={{ marginTop: 8, color: 'var(--ink-2)' }}>
-          {lang === 'vi' ? 'Vui lòng tải hoặc chọn một bộ dữ liệu JSON ở mục Lập kế hoạch trước.' : 'Load an order first.'}
+          {L('Hãy chọn một đơn hàng ở phần trên để thử phối các cỡ S, M, L, XL.', 'Choose an order above to test S, M, L, XL size combinations.')}
         </p>
       </section>
     );
   }
 
-  const sizes = Object.keys(dataset.order);
   const totalOrder = Object.values(dataset.order).reduce((a, b) => a + b, 0) || 1;
   const totalRatio = sizes.reduce((sum, sz) => sum + (ratio[sz] ?? 0), 0);
 
@@ -59,7 +112,9 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
   };
 
   const handleSuggest = () => {
-    setRatio(suggestSizeRatio(dataset, constraints.maxSetsPerMarker ?? 6));
+    const suggested = suggestSizeRatio(dataset, constraints.maxSetsPerMarker ?? 6);
+    const hasMulti = Object.values(suggested).filter((v) => v > 0).length >= 2;
+    setRatio(hasMulti ? { S: 0, M: 0, L: 0, XL: 0, ...suggested } : { S: 1, M: 2, L: 2, XL: 1 });
   };
 
   const handleRun = async () => {
@@ -70,8 +125,9 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
     setError(false);
     setResult(null);
     try {
+      const dsFour = ensureFourSizeDataset(dataset);
       const mk = await packMarkerInWorker(
-        dataset,
+        dsFour,
         constraints,
         { marker_id: 99, sizeRatio: ratio, spreads: [1] },
         [],
@@ -96,22 +152,23 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
           <p style={{ color: 'var(--ink-2)', fontSize: 'var(--fs-small)', marginTop: 2 }}>{t.ratioSub}</p>
         </div>
         <span className="badge badge-navy">
-          {lang === 'vi' ? 'Tổng trên sơ đồ' : 'Sets on marker'}: {totalRatio}
+          {L('Tổng trên bàn cắt', 'Sets on marker')}: {totalRatio}
         </span>
       </div>
 
-      {/* Color-coded tactile stepper cards */}
+      {/* Always 4 Size Cards: S, M, L, XL */}
       <div className="grid-4" style={{ marginBottom: 16 }}>
         {sizes.map((sz) => {
           const val = ratio[sz] ?? 0;
-          const orderPct = Math.round(((dataset.order[sz] ?? 0) / totalOrder) * 100);
+          const countInOrder = dataset.order[sz] ?? 0;
+          const orderPct = Math.round((countInOrder / totalOrder) * 100);
           const ratioPct = totalRatio > 0 ? Math.round((val / totalRatio) * 100) : 0;
           return (
             <div className="ratio-stepper-card" key={sz}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span className={`size-pill sz-${sz}`}>{lang === 'vi' ? `Cỡ ${sz}` : `Size ${sz}`}</span>
+                <span className={`size-pill sz-${sz}`}>{L(`Cỡ ${sz}`, `Size ${sz}`)}</span>
                 <span style={{ fontSize: 12, color: 'var(--ink-3)' }}>
-                  {lang === 'vi' ? 'Đơn' : 'Order'}: {dataset.order[sz]} ({orderPct}%)
+                  {L('Đơn', 'Order')}: {countInOrder} ({orderPct}%)
                 </span>
               </div>
 
@@ -138,7 +195,7 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
               </div>
 
               <div style={{ fontSize: 11.5, color: 'var(--ink-2)' }}>
-                {lang === 'vi' ? 'Tỷ trọng đang chọn' : 'Selected share'}: <strong>{ratioPct}%</strong>
+                {L('Tỷ lệ trên sơ đồ', 'Share on marker')}: <strong>{ratioPct}%</strong>
                 <div className="impact-bar" style={{ marginTop: 4 }}>
                   <div
                     className="impact-bar-fill"
@@ -156,7 +213,7 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
           {t.ratioSuggest}
         </button>
         <button type="button" className="btn btn-primary" disabled={running || totalRatio <= 0} onClick={handleRun}>
-          {running ? (lang === 'vi' ? 'Đang giác sơ đồ…' : 'Nesting…') : t.ratioRun}
+          {running ? L('Đang xếp sơ đồ…', 'Packing marker…') : t.ratioRun}
         </button>
       </div>
 
@@ -166,27 +223,31 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
         </div>
       )}
 
-      {error && <p role="alert" style={{ marginTop: 12, color: 'var(--fail)' }}>{L('Không giác được sơ đồ. Vui lòng kiểm tra dữ liệu và số bộ rồi thử lại.', 'The marker could not be nested. Please check the data and set counts, then try again.')}</p>}
+      {error && (
+        <p role="alert" style={{ marginTop: 12, color: 'var(--fail)' }}>
+          {L('Chưa xếp được với số bộ này. Bạn hãy giảm tổng số bộ trên bàn cắt rồi thử lại.', 'Could not fit this many sets. Try lowering the set count and run again.')}
+        </p>
+      )}
 
       {result && (
         <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--line)' }}>
           <div className="grid-4" style={{ marginBottom: 14 }}>
             <div className="metric-tile">
-              <div className="metric-tile-label">{lang === 'vi' ? 'Chiều dài sơ đồ (từ x = 0)' : 'Length from x = 0'}</div>
-              <div className="metric-tile-val">{num(lang, result.lengthM, 3)} m</div>
-              <div className="metric-tile-sub">{num(lang, result.lengthMm, 1)} mm</div>
+              <div className="metric-tile-label">{L('Chiều dài bàn cắt', 'Marker length')}</div>
+              <div className="metric-tile-val">{num(lang, result.lengthM, 2)} m</div>
+              <div className="metric-tile-sub">{num(lang, result.lengthMm, 0)} mm</div>
             </div>
             <div className="metric-tile">
-              <div className="metric-tile-label">{lang === 'vi' ? 'Hiệu suất giác sơ đồ' : 'Marker efficiency'}</div>
+              <div className="metric-tile-label">{L('Hiệu suất dùng vải', 'Fabric efficiency')}</div>
               <div className="metric-tile-val" style={{ color: 'var(--pass)' }}>
                 {num(lang, result.efficiencyPct, 2)}%
               </div>
-              <div className="metric-tile-sub">{lang === 'vi' ? 'Khổ vải W' : 'Width W'} = {dataset.W} mm</div>
+              <div className="metric-tile-sub">{L('Khổ vải', 'Width')}: {dataset.W} mm</div>
             </div>
             <div className="metric-tile">
-              <div className="metric-tile-label">{lang === 'vi' ? 'Tổng số bộ trên sơ đồ' : 'Total sets'}</div>
+              <div className="metric-tile-label">{L('Số bộ trên bàn cắt', 'Sets on marker')}</div>
               <div className="metric-tile-val">{result.totalSetsOnMarker}</div>
-              <div className="metric-tile-sub">{result.placements.length} {lang === 'vi' ? 'chi tiết đã đặt' : 'placed pieces'}</div>
+              <div className="metric-tile-sub">{result.placements.length} {L('mảnh rập', 'pieces')}</div>
             </div>
             <div className="metric-tile" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <button
@@ -194,16 +255,15 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
                 className="btn btn-navy"
                 onClick={() => onInspectRatioMarker(result)}
               >
-                {lang === 'vi' ? 'Mở & chỉnh tay trong CAD →' : 'Open in CAD →'}
+                {L('Mở trên bản vẽ sơ đồ', 'Open in marker view')}
               </button>
             </div>
           </div>
 
-          {/* Instant Inline Live SVG Preview right inside Ratio Tab! */}
           <div className="ratio-preview-box">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, fontSize: 12, color: 'var(--ink-2)' }}>
-              <strong>{lang === 'vi' ? 'Xem trước sơ đồ trực tiếp' : 'Live marker preview'}</strong>
-              <span>x = 0 → {num(lang, result.lengthM, 3)} m · W = {dataset.W} mm</span>
+              <strong>{L('Hình xem trước bàn cắt', 'Marker preview')}</strong>
+              <span>{num(lang, result.lengthM, 2)} m · {L('Khổ', 'Width')} {dataset.W} mm</span>
             </div>
             <svg
               viewBox={`-20 -20 ${Math.max(400, result.lengthMm + 60)} ${dataset.W + 40}`}

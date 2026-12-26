@@ -12,31 +12,31 @@ export const TrustShowcase: React.FC<TrustShowcaseProps> = ({ lang }) => {
 
   const pillars = [
     {
-      title: L('Mẫu rập ở lại xưởng', 'Patterns stay on site'),
+      title: L('Mẫu rập ở lại máy bạn', 'Patterns stay with you'),
       desc: L(
-        'Hồ sơ rập và đơn hàng xử lý cô lập trên máy hoặc phiên riêng, tự giải phóng khi kết thúc — không chia sẻ chéo.',
-        'Orders and pattern geometry run in isolated sessions or locally on desktop — never shared across factories.'
+        'Tệp rập và số lượng đơn hàng chỉ xử lý trong phiên làm việc riêng của bạn rồi tự xóa khi đóng trang.',
+        'Order counts and pattern files run inside your isolated session and clear when you close the page.'
       ),
     },
     {
-      title: L('Kiểm định độc lập 0,01 mm', '0.01 mm verification'),
+      title: L('Tự kiểm tra từng milimét', 'Checked down to 0.01 mm'),
       desc: L(
-        'Mọi sơ đồ tự động kiểm tra chống chồng lấn, mép vải, chiều canh sợi và đủ 100% chi tiết trước khi cắt.',
-        'Every marker is checked for overlaps, fabric edges, grain rules, and 100% exact quantities before cutting.'
+        'Mỗi sơ đồ đều được đối chiếu mép vải, chiều canh sợi và đủ số mảnh trước khi xuất tệp cắt.',
+        'Every marker is checked against fabric edges, grain direction, and exact piece counts before export.'
       ),
     },
     {
-      title: L('Đề xuất, không ép buộc', 'Suggests, never locks you in'),
+      title: L('Đề xuất, không khóa tay', 'Suggests, never locks you in'),
       desc: L(
-        'TesseraX đề xuất nhiều phương án minh bạch. Kỹ sư rập tự kéo chỉnh, khóa chi tiết và giữ quyết định cuối cùng.',
-        'TesseraX proposes multiple plans. Technicians drag, lock key pieces, and always keep final sign-off.'
+        'TesseraX gợi ý sẵn các phương án tiết kiệm vải. Người làm rập vẫn tự kéo, khóa mảnh và chốt bản cuối.',
+        'TesseraX suggests fabric-saving plans while your pattern maker drags, locks pieces, and approves the final cut.'
       ),
     },
     {
-      title: L('AI minh bạch & có giới hạn', 'Transparent, bounded AI'),
+      title: L('Trợ lý AI nói rõ giới hạn', 'AI with clear limits'),
       desc: L(
-        'Trợ lý Tessy gắn nhãn AI rõ ràng, có thể mắc sai sót và không truy cập dữ liệu của tài khoản khác.',
-        'Tessy is clearly labelled as AI, may make mistakes, and never accesses other accounts’ confidential data.'
+        'Tessy được gắn nhãn AI, có thể mắc sai sót và không đọc được dữ liệu từ tài khoản khác.',
+        'Tessy is labelled as an AI assistant, can make mistakes, and cannot read data from any other account.'
       ),
     },
   ];
@@ -47,18 +47,18 @@ export const TrustShowcase: React.FC<TrustShowcaseProps> = ({ lang }) => {
         <div className="trust-left">
           <div className="trust-eyebrow">
             <span className="trust-dot" aria-hidden="true" />
-            <span>{L('RIÊNG TƯ & AN TOÀN TỪ THIẾT KẾ', 'PRIVACY & SAFETY BY DESIGN')}</span>
+            <span>{L('06 · RIÊNG TƯ TỪ THIẾT KẾ', '06 · PRIVACY BY DESIGN')}</span>
           </div>
           <h2 className="trust-headline">
             {L(
-              'Chúng tôi tối ưu sơ đồ, không bao giờ giữ mẫu rập của bạn.',
-              'We optimise your markers, never keep your patterns.'
+              'Chúng tôi xếp sơ đồ, không bao giờ giữ mẫu rập của bạn.',
+              'We nest your markers, never keep your patterns.'
             )}
           </h2>
           <p className="trust-lead">
             {L(
-              'Công cụ cho xưởng may phải bảo vệ bí mật mẫu rập. Đây là nguyên tắc sản phẩm, không phải tùy chọn.',
-              'Factory software must protect pattern IP. This is a product principle, not an add-on.'
+              'Phần mềm cho xưởng may phải giữ kín mẫu thiết kế của xưởng. Đây là nguyên tắc cố định của TesseraX.',
+              'Software for garment factories must protect your designs. This is a fixed rule in TesseraX.'
             )}
           </p>
           <div className="trust-badge-mark" aria-hidden="true">

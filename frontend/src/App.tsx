@@ -8,7 +8,6 @@ import type {
   MarkerSummary,
   OutputJson,
   PlanConstraints,
-  TeamMember,
   ThemeMode,
   UIPlacement,
 } from './types/cutting';
@@ -57,16 +56,6 @@ const DEFAULT_CONSTRAINTS: PlanConstraints = {
   pieceRotOverrides: {},
 };
 
-const defaultTeam = (lang: Lang): TeamMember[] => {
-  const L = pick(lang);
-  return [
-    { name: L('Kỹ sư hệ thống 1', 'System engineer 1'), studentId: 'ENG-01', role: L('Giao diện & CAD', 'Frontend & CAD') },
-    { name: L('Kỹ sư hệ thống 2', 'System engineer 2'), studentId: 'ENG-02', role: L('Trợ lý AI', 'AI Assistant') },
-    { name: L('Kỹ sư hệ thống 3', 'System engineer 3'), studentId: 'ENG-03', role: L('Bộ giải v6.0', 'Solver Engine v6.0') },
-    { name: L('Kỹ sư hệ thống 4', 'System engineer 4'), studentId: 'ENG-04', role: L('Bảo mật & API', 'Security & API') },
-  ];
-};
-
 const LANG_KEY = 'tesserax-lang';
 const savedLang = (): Lang => {
   try {
@@ -98,8 +87,6 @@ export const App: React.FC = () => {
   const [activeNavSection, setActiveNavSection] = useState<NavSectionId>(() =>
     window.location.hash.startsWith('#demo') ? 'demo' : 'home'
   );
-  const [visitedCad, setVisitedCad] = useState(false);
-  const [downloadedResult, setDownloadedResult] = useState(false);
   const [dataset, setDataset] = useState<InputDataset | null>(null);
   const [datasetName, setDatasetName] = useState<string>('');
   const [uploadError, setUploadError] = useState<LocalText | null>(null);
@@ -121,7 +108,6 @@ export const App: React.FC = () => {
   const [selectedOptionId, setSelectedOptionId] = useState<string>('');
   const [selectedMarkerId, setSelectedMarkerId] = useState<number>(1);
   const [ratioMarkerPreview, setRatioMarkerPreview] = useState<MarkerSummary | null>(null);
-  const [team, setTeam] = useState<TeamMember[]>(() => defaultTeam(lang));
   const [useRemoteApi, setUseRemoteApi] = useState(false);
   const [backend, setBackend] = useState<BackendHealth>({
     connected: false,
@@ -150,6 +136,8 @@ export const App: React.FC = () => {
     setSoundEnabled(next);
   };
 
+  const navScrollLockRef = useRef(0);
+
   const SECTION_DOM_IDS: Record<Exclude<NavSectionId, 'demo'>, string> = {
     home: 'sec-home',
     how: 'sec-how',
@@ -160,6 +148,7 @@ export const App: React.FC = () => {
   };
 
   const scrollToDomSection = (section: Exclude<NavSectionId, 'demo'>) => {
+    navScrollLockRef.current = Date.now() + 800;
     setActiveNavSection(section);
     if (section === 'home') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -217,7 +206,8 @@ export const App: React.FC = () => {
     }
     const order: Exclude<NavSectionId, 'demo'>[] = ['home', 'how', 'plan', 'ratio', 'export', 'download'];
     const onScrollSpy = () => {
-      const probeY = window.scrollY + 180;
+      if (Date.now() < navScrollLockRef.current) return;
+      const probeY = window.scrollY + window.innerHeight * 0.3;
       let current: Exclude<NavSectionId, 'demo'> = 'home';
       for (const sec of order) {
         const el = document.getElementById(SECTION_DOM_IDS[sec]);
@@ -237,29 +227,17 @@ export const App: React.FC = () => {
 
   const selectedOption = options.find((o) => o.id === selectedOptionId) ?? options[0] ?? null;
   useEffect(() => {
-    if ((activeTab === 'plan' || activeTab === 'cad') && selectedOption) setVisitedCad(true);
-  }, [activeTab, selectedOption]);
-  useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = pick(lang)('TesseraX — Nền tảng Giác sơ đồ & Lập kế hoạch cắt thông minh', 'TesseraX — Smart Marker Nesting & Cutting Plan Platform');
+    document.title = pick(lang)('TesseraX · Giác sơ đồ & Lập kế hoạch cắt', 'TesseraX · Marker Nesting & Cutting Plans');
     document.querySelector('meta[name="description"]')?.setAttribute(
       'content',
       pick(lang)(
-        'Giải pháp giác sơ đồ 2D & lập kế hoạch cắt đa cỡ (S, M, L, XL) chuẩn 0,01 mm dành cho doanh nghiệp dệt may hiện đại.',
-        '2D marker nesting and multi-size (S, M, L, XL) cutting plans to 0.01 mm for modern garment manufacturers.'
+        'Xếp sơ đồ cắt và chia bàn trải bốn cỡ S, M, L, XL cho xưởng may.',
+        '2D marker nesting and S, M, L, XL cutting plans for garment factories.'
       )
     );
   }, [lang]);
   const changeLang = (next: Lang) => {
-    const from = defaultTeam(lang);
-    const to = defaultTeam(next);
-    setTeam((prev) =>
-      prev.map((m, i) => ({
-        ...m,
-        name: m.name === from[i]?.name ? to[i].name : m.name,
-        role: m.role === from[i]?.role ? to[i].role : m.role,
-      }))
-    );
     setLang(next);
     try {
       localStorage.setItem(LANG_KEY, next);
@@ -352,8 +330,8 @@ export const App: React.FC = () => {
     fetchQualifyingIndex().then((list) => {
       if (list.length > 0) setQualifyingList(list);
     });
-    // Preload default official sample silently (no auto sound/sim until user interacts)
-    loadSample(OFFICIAL_SAMPLES[3], true, false);
+    // Preload flagship 4-size S/M/L/XL order silently so all 4 sizes appear immediately
+    loadSample(OFFICIAL_SAMPLES[0], true, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -556,8 +534,6 @@ export const App: React.FC = () => {
     cancelSolve();
     cancelPack();
     setOptions([]);
-    setVisitedCad(false);
-    setDownloadedResult(false);
     setRatioMarkerPreview(null);
     const cons = { ...constraints, pieceRotOverrides: {} };
     setConstraints(cons);
@@ -611,8 +587,6 @@ export const App: React.FC = () => {
       if (request !== loadRequest.current) return;
       cancelSolve();
       cancelPack();
-      setVisitedCad(false);
-      setDownloadedResult(false);
       setRatioMarkerPreview(null);
       const cons: PlanConstraints = { ...DEFAULT_CONSTRAINTS, directionMode: 'free_180' };
       setConstraints(cons);
@@ -788,7 +762,6 @@ export const App: React.FC = () => {
     a.href = url;
     a.download = `output_${cleanName}.json`;
     a.click();
-    setDownloadedResult(true);
     URL.revokeObjectURL(url);
     pushTessyStatus(
       'success',
@@ -893,11 +866,11 @@ export const App: React.FC = () => {
           />
 
           <main className="main-content single-page-studio">
-            {/* ===== SECTION 3: TÍNH VẢI & SƠ ĐỒ ===== */}
+            {/* ===== SECTION 02: TÍNH VẢI & SƠ ĐỒ CẮT ===== */}
             <section id="sec-plan" className="studio-flow-section">
               <div className="flow-section-head">
-                <span className="flow-eyebrow">{L('01 · TÍNH VẢI & SƠ ĐỒ CẮT', '01 · CUTTING PLAN & MARKERS')}</span>
-                <h2>{L('Tải đơn hàng, chạy tối ưu & chỉnh tay sơ đồ', 'Load order, optimise & edit markers')}</h2>
+                <span className="flow-eyebrow">{L('02 · TÍNH VẢI & SƠ ĐỒ CẮT', '02 · CUTTING PLAN & MARKERS')}</span>
+                <h2>{L('Chọn đơn hàng, xếp sơ đồ và kéo chỉnh từng mảnh', 'Pick an order, pack markers, and adjust pieces')}</h2>
               </div>
 
               {selectedOption && (
@@ -1024,11 +997,11 @@ export const App: React.FC = () => {
               />
             </section>
 
-            {/* ===== SECTION 4: PHỐI CỠ S–XL ===== */}
+            {/* ===== SECTION 03: PHỐI CỠ S–XL ===== */}
             <section id="sec-ratio" className="studio-flow-section">
               <div className="flow-section-head">
-                <span className="flow-eyebrow">{L('02 · PHỐI CỠ S · M · L · XL', '02 · SIZE MIX')}</span>
-                <h2>{L('Thử tỷ lệ phối cỡ trực tiếp', 'Test custom size ratios')}</h2>
+                <span className="flow-eyebrow">{L('03 · PHỐI CỠ S · M · L · XL', '03 · SIZE MIX')}</span>
+                <h2>{L('Thử gộp bốn cỡ S, M, L, XL trên một bàn cắt', 'Mix S, M, L, and XL on a single marker')}</h2>
               </div>
               <RatioNestingPanel
                 lang={lang}
@@ -1042,19 +1015,17 @@ export const App: React.FC = () => {
               />
             </section>
 
-            {/* ===== SECTION 5: PHIẾU CẮT & XUẤT ===== */}
+            {/* ===== SECTION 04: XUẤT PHIẾU CẮT ===== */}
             <section id="sec-export" className="studio-flow-section">
               <div className="flow-section-head">
-                <span className="flow-eyebrow">{L('03 · PHIẾU CẮT & XUẤT DỮ LIỆU', '03 · CUTTING SHEETS & EXPORT')}</span>
-                <h2>{L('Kiểm định & xuất hồ sơ xưởng cắt', 'Verify & export production files')}</h2>
+                <span className="flow-eyebrow">{L('04 · XUẤT PHIẾU CẮT', '04 · EXPORT CUTTING SHEETS')}</span>
+                <h2>{L('In phiếu trải vải và tải tệp cho máy cắt', 'Print spread sheets and download cutting files')}</h2>
               </div>
               <ExportAndChecklist
                 lang={lang}
                 dataset={dataset}
                 datasetName={datasetName}
                 selectedOption={selectedOption}
-                team={team}
-                onChangeTeam={setTeam}
                 onDownloadJson={handleDownloadJson}
               />
             </section>

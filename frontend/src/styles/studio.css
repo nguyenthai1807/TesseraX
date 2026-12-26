@@ -3886,3 +3886,79 @@ progress + progress::-webkit-progress-value {
 .minimal-credit-mark:hover {
   opacity: 0.8;
 }
+
+
+/* =========================================================
+   FIRST-FOLD HERO FIT (IMAGE 13 FIX) & STACKED TERMINAL FADE
+   ========================================================= */
+.hero-showcase.hero-first-fold {
+  min-height: calc(100dvh - 64px);
+  max-height: 820px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px var(--gutter, 24px) 28px;
+}
+
+.hero-showcase.hero-first-fold .hero-content {
+  width: min(980px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-showcase.hero-first-fold .fabric-cut-hero-wrap {
+  width: min(840px, 88vw);
+  margin: -10px auto -8px;
+}
+
+.hero-showcase.hero-first-fold .fabric-cut-hero-canvas {
+  max-height: min(350px, 42vh);
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.hero-showcase.hero-first-fold .hero-headline {
+  margin-top: 6px;
+  margin-bottom: 4px;
+  font-size: clamp(26px, 3.3vw, 42px);
+  line-height: 1.22;
+}
+
+/* Flicker-free stacked terminal crossfade (Image 2 fix) */
+.innate-terminal-stack {
+  display: grid;
+  flex: 1;
+  align-items: center;
+  min-height: 230px;
+}
+
+.innate-terminal-pane {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition:
+    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.innate-terminal-pane.is-active {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+/* Muted "Đang phát triển" cards for macOS & Linux (Image 3 fix) */
+.download-card.is-dev {
+  opacity: 0.82;
+  cursor: default;
+}
+
+.download-card.is-dev .download-card-btn[disabled] {
+  opacity: 0.65;
+  cursor: not-allowed;
+}

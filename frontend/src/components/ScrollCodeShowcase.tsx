@@ -21,124 +21,155 @@ export const ScrollCodeShowcase: React.FC<ScrollCodeShowcaseProps> = ({ lang }) 
   const L = pick(lang);
   const [activeIdx, setActiveIdx] = useState(0);
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
+  const clickLockUntilRef = useRef(0);
 
   const stages: StageItem[] = [
     {
       num: '01',
-      tag: L('Nạp rập', 'Input'),
-      title: L('Đọc trực tiếp đơn hàng & hình dạng rập', 'Reads exact order counts & piece geometry'),
+      tag: L('Đọc đơn', 'Read'),
+      title: L('Nhận khổ vải và số lượng từng cỡ', 'Reads fabric width and size counts'),
       desc: L(
-        'Nhận khổ vải W, số lượng từng cỡ S–XL và biên dạng chi tiết — giữ nguyên chiều canh sợi.',
-        'Parses fabric width W, S–XL quantities, and polygon shapes while preserving grain direction.'
+        'Đọc khổ vải và số áo cần cắt cho các cỡ S, M, L, XL, giữ đúng chiều canh sợi.',
+        'Loads fabric width and S, M, L, XL order counts while keeping the fabric grain direction.'
       ),
       mode: 'code',
-      codeComment: L('// 1 đơn hàng đầu vào tiêu chuẩn', '// standard garment order input'),
+      codeComment: L('// một đơn hàng đưa vào TesseraX', '// sample order sent to TesseraX'),
       codeBody: L(
         `{
-  "W": 1500,                        // mm (khổ vải)
-  "order": { "S": 180, "M": 280, "L": 240, "XL": 160 },
-  "grain_mode": "FREE_180",         // 0° / 180° · không lật
-  "max_plies": 100,                 // giới hạn lớp trải
-  "pieces": 76                      // mảnh rập đa giác
+  "kho_vai_mm": 1500,
+  "don_hang": { "S": 180, "M": 280, "L": 240, "XL": 160 },
+  "chieu_vai": "xoay_180_khong_lat",
+  "so_lop_toi_da": 100
 }`,
         `{
-  "W": 1500,                        // mm (fabric width)
+  "fabric_width_mm": 1500,
   "order": { "S": 180, "M": 280, "L": 240, "XL": 160 },
-  "grain_mode": "FREE_180",         // 0° / 180° · no mirroring
-  "max_plies": 100,                 // max spread plies
-  "pieces": 76                      // polygon pattern pieces
+  "grain_rule": "rotate_180_no_flip",
+  "max_layers": 100
 }`
       ),
     },
     {
       num: '02',
-      tag: L('Phối cỡ', 'Mix'),
-      title: L('Phân rã tỷ lệ S · M · L · XL tối ưu bàn trải', 'Splits S · M · L · XL ratios across spreads'),
+      tag: L('Chia bàn', 'Split'),
+      title: L('Chia số lớp trải cho từng bàn cắt', 'Splits layers across cutting spreads'),
       desc: L(
-        'Tự động tính tổ hợp cỡ & số lớp trải để đủ 100% đơn hàng với ít sơ đồ nhất.',
-        'Computes exact marker ratios and ply counts to hit 100% order accuracy with minimal spreads.'
+        'Gộp nhiều cỡ lên cùng một sơ đồ để cắt đủ số lượng đơn hàng với ít lần trải vải nhất.',
+        'Combines sizes on shared markers so you cut exact quantities in fewer spreads.'
       ),
       mode: 'metrics',
       metrics: [
-        { k: 'global_eff', v: '86.79 %' },
-        { k: 'mean_eff', v: '87.66 %' },
-        { k: 'ppj_qjm_002', v: '86.25 %' },
-        { k: 'dev3_105_pcs', v: '96.21 %' },
-        { k: 'z80252_eff', v: '90.28 %' },
-        { k: 'solve_time', v: '9.8 s' },
-        { k: 'valid_sets', v: '11 / 11' },
-        { k: 'min_gap', v: '0.01 mm' },
+        { k: L('Hiệu suất trung bình', 'Mean efficiency'), v: '87.66 %' },
+        { k: L('Đơn hàng PPJ mẫu', 'PPJ sample order'), v: '86.25 %' },
+        { k: L('Mẫu cao nhất', 'Peak marker'), v: '96.21 %' },
+        { k: L('Giới hạn bàn trải', 'Max layers'), v: L('100 lớp', '100 plies') },
+        { k: L('Thời gian tính', 'Run time'), v: '9.8 s' },
+        { k: L('Đơn hợp lệ', 'Valid orders'), v: '11 / 11' },
       ],
     },
     {
       num: '03',
-      tag: L('Giác NFP', 'Nest'),
-      title: L('Nén dải chính xác bằng Exact-NFP Sparrow', 'Exact-NFP strip compression in C++17'),
+      tag: L('Xếp rập', 'Nest'),
+      title: L('Xếp sát các mảnh rập trong vài giây', 'Packs pieces tightly in seconds'),
       desc: L(
-        'Tính khoảng cách tách hình học thực thay vì xấp xỉ, ép chặt chiều dài sơ đồ trong < 10 giây.',
-        'Uses exact no-fit polygon separation distances to compress marker length in under 10 seconds.'
+        'Đặt các mảnh lớn trước rồi lồng mảnh nhỏ vào khe trống để rút ngắn chiều dài tấm vải.',
+        'Places large panels first and fits smaller parts into open gaps to shorten fabric length.'
       ),
       mode: 'code',
-      codeComment: L('// Lõi C++17 Exact-NFP · BE v10.1', '// C++17 Exact-NFP core · BE v10.1'),
-      codeBody: `for (auto &piece : marker_pieces) {
-  double sep = exact_nfp_distance(piece, placed);
-  if (sep < 0.01) {
-    piece.shift(resolve_nfp_vector(piece, placed));
+      codeComment: L('// tự động kéo sát các mảnh không chồng lên nhau', '// packs pieces closely without overlap'),
+      codeBody: L(
+        `for (manh of danh_sach_rap) {
+  vi_tri = tim_khe_trong_sat_nhat(manh, kho_vai);
+  if (khong_chong_lan(manh, vi_tri, 0.01)) {
+    dat_manh_vao_so_do(manh, vi_tri);
   }
-}
-return compress_strip_length(marker_pieces); // 86.79%`,
+}`,
+        `for (piece of pattern_pieces) {
+  spot = find_tightest_gap(piece, fabric_width);
+  if (no_overlap(piece, spot, 0.01)) {
+    place_on_marker(piece, spot);
+  }
+}`
+      ),
     },
     {
       num: '04',
-      tag: L('Kiểm định', 'Verify'),
-      title: L('Kiểm tra độc lập 0,01 mm trước khi hạ dao', 'Independent 0.01 mm sign-off before cutting'),
+      tag: L('Kiểm tra', 'Check'),
+      title: L('Kiểm tra lỗi trước khi đưa xuống bàn cắt', 'Checks every piece before cutting'),
       desc: L(
-        'Mỗi phương án đều đi kèm kiểm định chồng lấn, mép vải và cho phép kỹ sư tự khóa chỉnh tay.',
-        'Every marker passes overlap, boundary, and count checks while keeping technicians in control.'
+        'Báo ngay nếu có hai mảnh đè lên nhau hoặc tràn ra ngoài mép vải. Bạn vẫn tự kéo chỉnh lại bằng tay.',
+        'Flags any overlap or edge overrun right away, while letting you drag and lock pieces by hand.'
       ),
       mode: 'metrics',
       metrics: [
-        { k: 'overlap_pairs', v: '0' },
-        { k: 'mirror_errors', v: '0' },
-        { k: 'out_of_fabric', v: '0' },
-        { k: 'order_match', v: '100 %' },
-        { k: 'tolerance', v: '0.01 mm' },
-        { k: 'status', v: 'VALID ✓' },
+        { k: L('Mảnh đè nhau', 'Overlapping pieces'), v: '0' },
+        { k: L('Mảnh bị lật mặt', 'Flipped pieces'), v: '0' },
+        { k: L('Tràn mép vải', 'Out of bounds'), v: '0' },
+        { k: L('Đủ số lượng cỡ', 'Order count match'), v: '100 %' },
+        { k: L('Sai số kiểm tra', 'Check precision'), v: '0.01 mm' },
+        { k: L('Kết quả', 'Status'), v: L('Đạt chuẩn', 'Ready') },
       ],
     },
   ];
 
+  // Continuous, flicker-free scroll tracker across all 4 cards
   useEffect(() => {
-    const cards = cardRefs.current.filter(Boolean) as HTMLElement[];
-    if (cards.length === 0) return;
+    let rafId = 0;
 
-    const io = new IntersectionObserver(
-      (entries) => {
-        // Pick the card closest to the middle band of the viewport
-        let bestIdx = -1;
-        let bestRatio = 0;
-        entries.forEach((entry) => {
-          if (entry.isIntersecting && entry.intersectionRatio >= bestRatio) {
-            const idx = Number(entry.target.getAttribute('data-stage-idx'));
-            if (!Number.isNaN(idx)) {
-              bestRatio = entry.intersectionRatio;
-              bestIdx = idx;
-            }
-          }
-        });
-        if (bestIdx >= 0) setActiveIdx(bestIdx);
-      },
-      { rootMargin: '-28% 0px -36% 0px', threshold: [0.15, 0.4, 0.7] }
-    );
+    const updateActiveFromScroll = () => {
+      rafId = 0;
+      if (Date.now() < clickLockUntilRef.current) return;
 
-    cards.forEach((c) => io.observe(c));
-    return () => io.disconnect();
+      const readingY = window.innerHeight * 0.44;
+      let bestIdx = 0;
+      let bestDist = Infinity;
+
+      cardRefs.current.forEach((el, idx) => {
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        const center = rect.top + rect.height * 0.5;
+        const dist = Math.abs(center - readingY);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = idx;
+        }
+      });
+
+      setActiveIdx((prev) => (prev === bestIdx ? prev : bestIdx));
+    };
+
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateActiveFromScroll);
+      }
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    updateActiveFromScroll();
+
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
-  const current = stages[activeIdx] ?? stages[0];
+  const selectStage = (idx: number, scrollCardIntoView: boolean) => {
+    clickLockUntilRef.current = Date.now() + 750;
+    setActiveIdx(idx);
+    if (scrollCardIntoView) {
+      cardRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
 
   return (
     <section id="sec-how" className="innate-scroll-section">
+      <div className="flow-section-head" style={{ marginBottom: 24 }}>
+        <span className="flow-eyebrow">{L('01 · CÁCH HOẠT ĐỘNG', '01 · HOW IT WORKS')}</span>
+        <h2>{L('Bốn bước từ đơn hàng đến sơ đồ cắt hoàn chỉnh', 'Four steps from garment order to cutting layout')}</h2>
+      </div>
+
       <div className="innate-scroll-grid">
         {/* Left column: scrollable step cards */}
         <div className="innate-steps-col">
@@ -148,9 +179,8 @@ return compress_strip_length(marker_pieces); // 86.79%`,
               ref={(el) => {
                 cardRefs.current[idx] = el;
               }}
-              data-stage-idx={idx}
               className={`innate-step-card ${activeIdx === idx ? 'active' : ''}`}
-              onClick={() => setActiveIdx(idx)}
+              onClick={() => selectStage(idx, false)}
             >
               <div className="innate-step-kicker">
                 {st.num} / {st.tag}
@@ -161,10 +191,10 @@ return compress_strip_length(marker_pieces); // 86.79%`,
           ))}
         </div>
 
-        {/* Right column: sticky dark code & metrics panel */}
+        {/* Right column: sticky dark code & metrics panel with smooth stacked crossfade */}
         <div className="innate-sticky-col">
           <div className="innate-terminal-card">
-            <div className="innate-terminal-tabs" role="tablist" aria-label={L('Các bước xử lý', 'Processing stages')}>
+            <div className="innate-terminal-tabs" role="tablist" aria-label={L('Các bước xử lý', 'Processing steps')}>
               {stages.map((st, idx) => (
                 <button
                   key={st.num}
@@ -172,33 +202,41 @@ return compress_strip_length(marker_pieces); // 86.79%`,
                   role="tab"
                   aria-selected={activeIdx === idx}
                   className={`innate-tab-pill ${activeIdx === idx ? 'active' : ''}`}
-                  onClick={() => {
-                    setActiveIdx(idx);
-                    cardRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                  }}
+                  onClick={() => selectStage(idx, true)}
                 >
                   {st.tag}
                 </button>
               ))}
             </div>
 
-            <div key={current.num} className="innate-terminal-body">
-              {current.mode === 'code' ? (
-                <pre className="innate-code-block">
-                  <span className="code-comment">{current.codeComment}</span>
-                  {'\n'}
-                  <code>{current.codeBody}</code>
-                </pre>
-              ) : (
-                <div className="innate-metrics-grid">
-                  {current.metrics?.map((m) => (
-                    <div key={m.k} className="innate-metric-row">
-                      <span className="mk">{m.k}</span>
-                      <span className="mv">{m.v}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+            <div className="innate-terminal-stack">
+              {stages.map((st, idx) => {
+                const isCurrent = activeIdx === idx;
+                return (
+                  <div
+                    key={st.num}
+                    className={`innate-terminal-pane ${isCurrent ? 'is-active' : ''}`}
+                    aria-hidden={!isCurrent}
+                  >
+                    {st.mode === 'code' ? (
+                      <pre className="innate-code-block">
+                        <span className="code-comment">{st.codeComment}</span>
+                        {'\n'}
+                        <code>{st.codeBody}</code>
+                      </pre>
+                    ) : (
+                      <div className="innate-metrics-grid">
+                        {st.metrics?.map((m) => (
+                          <div key={m.k} className="innate-metric-row">
+                            <span className="mk">{m.k}</span>
+                            <span className="mv">{m.v}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
