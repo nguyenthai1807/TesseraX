@@ -4833,7 +4833,7 @@ int main(int argc, char** argv) {
         if (num_threads <= 2) { n_lns_threads = 1; n_sparrow_end = num_threads; }
         // v10.1: most threads run the exact-NFP separation; MS_NFP=<count> overrides (0 = v10.0 behaviour).
         double stage2_sec = chrono::duration<double>(total_deadline - chrono::steady_clock::now()).count();
-        int n_nfp = (stage2_sec >= 3.0) ? (num_threads * 3 + 3) / 4 : 0;
+        int n_nfp = (stage2_sec >= 1.1) ? (num_threads * 3 + 3) / 4 : 0;
         if (const char* e = getenv("MS_NFP")) n_nfp = max(0, min(num_threads, atoi(e)));
         nfps::NfpTable nfp_tab(job.defs);
         vector<thread> ths;

@@ -43,7 +43,15 @@ def main():
     parser.add_argument("--version", default="iter6_1_turbo_sub10s")
     parser.add_argument("--note", default="v6.1-turbo: Sub-10s FastDeadline+ParallelCold+STRtreeBox+WarmPolish")
     parser.add_argument("--prefix", default="v6_fast")
+    parser.add_argument("--overrides", default="", help="Comma-separated file=sec overrides, e.g. 9968.json=240,228.json=240")
     args = parser.parse_args()
+
+    override_map = {}
+    if args.overrides:
+        for item in args.overrides.split(","):
+            if "=" in item:
+                k, v = item.split("=", 1)
+                override_map[k.strip()] = float(v.strip())
 
     os.makedirs("outputs", exist_ok=True)
     t_all = time.time()
@@ -54,7 +62,7 @@ def main():
         stem = os.path.splitext(fn)[0]
         out_path = os.path.join("outputs", f"{args.prefix}_{stem}_out.json")
         sum_path = os.path.join("outputs", f"{args.prefix}_{stem}_summary.json")
-        t_limit = override_t if override_t is not None else args.time
+        t_limit = override_map.get(fn, override_t if override_t is not None else args.time)
 
         print("\n" + "=" * 80, flush=True)
         print(f"[BATCH {i}/11] Starting {fn} (mode={args.mode}, time={t_limit:.0f}s, ver={args.version})", flush=True)

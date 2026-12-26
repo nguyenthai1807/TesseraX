@@ -154,6 +154,7 @@ TesseraX/
 ├── cutting-plan-solver/             # Final round: Sparrow-NFP v2, tests, reports, best results
 ├── solver.cpp                       # Qualifying round: TesseraX v35 (Sub-strip + Sparrow Ratchet + Continuous Rotation)
 ├── engine/                          # Qualifying round: other C++17 solver engines
+│   ├── solver_v29.cpp               # v29 original (v32 source was never committed; its 31 results are in outputs/ and the CSV)
 │   ├── solver_v29x.cpp              # v29x Sub-strip + stall-based early stop
 │   ├── solver_v30.cpp               # v30 Relay-Ratchet multi-thread solver
 │   ├── v15_fast/                    # v15 Exact-NFP fast engine (8.4s avg runtime)
