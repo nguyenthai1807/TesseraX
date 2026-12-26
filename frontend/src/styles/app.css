@@ -2196,8 +2196,8 @@ main.main-content {
 }
 
 .apple-nav.scrolled-pill {
-  width: min(1320px, calc(100vw - 24px));
-  max-width: 1320px;
+  width: min(1320px, 100%);
+  max-width: 100%;
   border-radius: 999px;
   padding: 7px 14px;
   flex-wrap: nowrap;
@@ -2632,27 +2632,31 @@ main.main-content {
 
 @media (min-width: 1480px) {
   .apple-nav.scrolled-pill {
-    width: min(1440px, calc(100vw - 24px));
-    max-width: 1440px;
+    width: min(1440px, 100%);
+    max-width: 100%;
   }
 }
 
 @media (min-width: 1024px) and (max-width: 1340px) {
+  .apple-nav-wrap.is-scrolled {
+    padding: 10px 12px 0;
+  }
   .apple-nav.scrolled-pill {
-    padding: 6px 12px;
-    column-gap: 8px;
+    padding: 6px 10px;
+    column-gap: 6px;
   }
   .apple-nav.scrolled-pill .apple-nav-link {
-    padding: 6px 8px;
-    font-size: 13px;
+    padding: 6px 7px;
+    font-size: 12.5px;
   }
+  .apple-nav.scrolled-pill .nav-inline-search-wrap:not(.open),
   .apple-nav.scrolled-pill .nav-inline-search-wrap:not(.open) .nav-inline-search {
-    width: 90px;
+    width: 82px;
   }
   .apple-nav.scrolled-pill .nav-demo-pill,
   .apple-nav.scrolled-pill .nav-download-pill {
-    padding: 6px 11px;
-    font-size: 12.5px;
+    padding: 6px 10px;
+    font-size: 12px;
   }
 }
 
