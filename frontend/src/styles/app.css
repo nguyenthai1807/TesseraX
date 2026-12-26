@@ -2609,3 +2609,24 @@ main.main-content {
     display: none !important;
   }
 }
+
+
+/* Real-time Random Diagonal Polygon-Slicing Hero Canvas */
+.fabric-cut-hero-wrap {
+  position: relative;
+  width: min(1080px, 100%);
+  margin: -22px auto -24px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+
+.fabric-cut-hero-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  mix-blend-mode: multiply;
+  -webkit-mask-image: radial-gradient(ellipse 84% 78% at 50% 50%, #000 62%, transparent 99%);
+  mask-image: radial-gradient(ellipse 84% 78% at 50% 50%, #000 62%, transparent 99%);
+}

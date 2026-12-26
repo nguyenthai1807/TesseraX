@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { ActiveTab, Lang } from '../types/cutting';
 import { DICT } from '../i18n/translations';
+import { FabricCutHero } from './FabricCutHero';
 
 interface LandingPageProps {
   lang: Lang;
@@ -83,48 +84,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="hero-content">
           <span className="hero-eyebrow">{t.heroEyebrow}</span>
 
-          {/* Seamless Frameless 3D Fabric-Sculpted "TesseraX" Hero with Infinite Cut-Around & Restore Loop */}
-          <div className="fabric-hero-seamless">
-            <img
-              src="/tesserax_fabric_hero.jpg"
-              alt="TesseraX — chữ được tạo hình từ những tấm vải dệt may"
-              className="fabric-hero-img-seamless"
-            />
-
-            {/* Infinite Cut-Out Overlay: 4 denim offcut panels frame TesseraX -> cutter traces perimeter -> offcuts peel away -> restore smoothly */}
-            <div className="cutout-stage" aria-hidden="true">
-              <div className="offcut-panel offcut-top" />
-              <div className="offcut-panel offcut-bottom" />
-              <div className="offcut-panel offcut-left" />
-              <div className="offcut-panel offcut-right" />
-
-              <svg className="cutout-path-svg" viewBox="0 0 1000 560" fill="none" preserveAspectRatio="none">
-                {/* Dashed perimeter cut path framing TesseraX */}
-                <rect
-                  x="110"
-                  y="148"
-                  width="780"
-                  height="264"
-                  rx="28"
-                  className="cutout-trace-guide"
-                />
-                <rect
-                  x="110"
-                  y="148"
-                  width="780"
-                  height="264"
-                  rx="28"
-                  className="cutout-trace-laser"
-                />
-                {/* Moving glowing precision cutter head following the perimeter */}
-                <g className="cutter-head-dot">
-                  <circle r="7" fill="#da241c" />
-                  <circle r="15" fill="rgba(218, 36, 28, 0.24)" />
-                  <circle r="3" fill="#ffffff" />
-                </g>
-              </svg>
-            </div>
-          </div>
+          {/* Real-Time Random Diagonal Polygon-Slicing & "BÙM!" Re-Assembly Hero */}
+          <FabricCutHero />
 
           <h1 className="hero-headline">
             <span className="thin">{t.heroThin}</span>

@@ -40,9 +40,6 @@ export const FabricPhysicsBg: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducedMotion) return;
-
     let vw = window.innerWidth;
     let vh = window.innerHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
