@@ -126,18 +126,12 @@ export const CadViewer: React.FC<CadViewerProps> = ({
     return map;
   }, [dataset.pieces]);
 
-  if (!marker) {
-    return (
-      <section className="card board">
-        <h2 className="section-title">{t.cadTitle}</h2>
-        <p style={{ color: 'var(--ink-2)', marginTop: 8 }}>{lang==='vi'?'Chưa có sơ đồ nào. Hãy lập kế hoạch ở mục Lập kế hoạch trước.':'Run a plan first.'}</p>
-      </section>
-    );
-  }
-
-  const placements = dragged
-    ? marker.placements.map((p) => (p.uid === dragged.uid ? dragged : p))
-    : marker.placements;
+  const placements = useMemo(() => {
+    if (!marker) return [];
+    return dragged
+      ? marker.placements.map((p) => (p.uid === dragged.uid ? dragged : p))
+      : marker.placements;
+  }, [marker, dragged]);
 
   // Real-time overlap highlight so overlapping pieces immediately appear in crimson
   const overlappingUids = useMemo(() => {
@@ -162,6 +156,15 @@ export const CadViewer: React.FC<CadViewerProps> = ({
     }
     return bad;
   }, [placements]);
+
+  if (!marker) {
+    return (
+      <section className="card board">
+        <h2 className="section-title">{t.cadTitle}</h2>
+        <p style={{ color: 'var(--ink-2)', marginTop: 8 }}>{lang==='vi'?'Chưa có sơ đồ nào. Hãy lập kế hoạch ở mục Lập kế hoạch trước.':'Run a plan first.'}</p>
+      </section>
+    );
+  }
   const selectedPiece = placements.find((p) => p.uid === selectedUid) ?? null;
   // One-way-per-set rotates the whole set, so a locked piece in the set blocks it
   const setHasLock =

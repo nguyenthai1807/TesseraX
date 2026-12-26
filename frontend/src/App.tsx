@@ -12,9 +12,10 @@ import type {
   ThemeMode,
   UIPlacement,
 } from './types/cutting';
-import { Header } from './components/Header';
+import { Header, type NavSectionId } from './components/Header';
 import { FabricPhysicsBg } from './components/FabricPhysicsBg';
 import { LandingPage } from './components/LandingPage';
+import { TrustShowcase } from './components/TrustShowcase';
 import { DemoPage } from './demo/DemoPage';
 import { DownloadPage } from './components/DownloadPage';
 import { OFFICIAL_SAMPLES, OrderInputPanel, type SampleItem } from './components/OrderInputPanel';
@@ -92,9 +93,11 @@ export const App: React.FC = () => {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => soundEngine.isEnabled());
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     if (window.location.hash.startsWith('#demo')) return 'demo';
-    if (window.location.hash.startsWith('#download')) return 'download';
     return 'home';
   });
+  const [activeNavSection, setActiveNavSection] = useState<NavSectionId>(() =>
+    window.location.hash.startsWith('#demo') ? 'demo' : 'home'
+  );
   const [visitedCad, setVisitedCad] = useState(false);
   const [downloadedResult, setDownloadedResult] = useState(false);
   const [dataset, setDataset] = useState<InputDataset | null>(null);
@@ -147,23 +150,90 @@ export const App: React.FC = () => {
     setSoundEnabled(next);
   };
 
+  const SECTION_DOM_IDS: Record<Exclude<NavSectionId, 'demo'>, string> = {
+    home: 'sec-home',
+    how: 'sec-how',
+    plan: 'sec-plan',
+    ratio: 'sec-ratio',
+    export: 'sec-export',
+    download: 'sec-download',
+  };
+
+  const scrollToDomSection = (section: Exclude<NavSectionId, 'demo'>) => {
+    setActiveNavSection(section);
+    if (section === 'home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const targetId = SECTION_DOM_IDS[section];
+    window.setTimeout(() => {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 45);
+  };
+
+  const handleSelectNavSection = (sec: NavSectionId) => {
+    if (sec === 'demo') {
+      window.location.hash = 'demo';
+      setActiveTab('demo');
+      setActiveNavSection('demo');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (activeTab === 'demo') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      setActiveTab('home');
+    }
+    scrollToDomSection(sec);
+  };
+
   const scrollToCadViewer = () => {
+    if (activeTab === 'demo') {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      setActiveTab('home');
+    }
+    setActiveNavSection('plan');
     window.setTimeout(() => {
       document.getElementById('cad-viewer-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }, 80);
   };
 
   const navigateToTab = (tab: ActiveTab) => {
+    if (tab === 'demo') {
+      handleSelectNavSection('demo');
+      return;
+    }
     if (tab === 'cad') {
-      setActiveTab('plan');
       scrollToCadViewer();
       return;
     }
-    if (tab === 'demo') window.location.hash = 'demo';
-    else if (tab === 'download') window.location.hash = 'download';
-    setActiveTab(tab);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    handleSelectNavSection(tab as Exclude<NavSectionId, 'demo'>);
   };
+
+  // Scroll-Spy for unified single-page navigation underline (uses true document Y via getBoundingClientRect)
+  useEffect(() => {
+    if (activeTab === 'demo') {
+      setActiveNavSection('demo');
+      return;
+    }
+    const order: Exclude<NavSectionId, 'demo'>[] = ['home', 'how', 'plan', 'ratio', 'export', 'download'];
+    const onScrollSpy = () => {
+      const probeY = window.scrollY + 180;
+      let current: Exclude<NavSectionId, 'demo'> = 'home';
+      for (const sec of order) {
+        const el = document.getElementById(SECTION_DOM_IDS[sec]);
+        if (el) {
+          const docTop = el.getBoundingClientRect().top + window.scrollY;
+          if (docTop <= probeY) {
+            current = sec;
+          }
+        }
+      }
+      setActiveNavSection(current);
+    };
+    onScrollSpy();
+    window.addEventListener('scroll', onScrollSpy, { passive: true });
+    return () => window.removeEventListener('scroll', onScrollSpy);
+  }, [activeTab]);
 
   const selectedOption = options.find((o) => o.id === selectedOptionId) ?? options[0] ?? null;
   useEffect(() => {
@@ -214,8 +284,7 @@ export const App: React.FC = () => {
   const tryDirectionMode = (mode: DirectionMode) => {
     const next = { ...constraints, directionMode: mode };
     setConstraints(next);
-    setActiveTab('plan');
-    window.scrollTo({ top: 0 });
+    handleSelectNavSection('plan');
     if (dataset) runSolveFor(dataset, next);
   };
   const pushTessyStatus = (
@@ -745,19 +814,10 @@ export const App: React.FC = () => {
     );
   };
 
-  const handleScrollToSection = (sectionId: string) => {
-    setActiveTab('home');
-    window.setTimeout(() => {
-      const target = document.getElementById(sectionId);
-      target?.scrollIntoView({ behavior: 'smooth' });
-    }, 60);
-  };
-
   const handleOpenScenarioInStudio = (sampleId: string, mode: DirectionMode) => {
     const sample = OFFICIAL_SAMPLES.find((s) => s.id === sampleId) ?? OFFICIAL_SAMPLES[0];
     setConstraints((prev) => ({ ...prev, directionMode: mode }));
-    setActiveTab('plan');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    handleSelectNavSection('plan');
     loadSample(sample, true, true);
   };
 
@@ -795,96 +855,84 @@ export const App: React.FC = () => {
     <div className="app-shell">
       <FabricPhysicsBg />
       <Header
-        activeTab={activeTab === 'cad' ? 'plan' : activeTab}
-        onTabChange={navigateToTab}
-        onLoadSampleAndOpen={(sample) => {
-          setActiveTab('plan');
-          loadSample(sample, true, true);
-        }}
-        onScrollToSection={handleScrollToSection}
-        onAskTessy={(question) => requestHelp(undefined, question)}
+        activeSection={activeNavSection}
+        onSelectSection={handleSelectNavSection}
         lang={lang}
         onSelectLang={changeLang}
         theme={theme}
         onToggleTheme={handleToggleTheme}
       />
 
-      {activeTab === 'home' ? (
-        <LandingPage
-          lang={lang}
-          theme={theme}
-          backend={backend}
-          useRemoteApi={useRemoteApi}
-          onToggleRemoteApi={() => setUseRemoteApi((u) => !u)}
-          bestEfficiencyPct={selectedOption?.metrics.overallEfficiencyPct ?? null}
-          onStartStudio={(tab = 'plan') => navigateToTab(tab)}
-          onAskTessy={(question) => requestHelp(undefined, question)}
-        />
-      ) : activeTab === 'demo' ? (
-        <DemoPage
-          lang={lang}
-          onTryMode={tryDirectionMode}
-          cases={
-            <InteractiveDemoShowcase
-              lang={lang}
-              dataset={dataset}
-              marker={selectedOption?.markers[0] ?? null}
-              soundEnabled={soundEnabled}
-              onToggleSound={handleToggleSound}
-              onOpenScenarioInStudio={handleOpenScenarioInStudio}
-              onExitDemo={() => {
-                window.location.hash = 'demo';
-              }}
-            />
-          }
-        />
-      ) : activeTab === 'download' ? (
-        <DownloadPage
-          lang={lang}
-          onNavigate={(tab) => {
-            if (tab === 'demo') window.location.hash = 'demo';
-            setActiveTab(tab);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-        />
+      {activeTab === 'demo' ? (
+        <>
+          <DemoPage
+            lang={lang}
+            onTryMode={tryDirectionMode}
+            cases={
+              <InteractiveDemoShowcase
+                lang={lang}
+                dataset={dataset}
+                marker={selectedOption?.markers[0] ?? null}
+                soundEnabled={soundEnabled}
+                onToggleSound={handleToggleSound}
+                onOpenScenarioInStudio={handleOpenScenarioInStudio}
+                onExitDemo={() => {
+                  window.location.hash = 'demo';
+                }}
+              />
+            }
+          />
+          <SiteFooter lang={lang} onScrollTop={() => handleSelectNavSection('home')} />
+        </>
       ) : (
-        <main className="main-content">
-          {selectedOption && activeTab !== 'cad' && (
-            <div className="studio-topbar">
-              <div>
-                <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: 'var(--red)' }}>
-                  {datasetName}
-                </div>
-                <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 'var(--fs-title)', color: 'var(--navy)' }}>
-                  {say(lang, selectedOption.name)}
-                </div>
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-                <span className="badge badge-pass">
-                  {L('Hiệu suất', 'Efficiency')}: {num(lang, selectedOption.metrics.overallEfficiencyPct, 2)}%
-                </span>
-                <span className="badge badge-navy">
-                  {L('Tổng vải', 'Total fabric')}: {num(lang, selectedOption.metrics.totalFabricUsedM, 2)} m
-                </span>
-                <span className="badge badge-navy">
-                  {selectedOption.metrics.markerCount} {L('sơ đồ', 'markers')} / {selectedOption.metrics.spreadCount} {L('bàn', 'spreads')}
-                </span>
-              </div>
-            </div>
-          )}
+        <>
+          <LandingPage
+            lang={lang}
+            theme={theme}
+            onJumpToSection={(sec) => handleSelectNavSection(sec)}
+          />
 
-          {solveError && (
-            <div className="card" role="alert" style={{ color: 'var(--fail)' }}>
-              {L('Không tính được. Vui lòng kiểm tra dữ liệu và giới hạn rồi thử lại.', 'The calculation failed. Please check the data and limits, then try again.')}
-              <button type="button" className="btn btn-sm" onClick={() => requestHelp(undefined, L('Cách xử lý khi không tính được kế hoạch cắt?', 'What to do when the cutting plan cannot be calculated?'))}>
-                {lang === 'vi' ? 'Hỏi Tessy cách xử lý' : 'Ask Tessy for help'}
-              </button>
-            </div>
-          )}
+          <main className="main-content single-page-studio">
+            {/* ===== SECTION 3: TÍNH VẢI & SƠ ĐỒ ===== */}
+            <section id="sec-plan" className="studio-flow-section">
+              <div className="flow-section-head">
+                <span className="flow-eyebrow">{L('01 · TÍNH VẢI & SƠ ĐỒ CẮT', '01 · CUTTING PLAN & MARKERS')}</span>
+                <h2>{L('Tải đơn hàng, chạy tối ưu & chỉnh tay sơ đồ', 'Load order, optimise & edit markers')}</h2>
+              </div>
 
-          {(activeTab === 'plan' || activeTab === 'cad') && (
-            <>
-              {/* LIVE STEP-BY-STEP MACHINE SIMULATOR */}
+              {selectedOption && (
+                <div className="studio-topbar">
+                  <div>
+                    <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: 'var(--red)' }}>
+                      {datasetName}
+                    </div>
+                    <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 'var(--fs-title)', color: 'var(--navy)' }}>
+                      {say(lang, selectedOption.name)}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+                    <span className="badge badge-pass">
+                      {L('Hiệu suất', 'Efficiency')}: {num(lang, selectedOption.metrics.overallEfficiencyPct, 2)}%
+                    </span>
+                    <span className="badge badge-navy">
+                      {L('Tổng vải', 'Total fabric')}: {num(lang, selectedOption.metrics.totalFabricUsedM, 2)} m
+                    </span>
+                    <span className="badge badge-navy">
+                      {selectedOption.metrics.markerCount} {L('sơ đồ', 'markers')} / {selectedOption.metrics.spreadCount} {L('bàn', 'spreads')}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {solveError && (
+                <div className="card" role="alert" style={{ color: 'var(--fail)' }}>
+                  {L('Không tính được. Vui lòng kiểm tra dữ liệu và giới hạn rồi thử lại.', 'The calculation failed. Please check the data and limits, then try again.')}
+                  <button type="button" className="btn btn-sm" onClick={() => requestHelp(undefined, L('Cách xử lý khi không tính được kế hoạch cắt?', 'What to do when the cutting plan cannot be calculated?'))}>
+                    {lang === 'vi' ? 'Hỏi Tessy cách xử lý' : 'Ask Tessy for help'}
+                  </button>
+                </div>
+              )}
+
               {dataset && (showLiveSim || solving) && (
                 <LiveNestingSimulator
                   key={simRunKey}
@@ -928,11 +976,10 @@ export const App: React.FC = () => {
                   soundEngine.unlock();
                   setShowLiveSim(true);
                   setSimRunKey((k) => k + 1);
-                  window.scrollTo({ top: 120, behavior: 'smooth' });
+                  scrollToDomSection('plan');
                 }}
               />
 
-              {/* Embedded Marker CAD Viewer moved directly into Tính vải & Kế hoạch */}
               {dataset && (
                 <div id="cad-viewer-section">
                   <CadViewer
@@ -953,7 +1000,7 @@ export const App: React.FC = () => {
                     onReplaySimulation={() => {
                       setShowLiveSim(true);
                       setSimRunKey((k) => k + 1);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                      scrollToDomSection('plan');
                     }}
                   />
                 </div>
@@ -975,55 +1022,68 @@ export const App: React.FC = () => {
                   scrollToCadViewer();
                 }}
               />
-            </>
-          )}
+            </section>
 
-          {activeTab === 'ratio' && (
-            <RatioNestingPanel
-              lang={lang}
-              dataset={dataset}
-              constraints={constraints}
-              onInspectRatioMarker={(mk) => {
-                setRatioMarkerPreview(mk);
-                setSelectedMarkerId(mk.marker_id);
-                navigateToTab('cad');
-              }}
-            />
-          )}
+            {/* ===== SECTION 4: PHỐI CỠ S–XL ===== */}
+            <section id="sec-ratio" className="studio-flow-section">
+              <div className="flow-section-head">
+                <span className="flow-eyebrow">{L('02 · PHỐI CỠ S · M · L · XL', '02 · SIZE MIX')}</span>
+                <h2>{L('Thử tỷ lệ phối cỡ trực tiếp', 'Test custom size ratios')}</h2>
+              </div>
+              <RatioNestingPanel
+                lang={lang}
+                dataset={dataset}
+                constraints={constraints}
+                onInspectRatioMarker={(mk) => {
+                  setRatioMarkerPreview(mk);
+                  setSelectedMarkerId(mk.marker_id);
+                  scrollToCadViewer();
+                }}
+              />
+            </section>
 
-          {activeTab === 'export' && (
-            <ExportAndChecklist
+            {/* ===== SECTION 5: PHIẾU CẮT & XUẤT ===== */}
+            <section id="sec-export" className="studio-flow-section">
+              <div className="flow-section-head">
+                <span className="flow-eyebrow">{L('03 · PHIẾU CẮT & XUẤT DỮ LIỆU', '03 · CUTTING SHEETS & EXPORT')}</span>
+                <h2>{L('Kiểm định & xuất hồ sơ xưởng cắt', 'Verify & export production files')}</h2>
+              </div>
+              <ExportAndChecklist
+                lang={lang}
+                dataset={dataset}
+                datasetName={datasetName}
+                selectedOption={selectedOption}
+                team={team}
+                onChangeTeam={setTeam}
+                onDownloadJson={handleDownloadJson}
+              />
+            </section>
+          </main>
+
+          {/* ===== SECTION 6: TẢI ỨNG DỤNG DESKTOP ===== */}
+          <section id="sec-download" className="studio-download-band">
+            <DownloadPage
               lang={lang}
-              dataset={dataset}
-              datasetName={datasetName}
-              selectedOption={selectedOption}
-              team={team}
-              onChangeTeam={setTeam}
-              onDownloadJson={handleDownloadJson}
+              onNavigate={(tab) => navigateToTab(tab)}
             />
-          )}
-        </main>
+          </section>
+
+          {/* ===== SECTION 7: RIÊNG TƯ & AN TOÀN (INNATE IMAGE 5) ===== */}
+          <TrustShowcase lang={lang} />
+
+          {/* ===== SECTION 8: MINIMAL FOOTER (INNATE IMAGE 4) ===== */}
+          <SiteFooter lang={lang} onScrollTop={() => handleSelectNavSection('home')} />
+        </>
       )}
 
-      {activeTab !== 'home' && (
-        <SiteFooter
-          lang={lang}
-          backend={backend}
-          useRemoteApi={useRemoteApi}
-          onToggleRemoteApi={() => setUseRemoteApi((u) => !u)}
-          onNavigate={navigateToTab}
-          onAskTessy={(question) => requestHelp(undefined, question)}
-        />
-      )}
-
-      {activeTab === 'export' && dataset && selectedOption && (
+      {dataset && selectedOption && (
         <PrintReport dataset={dataset} datasetName={datasetName} option={selectedOption} lang={lang} />
       )}
 
       <ChatSlot
         lang={lang}
         theme={theme}
-        activeTab={activeTab}
+        activeTab={activeTab === 'demo' ? 'demo' : (activeNavSection === 'ratio' || activeNavSection === 'export' ? activeNavSection : 'plan')}
         statusEvents={statusEvents}
         latestEvent={statusEvents[0] ?? null}
       />
