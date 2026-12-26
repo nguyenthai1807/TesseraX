@@ -1,0 +1,312 @@
+{
+  "W1500_P4_A535678": {
+    "dataset_file": "dev3-105-pcs.json",
+    "eff_pct": 95.1451,
+    "source_summary": "cutting_plan_live",
+    "plan_id": "Plan_D_ExactDiv_Compact",
+    "marker_plan": [
+      {
+        "ratio": {
+          "M": 15
+        },
+        "plies": 7
+      }
+    ]
+  },
+  "W1500_P64_A4548751": {
+    "dataset_file": "228.json",
+    "eff_pct": 81.5645,
+    "source_summary": "cutting_plan_live",
+    "plan_id": "Plan_E_HistoricalBest_Ratio",
+    "marker_plan": [
+      {
+        "ratio": {
+          "S": 2,
+          "M": 2,
+          "L": 1,
+          "XL": 1
+        },
+        "plies": 120
+      },
+      {
+        "ratio": {
+          "L": 6,
+          "XL": 1
+        },
+        "plies": 10
+      },
+      {
+        "ratio": {
+          "S": 1,
+          "M": 1,
+          "L": 2
+        },
+        "plies": 5
+      }
+    ]
+  },
+  "W1500_P48_A2797956": {
+    "dataset_file": "232161.json",
+    "eff_pct": 84.9781,
+    "source_summary": "cutting_plan_live",
+    "plan_id": "Plan_C_HighDensity_Bulk",
+    "marker_plan": [
+      {
+        "ratio": {
+          "S": 6,
+          "M": 5,
+          "L": 3,
+          "XL": 2
+        },
+        "plies": 75
+      },
+      {
+        "ratio": {
+          "S": 4,
+          "M": 1,
+          "L": 5,
+          "XL": 5
+        },
+        "plies": 8
+      },
+      {
+        "ratio": {
+          "S": 3,
+          "M": 2,
+          "XL": 5
+        },
+        "plies": 1
+      }
+    ]
+  },
+  "W1500_P68_A5772910": {
+    "dataset_file": "282626.json",
+    "eff_pct": 88.1955,
+    "source_summary": "cutting_plan_live",
+    "plan_id": "Plan_C_HighDensity_Bulk",
+    "marker_plan": [
+      {
+        "ratio": {
+          "S": 3,
+          "M": 3,
+          "L": 3,
+          "XL": 2
+        },
+        "plies": 50
+      },
+      {
+        "ratio": {
+          "S": 5,
+          "M": 5
+        },
+        "plies": 8
+      },
+      {
+        "ratio": {
+          "XL": 5
+        },
+        "plies": 1
+      }
+    ]
+  },
+  "W1500_P72_A6943274": {
+    "dataset_file": "44720.json",
+    "eff_pct": 86.5927,
+    "source_summary": "cutting_plan_live",
+    "plan_id": "Plan_C_HighDensity_Bulk",
+    "marker_plan": [
+      {
+        "ratio": {
+          "S": 3,
+          "M": 3,
+          "L": 2,
+          "XL": 1
+        },
+        "plies": 50
+      },
+      {
+        "ratio": {
+          "L": 2,
+          "XL": 7
+        },
+        "plies": 5
+      },
+      {
+        "ratio": {
+          "S": 2,
+          "M": 2,
+          "L": 3
+        },
+        "plies": 5
+      }
+    ]
+  },
+  "W1500_P72_A3637151": {
+    "dataset_file": "54304.json",
+    "eff_pct": 84.7837,
+    "source_summary": "cutting_plan_live",
+    "plan_id": "Plan_A_EvenPair_Bulk",
+    "marker_plan": [
+      {
+        "ratio": {
+          "S": 6,
+          "M": 2,
+          "L": 4,
+          "XL": 1
+        },
+        "plies": 45
+      },
+      {
+        "ratio": {
+          "S": 2,
+          "M": 6,
+          "L": 1,
+          "XL": 3
+        },
+        "plies": 35
+      }
+    ]
+  },
+  "W1390_P76_A4227515": {
+    "dataset_file": "9968.json",
+    "eff_pct": 80.2262,
+    "source_summary": "cutting_plan_live",
+    "plan_id": "Plan_D_Compact_Table",
+    "marker_plan": [
+      {
+        "ratio": {
+          "S": 1,
+          "M": 1,
+          "L": 1,
+          "XL": 1
+        },
+        "plies": 190
+      },
+      {
+        "ratio": {
+          "M": 2,
+          "L": 2
+        },
+        "plies": 25
+      }
+    ]
+  },
+  "W1500_P92_A6487148": {
+    "dataset_file": "IN51.json",
+    "eff_pct": 85.6542,
+    "source_summary": "cutting_plan_live",
+    "plan_id": "Plan_C_HighDensity_Bulk",
+    "marker_plan": [
+      {
+        "ratio": {
+          "S": 3,
+          "M": 3,
+          "L": 2,
+          "XL": 1
+        },
+        "plies": 55
+      },
+      {
+        "ratio": {
+          "S": 1,
+          "L": 3,
+          "XL": 5
+        },
+        "plies": 5
+      },
+      {
+        "ratio": {
+          "M": 1,
+          "L": 2,
+          "XL": 3
+        },
+        "plies": 5
+      }
+    ]
+  },
+  "W1500_P52_A3737074": {
+    "dataset_file": "PPJ-QJM-002-100CT.json",
+    "eff_pct": 84.3145,
+    "source_summary": "cutting_plan_live",
+    "plan_id": "Plan_C_HighDensity_Bulk",
+    "marker_plan": [
+      {
+        "ratio": {
+          "S": 4,
+          "M": 4,
+          "L": 4,
+          "XL": 4
+        },
+        "plies": 48
+      },
+      {
+        "ratio": {
+          "S": 3,
+          "M": 7,
+          "L": 3
+        },
+        "plies": 14
+      },
+      {
+        "ratio": {
+          "S": 6,
+          "L": 6,
+          "XL": 3
+        },
+        "plies": 1
+      }
+    ]
+  },
+  "W1500_P72_A3310949": {
+    "dataset_file": "V3207-BLUE.json",
+    "eff_pct": 80.7246,
+    "source_summary": "cutting_plan_live",
+    "plan_id": "Plan_B_EvenPair_Balanced",
+    "marker_plan": [
+      {
+        "ratio": {
+          "S": 2,
+          "M": 4,
+          "L": 4,
+          "XL": 4
+        },
+        "plies": 60
+      },
+      {
+        "ratio": {
+          "S": 4,
+          "M": 2,
+          "L": 4,
+          "XL": 2
+        },
+        "plies": 20
+      }
+    ]
+  },
+  "W1500_P84_A2991763": {
+    "dataset_file": "Z80252.json",
+    "eff_pct": 87.8549,
+    "source_summary": "cutting_plan_live",
+    "plan_id": "Plan_B_EvenPair_Balanced",
+    "marker_plan": [
+      {
+        "ratio": {
+          "S": 4,
+          "M": 4,
+          "L": 2,
+          "XL": 2
+        },
+        "plies": 85
+      },
+      {
+        "ratio": {
+          "S": 2,
+          "M": 2,
+          "L": 8,
+          "XL": 2
+        },
+        "plies": 15
+      }
+    ]
+  }
+}
