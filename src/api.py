@@ -101,7 +101,7 @@ def _refusal(res: Dict[str, Any]) -> Dict[str, Any]:
             "validation": {"valid": False, "errors": res.get("reasons", [])}}
 
 
-CPS_ENGINE = "TesseraX Cutting-Plan Solver (C++20 Sparrow + OR-Tools)"
+CPS_ENGINE = "TesseraX Sparrow-NFP v2 (C++20 + OR-Tools CP-SAT)"
 
 app = FastAPI(title="TesseraX Cutting-Plan Solver API", version="2.0.0")
 
@@ -198,7 +198,7 @@ def health():
     return {
         "status": "ok",
         "version": "2.0.0",
-        "engine": "TesseraX Cutting-Plan Solver (C++20 Sparrow + OR-Tools)",
+        "engine": CPS_ENGINE if cps_ready else "TesseraX marker_solver (fallback)",
         "solver_exists": cps_ready or os.path.exists(SOLVER_BIN),
         "cps_ready": cps_ready,
         "qualifying_count": len(_load_qualifying_index()),

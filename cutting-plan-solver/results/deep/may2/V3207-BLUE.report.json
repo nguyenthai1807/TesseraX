@@ -1,0 +1,313 @@
+{
+ "status": "OK",
+ "reasons": [],
+ "alerts": [],
+ "limits": {
+  "mode": "free_180",
+  "max_plies": null,
+  "max_sets": null,
+  "max_length": null
+ },
+ "runtime_s": 297.6,
+ "plans": [
+  {
+   "name": "Balanced-2sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "marker_id": 1,
+     "ratio": {
+      "S": 0,
+      "M": 1,
+      "L": 0,
+      "XL": 1
+     },
+     "sets": 2,
+     "plies": 280,
+     "spreads": [
+      280
+     ],
+     "length_m": 1.287,
+     "util": 88.312
+    },
+    {
+     "marker_id": 2,
+     "ratio": {
+      "S": 1,
+      "M": 0,
+      "L": 1,
+      "XL": 0
+     },
+     "sets": 2,
+     "plies": 200,
+     "spreads": [
+      200
+     ],
+     "length_m": 1.2229,
+     "util": 87.556
+    },
+    {
+     "marker_id": 3,
+     "ratio": {
+      "S": 0,
+      "M": 0,
+      "L": 2,
+      "XL": 0
+     },
+     "sets": 2,
+     "plies": 60,
+     "spreads": [
+      60
+     ],
+     "length_m": 1.2932,
+     "util": 87.761
+    }
+   ],
+   "kpis": {
+    "n_markers": 3,
+    "n_spreads": 3,
+    "marker_lengths_m": [
+     1.287,
+     1.2229,
+     1.2932
+    ],
+    "marker_utils": [
+     88.312,
+     87.556,
+     87.761
+    ],
+    "util": 87.978,
+    "fabric_m": 682.5294,
+    "ideal_m": 600.4783,
+    "m_per_unit": 0.63197,
+    "m_per_unit_by_size": {
+     "S": 0.57482,
+     "M": 0.61013,
+     "L": 0.64753,
+     "XL": 0.67685
+    },
+    "waste_m": 82.0512,
+    "runtime_min": 4.96
+   },
+   "proposed": {
+    "max_plies_per_spread": 280,
+    "max_sets_per_marker": 2,
+    "max_table_length_mm": 1294
+   },
+   "clearance_mm": {
+    "pieces": 0.00252,
+    "edges": 0.0025
+   },
+   "file": "V3207-BLUE.plan1.json"
+  },
+  {
+   "name": "High-3sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "marker_id": 1,
+     "ratio": {
+      "S": 0,
+      "M": 1,
+      "L": 1,
+      "XL": 1
+     },
+     "sets": 3,
+     "plies": 280,
+     "spreads": [
+      280
+     ],
+     "length_m": 1.9722,
+     "util": 86.402
+    },
+    {
+     "marker_id": 2,
+     "ratio": {
+      "S": 3,
+      "M": 0,
+      "L": 0,
+      "XL": 0
+     },
+     "sets": 3,
+     "plies": 40,
+     "spreads": [
+      40
+     ],
+     "length_m": 1.76,
+     "util": 85.79
+    },
+    {
+     "marker_id": 3,
+     "ratio": {
+      "S": 2,
+      "M": 0,
+      "L": 1,
+      "XL": 0
+     },
+     "sets": 3,
+     "plies": 40,
+     "spreads": [
+      40
+     ],
+     "length_m": 1.8591,
+     "util": 84.666
+    }
+   ],
+   "kpis": {
+    "n_markers": 3,
+    "n_spreads": 3,
+    "marker_lengths_m": [
+     1.9722,
+     1.76,
+     1.8591
+    ],
+    "marker_utils": [
+     86.402,
+     85.79,
+     84.666
+    ],
+    "util": 86.155,
+    "fabric_m": 696.9748,
+    "ideal_m": 600.4783,
+    "m_per_unit": 0.64535,
+    "m_per_unit_by_size": {
+     "S": 0.58977,
+     "M": 0.62361,
+     "L": 0.65844,
+     "XL": 0.69181
+    },
+    "waste_m": 96.4966,
+    "runtime_min": 4.959
+   },
+   "proposed": {
+    "max_plies_per_spread": 280,
+    "max_sets_per_marker": 3,
+    "max_table_length_mm": 1973
+   },
+   "clearance_mm": {
+    "pieces": 0.00301,
+    "edges": 0.0025
+   },
+   "file": "V3207-BLUE.plan2.json"
+  },
+  {
+   "name": "Compact-1sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "marker_id": 1,
+     "ratio": {
+      "S": 0,
+      "M": 0,
+      "L": 1,
+      "XL": 0
+     },
+     "sets": 1,
+     "plies": 320,
+     "spreads": [
+      320
+     ],
+     "length_m": 0.6848,
+     "util": 82.862
+    },
+    {
+     "marker_id": 2,
+     "ratio": {
+      "S": 0,
+      "M": 0,
+      "L": 0,
+      "XL": 1
+     },
+     "sets": 1,
+     "plies": 280,
+     "spreads": [
+      280
+     ],
+     "length_m": 0.7133,
+     "util": 83.794
+    },
+    {
+     "marker_id": 3,
+     "ratio": {
+      "S": 0,
+      "M": 1,
+      "L": 0,
+      "XL": 0
+     },
+     "sets": 1,
+     "plies": 280,
+     "spreads": [
+      280
+     ],
+     "length_m": 0.6373,
+     "util": 84.548
+    },
+    {
+     "marker_id": 4,
+     "ratio": {
+      "S": 1,
+      "M": 0,
+      "L": 0,
+      "XL": 0
+     },
+     "sets": 1,
+     "plies": 200,
+     "spreads": [
+      200
+     ],
+     "length_m": 0.6021,
+     "util": 83.588
+    }
+   ],
+   "kpis": {
+    "n_markers": 4,
+    "n_spreads": 4,
+    "marker_lengths_m": [
+     0.6848,
+     0.7133,
+     0.6373,
+     0.6021
+    ],
+    "marker_utils": [
+     82.862,
+     83.794,
+     84.548,
+     83.588
+    ],
+    "util": 83.662,
+    "fabric_m": 717.7401,
+    "ideal_m": 600.4783,
+    "m_per_unit": 0.66457,
+    "m_per_unit_by_size": {
+     "S": 0.60211,
+     "M": 0.63729,
+     "L": 0.68481,
+     "XL": 0.71335
+    },
+    "waste_m": 117.2618,
+    "runtime_min": 4.96
+   },
+   "proposed": {
+    "max_plies_per_spread": 320,
+    "max_sets_per_marker": 1,
+    "max_table_length_mm": 714
+   },
+   "clearance_mm": {
+    "pieces": 0.00301,
+    "edges": 0.0025
+   },
+   "file": "V3207-BLUE.plan3.json"
+  }
+ ],
+ "fabric_model": {
+  "slope": 1.1467,
+  "end_loss_mm": 22.1,
+  "sets_range": [
+   1,
+   3
+  ]
+ }
+}

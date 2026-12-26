@@ -1,0 +1,313 @@
+{
+ "status": "OK",
+ "reasons": [],
+ "alerts": [],
+ "limits": {
+  "mode": "free_180",
+  "max_plies": null,
+  "max_sets": null,
+  "max_length": null
+ },
+ "runtime_s": 297.58,
+ "plans": [
+  {
+   "name": "High-3sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "marker_id": 1,
+     "ratio": {
+      "S": 1,
+      "M": 1,
+      "L": 1,
+      "XL": 0
+     },
+     "sets": 3,
+     "plies": 190,
+     "spreads": [
+      190
+     ],
+     "length_m": 2.4522,
+     "util": 88.118
+    },
+    {
+     "marker_id": 2,
+     "ratio": {
+      "S": 1,
+      "M": 1,
+      "L": 0,
+      "XL": 1
+     },
+     "sets": 3,
+     "plies": 55,
+     "spreads": [
+      55
+     ],
+     "length_m": 2.5921,
+     "util": 86.772
+    },
+    {
+     "marker_id": 3,
+     "ratio": {
+      "S": 0,
+      "M": 0,
+      "L": 0,
+      "XL": 3
+     },
+     "sets": 3,
+     "plies": 25,
+     "spreads": [
+      25
+     ],
+     "length_m": 3.0854,
+     "util": 84.757
+    }
+   ],
+   "kpis": {
+    "n_markers": 3,
+    "n_spreads": 3,
+    "marker_lengths_m": [
+     2.4522,
+     2.5921,
+     3.0854
+    ],
+    "marker_utils": [
+     88.118,
+     86.772,
+     84.757
+    ],
+    "util": 87.46,
+    "fabric_m": 685.612,
+    "ideal_m": 599.6366,
+    "m_per_unit": 0.84643,
+    "m_per_unit_by_size": {
+     "S": 0.76244,
+     "M": 0.80627,
+     "L": 0.88891,
+     "XL": 1.01836
+    },
+    "waste_m": 85.9754,
+    "runtime_min": 4.959
+   },
+   "proposed": {
+    "max_plies_per_spread": 190,
+    "max_sets_per_marker": 3,
+    "max_table_length_mm": 3086
+   },
+   "clearance_mm": {
+    "pieces": 0.003,
+    "edges": 0.0025
+   },
+   "file": "228.plan1.json"
+  },
+  {
+   "name": "Balanced-2sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "marker_id": 1,
+     "ratio": {
+      "S": 1,
+      "M": 1,
+      "L": 0,
+      "XL": 0
+     },
+     "sets": 2,
+     "plies": 245,
+     "spreads": [
+      245
+     ],
+     "length_m": 1.6668,
+     "util": 82.645
+    },
+    {
+     "marker_id": 2,
+     "ratio": {
+      "S": 0,
+      "M": 0,
+      "L": 2,
+      "XL": 0
+     },
+     "sets": 2,
+     "plies": 95,
+     "spreads": [
+      95
+     ],
+     "length_m": 1.9103,
+     "util": 82.007
+    },
+    {
+     "marker_id": 3,
+     "ratio": {
+      "S": 0,
+      "M": 0,
+      "L": 0,
+      "XL": 2
+     },
+     "sets": 2,
+     "plies": 65,
+     "spreads": [
+      65
+     ],
+     "length_m": 2.0759,
+     "util": 83.984
+    }
+   ],
+   "kpis": {
+    "n_markers": 3,
+    "n_spreads": 3,
+    "marker_lengths_m": [
+     1.6668,
+     1.9103,
+     2.0759
+    ],
+    "marker_utils": [
+     82.645,
+     82.007,
+     83.984
+    ],
+    "util": 82.734,
+    "fabric_m": 724.7737,
+    "ideal_m": 599.6366,
+    "m_per_unit": 0.89478,
+    "m_per_unit_by_size": {
+     "S": 0.81011,
+     "M": 0.85668,
+     "L": 0.95515,
+     "XL": 1.03793
+    },
+    "waste_m": 125.1371,
+    "runtime_min": 4.959
+   },
+   "proposed": {
+    "max_plies_per_spread": 245,
+    "max_sets_per_marker": 2,
+    "max_table_length_mm": 2076
+   },
+   "clearance_mm": {
+    "pieces": 0.00303,
+    "edges": 0.0025
+   },
+   "file": "228.plan2.json"
+  },
+  {
+   "name": "Compact-1sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "marker_id": 1,
+     "ratio": {
+      "S": 0,
+      "M": 1,
+      "L": 0,
+      "XL": 0
+     },
+     "sets": 1,
+     "plies": 245,
+     "spreads": [
+      245
+     ],
+     "length_m": 0.9903,
+     "util": 71.493
+    },
+    {
+     "marker_id": 2,
+     "ratio": {
+      "S": 1,
+      "M": 0,
+      "L": 0,
+      "XL": 0
+     },
+     "sets": 1,
+     "plies": 245,
+     "spreads": [
+      245
+     ],
+     "length_m": 0.9811,
+     "util": 68.244
+    },
+    {
+     "marker_id": 3,
+     "ratio": {
+      "S": 0,
+      "M": 0,
+      "L": 1,
+      "XL": 0
+     },
+     "sets": 1,
+     "plies": 190,
+     "spreads": [
+      190
+     ],
+     "length_m": 1.0191,
+     "util": 76.861
+    },
+    {
+     "marker_id": 4,
+     "ratio": {
+      "S": 0,
+      "M": 0,
+      "L": 0,
+      "XL": 1
+     },
+     "sets": 1,
+     "plies": 130,
+     "spreads": [
+      130
+     ],
+     "length_m": 1.064,
+     "util": 81.928
+    }
+   ],
+   "kpis": {
+    "n_markers": 4,
+    "n_spreads": 4,
+    "marker_lengths_m": [
+     0.9903,
+     0.9811,
+     1.0191,
+     1.064
+    ],
+    "marker_utils": [
+     71.493,
+     68.244,
+     76.861,
+     81.928
+    ],
+    "util": 73.581,
+    "fabric_m": 814.9322,
+    "ideal_m": 599.6366,
+    "m_per_unit": 1.00609,
+    "m_per_unit_by_size": {
+     "S": 0.98106,
+     "M": 0.99031,
+     "L": 1.01911,
+     "XL": 1.06398
+    },
+    "waste_m": 215.2956,
+    "runtime_min": 4.96
+   },
+   "proposed": {
+    "max_plies_per_spread": 245,
+    "max_sets_per_marker": 1,
+    "max_table_length_mm": 1064
+   },
+   "clearance_mm": {
+    "pieces": 0.003,
+    "edges": 0.0025
+   },
+   "file": "228.plan3.json"
+  }
+ ],
+ "fabric_model": {
+  "slope": 1.1592,
+  "end_loss_mm": 24.3,
+  "sets_range": [
+   1,
+   3
+  ]
+ }
+}

@@ -1,0 +1,46 @@
+{
+"228|1": {
+"ok": true,
+"errors": [],
+"util": 87.46,
+"fabric_m": 685.612,
+"ideal_m": 599.6366,
+"min_gap": 0.0025,
+"sec": 297.58,
+"seed": 1,
+"finished": "03:20"
+},
+"V3207-BLUE|1": {
+"ok": true,
+"errors": [],
+"util": 87.9784,
+"fabric_m": 682.5294,
+"ideal_m": 600.4783,
+"min_gap": 0.0025,
+"sec": 297.6,
+"seed": 1,
+"finished": "03:25"
+},
+"44720|1": {
+"ok": true,
+"errors": [],
+"util": 90.1438,
+"fabric_m": 668.5539,
+"ideal_m": 602.6599,
+"min_gap": 0.0025,
+"sec": 297.67,
+"seed": 1,
+"finished": "03:30"
+},
+"dev3-105-pcs|1": {
+"ok": true,
+"errors": [],
+"util": 95.1458,
+"fabric_m": 39.4106,
+"ideal_m": 37.4975,
+"min_gap": 0.0025,
+"sec": 297.53,
+"seed": 1,
+"finished": "03:35"
+}
+}

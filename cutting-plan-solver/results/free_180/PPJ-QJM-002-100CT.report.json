@@ -1,0 +1,415 @@
+{
+ "dataset": "PPJ-QJM-002-100CT",
+ "mode": "free_180",
+ "sizes": [
+  "S",
+  "M",
+  "L",
+  "XL"
+ ],
+ "order": [
+  240,
+  290,
+  240,
+  195
+ ],
+ "pieces_per_set": 14,
+ "alerts": [],
+ "runtime_s": 295.2,
+ "plans": [
+  {
+   "name": "Balanced-6sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "ratio": {
+      "S": 1,
+      "M": 2,
+      "L": 2,
+      "XL": 1
+     },
+     "plies": 120,
+     "spreads": [
+      120
+     ],
+     "length_m": 4.2096,
+     "util": 88.766
+    },
+    {
+     "ratio": {
+      "S": 1,
+      "M": 2,
+      "L": 0,
+      "XL": 3
+     },
+     "plies": 25,
+     "spreads": [
+      25
+     ],
+     "length_m": 4.2845,
+     "util": 88.646
+    },
+    {
+     "ratio": {
+      "S": 5,
+      "M": 0,
+      "L": 0,
+      "XL": 0
+     },
+     "plies": 19,
+     "spreads": [
+      19
+     ],
+     "length_m": 3.2713,
+     "util": 88.638
+    }
+   ],
+   "n_markers": 3,
+   "n_spreads": 3,
+   "util": 88.736,
+   "fabric_m": 674.421,
+   "ideal_m": 598.451,
+   "waste_m": 75.97,
+   "m_per_unit": 0.69888,
+   "m_per_unit_by_size": {
+    "S": 0.65379,
+    "M": 0.68723,
+    "L": 0.71587,
+    "XL": 0.7508
+   },
+   "min_gap_mm": 4e-05,
+   "proposed": {
+    "max_plies_per_spread": 120,
+    "max_sets_per_marker": 6,
+    "max_table_length_mm": 4285
+   }
+  },
+  {
+   "name": "Balanced-5sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "ratio": {
+      "S": 1,
+      "M": 2,
+      "L": 1,
+      "XL": 1
+     },
+     "plies": 145,
+     "spreads": [
+      145
+     ],
+     "length_m": 3.5101,
+     "util": 88.352
+    },
+    {
+     "ratio": {
+      "S": 2,
+      "M": 0,
+      "L": 2,
+      "XL": 1
+     },
+     "plies": 47,
+     "spreads": [
+      47
+     ],
+     "length_m": 3.5156,
+     "util": 88.089
+    },
+    {
+     "ratio": {
+      "S": 1,
+      "M": 0,
+      "L": 1,
+      "XL": 3
+     },
+     "plies": 1,
+     "spreads": [
+      1
+     ],
+     "length_m": 3.8978,
+     "util": 82.449
+    }
+   ],
+   "n_markers": 3,
+   "n_spreads": 3,
+   "util": 88.254,
+   "fabric_m": 678.1028,
+   "ideal_m": 598.451,
+   "waste_m": 79.6518,
+   "m_per_unit": 0.7027,
+   "m_per_unit_by_size": {
+    "S": 0.65735,
+    "M": 0.69029,
+    "L": 0.72029,
+    "XL": 0.75531
+   },
+   "min_gap_mm": 2e-05,
+   "proposed": {
+    "max_plies_per_spread": 145,
+    "max_sets_per_marker": 5,
+    "max_table_length_mm": 3898
+   }
+  },
+  {
+   "name": "Balanced-8sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "ratio": {
+      "S": 2,
+      "M": 2,
+      "L": 2,
+      "XL": 1
+     },
+     "plies": 120,
+     "spreads": [
+      120
+     ],
+     "length_m": 4.9029,
+     "util": 88.043
+    },
+    {
+     "ratio": {
+      "S": 0,
+      "M": 2,
+      "L": 0,
+      "XL": 3
+     },
+     "plies": 25,
+     "spreads": [
+      25
+     ],
+     "length_m": 3.6997,
+     "util": 86.983
+    }
+   ],
+   "n_markers": 2,
+   "n_spreads": 2,
+   "util": 87.899,
+   "fabric_m": 680.8372,
+   "ideal_m": 598.451,
+   "waste_m": 82.3862,
+   "m_per_unit": 0.70553,
+   "m_per_unit_by_size": {
+    "S": 0.65868,
+    "M": 0.69417,
+    "L": 0.72175,
+    "XL": 0.76012
+   },
+   "min_gap_mm": 0.0,
+   "proposed": {
+    "max_plies_per_spread": 120,
+    "max_sets_per_marker": 7,
+    "max_table_length_mm": 4903
+   }
+  },
+  {
+   "name": "Compact-3sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "ratio": {
+      "S": 1,
+      "M": 1,
+      "L": 1,
+      "XL": 0
+     },
+     "plies": 240,
+     "spreads": [
+      240
+     ],
+     "length_m": 2.0713,
+     "util": 88.123
+    },
+    {
+     "ratio": {
+      "S": 0,
+      "M": 0,
+      "L": 0,
+      "XL": 3
+     },
+     "plies": 65,
+     "spreads": [
+      65
+     ],
+     "length_m": 2.2824,
+     "util": 87.553
+    },
+    {
+     "ratio": {
+      "S": 0,
+      "M": 2,
+      "L": 0,
+      "XL": 0
+     },
+     "plies": 25,
+     "spreads": [
+      25
+     ],
+     "length_m": 1.4428,
+     "util": 84.542
+    }
+   ],
+   "n_markers": 3,
+   "n_spreads": 3,
+   "util": 87.81,
+   "fabric_m": 681.533,
+   "ideal_m": 598.451,
+   "waste_m": 83.082,
+   "m_per_unit": 0.70625,
+   "m_per_unit_by_size": {
+    "S": 0.65809,
+    "M": 0.69714,
+    "L": 0.7211,
+    "XL": 0.76081
+   },
+   "min_gap_mm": 3e-05,
+   "proposed": {
+    "max_plies_per_spread": 240,
+    "max_sets_per_marker": 3,
+    "max_table_length_mm": 2283
+   }
+  },
+  {
+   "name": "High-10sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "ratio": {
+      "S": 2,
+      "M": 3,
+      "L": 2,
+      "XL": 2
+     },
+     "plies": 95,
+     "spreads": [
+      95
+     ],
+     "length_m": 6.4189,
+     "util": 87.127
+    },
+    {
+     "ratio": {
+      "S": 5,
+      "M": 0,
+      "L": 5,
+      "XL": 0
+     },
+     "plies": 10,
+     "spreads": [
+      10
+     ],
+     "length_m": 7.2239,
+     "util": 84.123
+    },
+    {
+     "ratio": {
+      "S": 0,
+      "M": 5,
+      "L": 0,
+      "XL": 5
+     },
+     "plies": 1,
+     "spreads": [
+      1
+     ],
+     "length_m": 8.3947,
+     "util": 76.0
+    }
+   ],
+   "n_markers": 3,
+   "n_spreads": 3,
+   "util": 86.678,
+   "fabric_m": 690.4315,
+   "ideal_m": 598.451,
+   "waste_m": 91.9804,
+   "m_per_unit": 0.71547,
+   "m_per_unit_by_size": {
+    "S": 0.67056,
+    "M": 0.70176,
+    "L": 0.73477,
+    "XL": 0.7674
+   },
+   "min_gap_mm": 0.0,
+   "proposed": {
+    "max_plies_per_spread": 95,
+    "max_sets_per_marker": 10,
+    "max_table_length_mm": 8395
+   }
+  },
+  {
+   "name": "Balanced-4sets",
+   "valid": true,
+   "errors": [],
+   "markers": [
+    {
+     "ratio": {
+      "S": 1,
+      "M": 1,
+      "L": 1,
+      "XL": 1
+     },
+     "plies": 195,
+     "spreads": [
+      195
+     ],
+     "length_m": 2.8703,
+     "util": 86.799
+    },
+    {
+     "ratio": {
+      "S": 1,
+      "M": 2,
+      "L": 1,
+      "XL": 0
+     },
+     "plies": 45,
+     "spreads": [
+      45
+     ],
+     "length_m": 2.848,
+     "util": 85.503
+    },
+    {
+     "ratio": {
+      "S": 0,
+      "M": 1,
+      "L": 0,
+      "XL": 0
+     },
+     "plies": 5,
+     "spreads": [
+      5
+     ],
+     "length_m": 1.1099,
+     "util": 54.948
+    }
+   ],
+   "n_markers": 3,
+   "n_spreads": 3,
+   "util": 86.304,
+   "fabric_m": 693.4196,
+   "ideal_m": 598.451,
+   "waste_m": 94.9686,
+   "m_per_unit": 0.71857,
+   "m_per_unit_by_size": {
+    "S": 0.67003,
+    "M": 0.71297,
+    "L": 0.73418,
+    "XL": 0.76742
+   },
+   "min_gap_mm": 0.00041,
+   "proposed": {
+    "max_plies_per_spread": 195,
+    "max_sets_per_marker": 4,
+    "max_table_length_mm": 2871
+   }
+  }
+ ]
+}

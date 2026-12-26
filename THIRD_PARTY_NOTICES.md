@@ -14,6 +14,8 @@ The **MIT License** in [`LICENSE`](./LICENSE) applies to all original source cod
 | **Clipper2** (`v1.5.4`) | Polygon clipping & offsetting (`engine/nfp_core/`) | Boost Software License 1.0 (BSL-1.0) | Compatible |
 | **nlohmann/json** (`v3.11.3`) | C++ JSON serialization | MIT License | Compatible |
 | **NumPy** | Python numerical utilities | BSD-3-Clause | Compatible |
+| **Google OR-Tools** (`9.15`) | Cut-order planning, CP-SAT (`cutting-plan-solver/`) | Apache License 2.0 | Compatible |
+| **Shapely** (`2.2`, bundles GEOS) | Independent geometric validation (`cutting-plan-solver/`) | BSD-3-Clause (GEOS: LGPL-2.1) | Compatible (used as an unmodified library) |
 | **Open UI & Fragma UI** | Reference UI interaction & animation patterns | MIT License | Compatible |
 | **Raleway** | Display typography | SIL Open Font License 1.1 | Compatible (fonts keep SIL OFL) |
 | **Roboto** | Body typography | Apache License 2.0 | Compatible |
