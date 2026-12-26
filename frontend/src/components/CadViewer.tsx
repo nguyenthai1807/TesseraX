@@ -1,0 +1,558 @@
+import React, { useMemo, useRef, useState } from 'react';
+import type {
+  InputDataset,
+  Lang,
+  MarkerSummary,
+  PlanConstraints,
+  RotationDeg,
+  UIPlacement,
+  VerificationReport,
+} from '../types/cutting';
+import { DICT } from '../i18n/translations';
+import { computeBBox, round3, transformVertices } from '../engine/geometry';
+import { IconAlert, IconCheck, IconDownload, IconLock, IconRotate, IconUnlock } from './Icons';
+
+interface CadViewerProps {
+  lang: Lang;
+  dataset: InputDataset;
+  markers: MarkerSummary[];
+  activeMarkerId: number;
+  constraints: PlanConstraints;
+  verification: VerificationReport | null;
+  onSelectMarker: (markerId: number) => void;
+  onUpdatePlacements: (markerId: number, nextPlacements: UIPlacement[]) => void;
+  onRelayoutRemaining: (markerId: number, lockedPlacements: UIPlacement[]) => void;
+  onResetMarker: (markerId: number) => void;
+  onDownloadSvg: (svgEl: SVGSVGElement | null, markerId: number) => void;
+}
+
+const SIZE_STROKE: Record<string, string> = {
+  S: '#1d4ed8',
+  M: '#0f766e',
+  L: '#b45309',
+  XL: '#9333ea',
+};
+
+const SIZE_FILL: Record<string, string> = {
+  S: 'rgba(29, 78, 216, 0.34)',
+  M: 'rgba(15, 118, 110, 0.34)',
+  L: 'rgba(180, 83, 9, 0.34)',
+  XL: 'rgba(147, 51, 234, 0.34)',
+};
+
+export const CadViewer: React.FC<CadViewerProps> = ({
+  lang,
+  dataset,
+  markers,
+  activeMarkerId,
+  constraints,
+  verification,
+  onSelectMarker,
+  onUpdatePlacements,
+  onRelayoutRemaining,
+  onResetMarker,
+  onDownloadSvg,
+}) => {
+  const t = DICT[lang];
+  const pan=useRef<number[]|null>(null);
+  const [hand,setHand]=useState(false);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const [zoom, setZoom] = useState(1);
+  const [selectedUid, setSelectedUid] = useState<string | null>(null);
+  const [isolatedSetId, setIsolatedSetId] = useState<number | null>(null);
+  const [dragState, setDragState] = useState<{
+    uid: string;
+    startClientX: number;
+    startClientY: number;
+    origTx: number;
+    origTy: number;
+  } | null>(null);
+
+  const marker = markers.find((m) => m.marker_id === activeMarkerId) ?? markers[0];
+
+  const pieceDefMap = useMemo(() => {
+    const map = new Map<string, [number, number][]>();
+    for (const p of dataset.pieces) {
+      map.set(`${p.size}::${p.id}`, p.vertices);
+    }
+    return map;
+  }, [dataset.pieces]);
+
+  if (!marker) {
+    return (
+      <section className="card board">
+        <h2 className="section-title">{t.cadTitle}</h2>
+        <p style={{ color: 'var(--ink-2)', marginTop: 8 }}>{lang==='vi'?'Chưa có sơ đồ nào. Hãy chạy lập kế hoạch ở Tab 1.':'Run a plan first.'}</p>
+      </section>
+    );
+  }
+
+  const selectedPiece = marker.placements.find((p) => p.uid === selectedUid) ?? null;
+  const lockedCount = marker.placements.filter((p) => p.locked).length;
+
+  const W = dataset.W;
+  const viewLen = Math.max(marker.lengthMm + 300, constraints.maxMarkerLengthMm ?? 0, 2000);
+  const padLeft = 130;
+  const padTop = 64;
+  const padBottom = 72;
+  const padRight = 90;
+  // Map fabric coordinates (origin bottom-left: x right, y up) to SVG coordinates (y down)
+  const toSvgX = (x: number) => padLeft + x;
+  const toSvgY = (y: number) => padTop + (W - y);
+
+  const handlePointerDown = (e: React.PointerEvent, pl: UIPlacement) => {
+    if(hand || e.button===1) return;
+    e.stopPropagation();
+    setSelectedUid(pl.uid);
+    if (pl.locked) return;
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    setDragState({
+      uid: pl.uid,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      origTx: pl.tx,
+      origTy: pl.ty,
+    });
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if(pan.current){
+      const [x,y,left,top]=pan.current;
+      const el=e.currentTarget as HTMLElement;
+      el.scrollTo(left+x-e.clientX,top+y-e.clientY);
+      return;
+    }
+    const scale=svgRef.current?.getScreenCTM()?.a;
+    if (!dragState || !scale) return;
+    const dxMm = (e.clientX - dragState.startClientX) / scale;
+    const dyMm = -(e.clientY - dragState.startClientY) / scale; // y-axis points UP in fabric coords
+    const next = marker.placements.map((pl) => {
+      if (pl.uid !== dragState.uid) return pl;
+      const base = pieceDefMap.get(`${pl.size}::${pl.piece_id}`);
+      if (!base) return pl;
+      const newTx = round3(dragState.origTx + dxMm);
+      const newTy = round3(dragState.origTy + dyMm);
+      const verts = transformVertices(base, pl.rotation, newTx, newTy);
+      const bbox = computeBBox(verts);
+      return { ...pl, tx: newTx, ty: newTy, vertices: verts, bbox };
+    });
+    onUpdatePlacements(marker.marker_id, next);
+  };
+
+  const handlePointerUp = () => {
+    pan.current=null;
+    if (dragState) setDragState(null);
+  };
+
+  const toggleLock = () => {
+    if (!selectedPiece) return;
+    const next = marker.placements.map((pl) =>
+      pl.uid === selectedPiece.uid ? { ...pl, locked: !pl.locked } : pl
+    );
+    onUpdatePlacements(marker.marker_id, next);
+  };
+
+  const toggleRotateSelected = () => {
+    if (!selectedPiece || selectedPiece.locked) return;
+    if (constraints.directionMode === 'one_way_all') return;
+    const nextRot: RotationDeg = selectedPiece.rotation === 0 ? 180 : 0;
+
+    // In one_way_per_set, rotate every piece in the same set_id around its own center
+    const next = marker.placements.map((pl) => {
+      const shouldRotate =
+        constraints.directionMode === 'one_way_per_set'
+          ? pl.set_id === selectedPiece.set_id
+          : pl.uid === selectedPiece.uid;
+      if (!shouldRotate) return pl;
+      const base = pieceDefMap.get(`${pl.size}::${pl.piece_id}`);
+      if (!base) return pl;
+      const b = computeBBox(base);
+      const cx = (pl.bbox.minX + pl.bbox.maxX) * 0.5;
+      const cy = (pl.bbox.minY + pl.bbox.maxY) * 0.5;
+      const bCx = (b.minX + b.maxX) * 0.5;
+      const bCy = (b.minY + b.maxY) * 0.5;
+      const newTx = nextRot === 0 ? round3(cx - bCx) : round3(cx + bCx);
+      const newTy = nextRot === 0 ? round3(cy - bCy) : round3(cy + bCy);
+      const verts = transformVertices(base, nextRot, newTx, newTy);
+      return {
+        ...pl,
+        rotation: nextRot,
+        tx: newTx,
+        ty: newTy,
+        vertices: verts,
+        bbox: computeBBox(verts),
+      };
+    });
+    onUpdatePlacements(marker.marker_id, next);
+  };
+
+  const xTicks: number[] = [];
+  const stepX = viewLen > 6000 ? 1000 : 500;
+  for (let x = 0; x <= viewLen; x += stepX) xTicks.push(x);
+
+  const markerErrors = verification?.errors.filter(
+    (e) => e.marker_id === undefined || e.marker_id === marker.marker_id
+  ) ?? [];
+
+  return (
+    <section className="card board">
+      <div className="card-header">
+        <div>
+          <h2 className="section-title">{lang==='vi'?'Sơ đồ':'Marker'} #{marker.marker_id}</h2>
+          <div style={{ fontSize: 12, color: 'var(--ink-2)', marginTop: 2 }}>{t.cadHint}</div>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <span className="badge badge-navy">
+            x = 0 → {marker.lengthM.toFixed(3)} m ({marker.lengthMm.toFixed(1)} mm)
+          </span>
+          <span className="badge badge-pass">{lang==='vi'?'Hiệu suất':'Efficiency'} {marker.efficiencyPct.toFixed(2)}%</span>
+          <span className="badge badge-navy">{lang==='vi'?'Đã khóa':'Locked'} {lockedCount}</span>
+        </div>
+      </div>
+
+      {/* Marker selector + CAD Controls */}
+      <div className="cad-toolbar">
+        <div className="cad-toolbar-group">
+          {markers.map((mk) => (
+            <button
+              key={mk.marker_id}
+              type="button"
+              className={`btn btn-sm ${mk.marker_id === marker.marker_id ? 'btn-navy' : ''}`}
+              onClick={() => {
+                onSelectMarker(mk.marker_id);
+                setSelectedUid(null);
+                setIsolatedSetId(null);
+              }}
+            >
+              #{mk.marker_id}
+            </button>
+          ))}
+        </div>
+
+        <div className="cad-toolbar-group">
+          <button className={'btn btn-sm '+(hand?'btn-navy':'')} aria-pressed={hand} onClick={()=>setHand(!hand)}>✥ Pan</button>
+          <button aria-label="Zoom out" type="button" className="btn btn-sm" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.25).toFixed(2)))}>
+            −
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => setZoom(1)}>
+            {Math.round(zoom*100)}%
+          </button>
+          <button type="button" className="btn btn-sm" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(12, +(z + 0.25).toFixed(2)))}>
+            +
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!selectedPiece}
+            onClick={toggleLock}
+          >
+            {selectedPiece?.locked ? <IconUnlock size={14} /> : <IconLock size={14} />}
+            {selectedPiece?.locked ? t.unlockPiece : t.lockPiece}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!selectedPiece || selectedPiece.locked || constraints.directionMode === 'one_way_all'}
+            onClick={toggleRotateSelected}
+          >
+            <IconRotate size={14} />
+            {t.rotate180}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            onClick={() =>
+              onRelayoutRemaining(
+                marker.marker_id,
+                marker.placements.filter((p) => p.locked)
+              )
+            }
+          >
+            {t.relayoutBtn}
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => onResetMarker(marker.marker_id)}>
+            {t.resetMarker}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-navy"
+            onClick={() => onDownloadSvg(svgRef.current, marker.marker_id)}
+          >
+            <IconDownload size={14} />
+            SVG
+          </button>
+        </div>
+      </div>
+
+      {/* Live Verification Alert Banner */}
+      {markerErrors.length > 0 ? (
+        <div
+          style={{
+            marginBottom: 10,
+            padding: '10px 12px',
+            borderRadius: 'var(--radius)',
+            background: 'var(--fail-soft)',
+            border: '1px solid #f5c2c0',
+            color: 'var(--fail)',
+            fontSize: 12.5,
+          }}
+        >
+          <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <IconAlert size={15} />
+            {lang==='vi'?'Phát hiện ':'Found '}{markerErrors.length}{lang==='vi'?' lỗi kiểm định trên sơ đồ này':' validation errors'}:
+          </strong>
+          <ul style={{ marginLeft: 18, marginTop: 4 }}>
+            {markerErrors.slice(0, 5).map((err, i) => (
+              <li key={i}>{err.message}</li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <div
+          style={{
+            marginBottom: 10,
+            padding: '8px 12px',
+            borderRadius: 'var(--radius)',
+            background: 'var(--pass-soft)',
+            color: 'var(--pass)',
+            fontSize: 12.5,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 8,
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+            <IconCheck size={15} />
+            {!verification ? (lang==='vi'?'Chưa kiểm định':'Unchecked') : lang==='vi'?'Đủ bộ · Đúng chiều · Không chồng lấn > 0,01 mm':'Complete · Correct orientation · No overlap > 0.01 mm'}
+          </span>
+          <div style={{ display: 'flex', gap: 10, fontSize: 12 }}>
+            {['S', 'M', 'L', 'XL'].map((sz) => (
+              <span key={sz} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <span style={{ width: 10, height: 10, borderRadius: 2, background: SIZE_STROKE[sz], display: 'inline-block' }} />
+                {sz}
+              </span>
+            ))}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#dc2626', display: 'inline-block' }} />
+              vertices[0]
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Selected piece inspector bar */}
+      {selectedPiece && (
+        <div
+          style={{
+            marginBottom: 10,
+            padding: '8px 12px',
+            borderRadius: 'var(--radius)',
+            background: 'var(--surface-2)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            fontSize: 12.5,
+          }}
+        >
+          <div>
+            {lang==='vi'?'Đang chọn':'Selection'}: <strong>{selectedPiece.piece_id}</strong> · {lang==='vi'?'Cỡ ':'Size '}<strong>{selectedPiece.size}</strong> · {lang==='vi'?'Bộ ':'Set '}<strong>#{selectedPiece.set_id}</strong> · {lang==='vi'?'Góc ':'Angle '}<strong>{selectedPiece.rotation}°</strong> · {selectedPiece.locked ? (lang==='vi'?'Đã khóa':'Locked') : (lang==='vi'?'Kéo để chỉnh tay':'Drag to move')} · {lang==='vi'?'Vùng X':'Range X'}:[{selectedPiece.bbox.minX.toFixed(1)}..{selectedPiece.bbox.maxX.toFixed(1)}] Y:[{selectedPiece.bbox.minY.toFixed(1)}..{selectedPiece.bbox.maxY.toFixed(1)}] mm
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() =>
+              setIsolatedSetId((cur) => (cur === selectedPiece.set_id ? null : selectedPiece.set_id))
+            }
+          >
+            {isolatedSetId === selectedPiece.set_id ? (lang==='vi'?'Hiện tất cả các bộ':'Show all') : `${lang==='vi'?'Chỉ hiện bộ':'Isolate set'} #${selectedPiece.set_id}`}
+          </button>
+        </div>
+      )}
+
+      {/* Interactive SVG Fabric Sheet */}
+      <div
+        className={'cad-canvas-wrap '+(hand?'hand':'')}
+        onPointerDown={e=>{
+          const el=e.currentTarget;
+          el.setPointerCapture(e.pointerId);
+          pan.current=[e.clientX,e.clientY,el.scrollLeft,el.scrollTop];
+        }}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+      >
+        <svg
+          ref={svgRef}
+          className="cad-svg"
+          width={zoom*100+'%'}
+          height={zoom*100+'%'}
+          viewBox={`0 0 ${viewLen + padLeft + padRight} ${W + padTop + padBottom}`}
+          onClick={() => setSelectedUid(null)}
+        >
+          <defs><pattern id="fabric-grid" x={toSvgX(0)} y={toSvgY(0)} width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" stroke="#cedae8" strokeWidth="1.6" fill="none"/></pattern></defs>
+          {/* Fabric sheet background */}
+          <rect
+            x={toSvgX(0)}
+            y={toSvgY(W)}
+            width={viewLen}
+            height={W}
+            fill="#ffffff"
+            stroke="#071d3c"
+            strokeWidth={3}
+          />
+
+          {/* Active marker length shaded area (from x=0 to marker.lengthMm) */}
+          <rect
+            x={toSvgX(0)}
+            y={toSvgY(W)}
+            width={marker.lengthMm}
+            height={W}
+            fill="url(#fabric-grid)"
+          />
+
+          {/* Grid & X-axis ruler from x = 0 */}
+          {xTicks.map((x) => (
+            <g key={`xt-${x}`}>
+              <line
+                x1={toSvgX(x)}
+                y1={toSvgY(W)}
+                x2={toSvgX(x)}
+                y2={toSvgY(0)}
+                stroke="#e2e8f0"
+                strokeWidth={1.5}
+              />
+              <text
+                x={toSvgX(x)}
+                y={toSvgY(0) + 28}
+                fontSize={40}
+                fill="#474c57"
+                textAnchor="middle"
+                fontFamily="Roboto, sans-serif"
+              >
+                {(x / 1000).toFixed(1)}m
+              </text>
+            </g>
+          ))}
+
+          {/* Y-axis labels (0 and W) */}
+          <text x={padLeft - 10} y={toSvgY(0) + 8} fontSize={40} fill="#071d3c" textAnchor="end" fontWeight="700">
+            0
+          </text>
+          <text x={padLeft - 10} y={toSvgY(W) + 10} fontSize={40} fill="#071d3c" textAnchor="end" fontWeight="700">
+            {W}
+          </text>
+          <text x={toSvgX(0)} y={padTop - 10} fontSize={40} fill="#ad0303" fontWeight="700">
+            x = 0
+          </text>
+
+          {/* Actual Marker End Line */}
+          <line
+            x1={toSvgX(marker.lengthMm)}
+            y1={toSvgY(W) - 18}
+            x2={toSvgX(marker.lengthMm)}
+            y2={toSvgY(0) + 10}
+            stroke="#ad0303"
+            strokeWidth={4}
+            strokeDasharray="14 8"
+          />
+          <text
+            x={toSvgX(marker.lengthMm) + 8}
+            y={padTop - 10}
+            fontSize={38}
+            fill="#ad0303"
+            fontWeight="700"
+          >
+            L = {marker.lengthM.toFixed(3)} m
+          </text>
+
+          {/* Max cutting table limit line if set */}
+          {constraints.maxMarkerLengthMm != null && (
+            <g>
+              <line
+                x1={toSvgX(constraints.maxMarkerLengthMm)}
+                y1={toSvgY(W) - 16}
+                x2={toSvgX(constraints.maxMarkerLengthMm)}
+                y2={toSvgY(0) + 12}
+                stroke="#071d3c"
+                strokeWidth={4}
+                strokeDasharray="6 6"
+              />
+              <text
+                x={toSvgX(constraints.maxMarkerLengthMm) - 8}
+                y={toSvgY(W) - 10}
+                fontSize={24}
+                fill="#071d3c"
+                textAnchor="end"
+                fontWeight="700"
+              >
+                Bàn cắt max: {(constraints.maxMarkerLengthMm / 1000).toFixed(2)}m
+              </text>
+            </g>
+          )}
+
+          {/* Placed Polygons */}
+          {marker.placements.map((pl) => {
+            const isSelected = pl.uid === selectedUid;
+            const dimmed = isolatedSetId !== null && pl.set_id !== isolatedSetId;
+            const stroke = SIZE_STROKE[pl.size] ?? '#071d3c';
+            const fill = SIZE_FILL[pl.size] ?? 'rgba(7, 29, 60, 0.2)';
+            const points = pl.vertices.map(([x, y]) => `${toSvgX(x)},${toSvgY(y)}`).join(' ');
+            const [v0x, v0y] = pl.vertices[0];
+            const cx = (pl.bbox.minX + pl.bbox.maxX) * 0.5;
+            const cy = (pl.bbox.minY + pl.bbox.maxY) * 0.5;
+
+            return (
+              <g
+                key={pl.uid}
+                opacity={dimmed ? 0.16 : 1}
+                style={{ cursor: pl.locked ? 'not-allowed' : 'grab' }}
+                onClick={(e) => {
+                  if(hand) return;
+                  e.stopPropagation();
+                  setSelectedUid(pl.uid);
+                }}
+                onPointerDown={(e) => handlePointerDown(e, pl)}
+              >
+                <polygon
+                  className={isSelected?'picked':pl.locked?'locked':''}
+                  vectorEffect="non-scaling-stroke" points={points}
+                  fill={isSelected ? 'rgba(218, 36, 28, 0.28)' : fill}
+                  stroke={isSelected ? '#ad0303' : pl.locked ? '#071d3c' : stroke}
+                  strokeWidth={isSelected ? 2 : pl.locked ? 1.6 : 0.85}
+                  strokeDasharray={pl.locked ? '10 4' : undefined}
+                />
+                {/* Red dot at vertices[0] per Slide 17 */}
+                <circle
+                  cx={toSvgX(v0x)}
+                  cy={toSvgY(v0y)}
+                  r={Math.max(7,viewLen/340)}
+                  fill="#dc2626"
+                  stroke="#ffffff"
+                  strokeWidth={2}
+                />
+                {/* Label inside larger pieces */}
+                {pl.bbox.maxX - pl.bbox.minX > 300 && pl.bbox.maxY - pl.bbox.minY > 70 && (
+                  <text
+                    x={toSvgX(cx)}
+                    y={toSvgY(cy) + 8}
+                    fontSize={36}
+                    fill="#071d3c"
+                    textAnchor="middle"
+                    fontWeight="700"
+                    pointerEvents="none"
+                  >
+                    {pl.size}#{pl.set_id} {pl.piece_id} {pl.rotation}°{pl.locked ? ' 🔒' : ''}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+    </section>
+  );
+};

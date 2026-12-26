@@ -1,0 +1,18 @@
+[package]
+name = "tesserax-desktop-mobile"
+version = "2.0.0"
+description = "TesseraX Cross-Platform Shell (Desktop & Mobile via Tauri v2)"
+authors = ["UIT.CodongCanTinIU"]
+edition = "2021"
+
+[lib]
+name = "tesserax_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

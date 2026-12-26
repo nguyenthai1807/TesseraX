@@ -1,0 +1,10 @@
+{
+  "name": "TesseraX Cutting Plan Studio",
+  "short_name": "TesseraX",
+  "description": "Phần mềm giác sơ đồ cắt vải 2D & lập kế hoạch cắt đa cỡ cho doanh nghiệp dệt may.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3f4f6",
+  "theme_color": "#071d3c",
+  "lang": "vi"
+}

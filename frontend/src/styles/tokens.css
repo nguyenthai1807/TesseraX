@@ -1,0 +1,78 @@
+/*
+ * TesseraX Liquid Glass Design System
+ * Brand: PPJ Group ("Boundless solutions") — Navy #071d3c + Crimson #ad0303
+ * Aesthetic: Apple.com / OpenAI Editorial Minimalism + Frosted Glass + Open UI Motion
+ */
+
+:root {
+  /* Brand Palette (PPJ Group) */
+  --navy: #071d3c;
+  --navy-2: #0a2d5e;
+  --navy-line: rgba(7, 29, 60, 0.14);
+  --on-navy: #d2deee;
+  --red: #ad0303;
+  --red-dark: #8a0202;
+  --red-bright: #da241c;
+
+  /* Apple-style Light Canvas & Glass Surfaces */
+  --paper: #f5f6f9;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-strong: rgba(255, 255, 255, 0.88);
+  --surface-2: rgba(235, 239, 246, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-ring: rgba(7, 29, 60, 0.08);
+  --glass-shadow: 0 12px 36px rgba(7, 29, 60, 0.07), 0 1px 2px rgba(7, 29, 60, 0.04);
+  --glass-shadow-hover: 0 20px 48px rgba(7, 29, 60, 0.12), 0 2px 6px rgba(7, 29, 60, 0.05);
+
+  /* Ink & Borders */
+  --ink: #111827;
+  --ink-2: #4b5563;
+  --ink-3: #6b7280;
+  --line: rgba(15, 23, 42, 0.09);
+  --line-strong: rgba(15, 23, 42, 0.18);
+
+  /* Semantic Status */
+  --accent: var(--red);
+  --accent-soft: rgba(173, 3, 3, 0.08);
+  --pass: #14693a;
+  --pass-soft: rgba(20, 105, 58, 0.1);
+  --warn: #854d0e;
+  --warn-soft: rgba(133, 77, 14, 0.1);
+  --fail: #ad0303;
+  --fail-soft: rgba(173, 3, 3, 0.09);
+
+  /* CAD Size Palette */
+  --size-S: #1d4ed8;
+  --size-M: #0f766e;
+  --size-L: #b45309;
+  --size-XL: #9333ea;
+
+  /* Typography */
+  --display: "Raleway", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  --sans: "Roboto", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  /* Rounded Soft Geometry */
+  --radius-sm: 12px;
+  --radius: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --radius-pill: 999px;
+  --gutter: clamp(16px, 3.2vw, 44px);
+
+  /* Open UI / Apple Fluid Motion Curves */
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 180ms;
+  --dur-med: 340ms;
+  --dur-slow: 620ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

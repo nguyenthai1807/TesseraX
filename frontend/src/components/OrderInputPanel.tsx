@@ -1,0 +1,310 @@
+import React, { useRef, useState } from 'react';
+import type { DirectionMode, InputDataset, Lang, PlanConstraints, RotationDeg } from '../types/cutting';
+import { DICT } from '../i18n/translations';
+import { IconUpload } from './Icons';
+
+export interface SampleItem {
+  id: string;
+  label: string;
+  file: string;
+  meta: string;
+}
+
+export const OFFICIAL_SAMPLES: SampleItem[] = [
+  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: 'W=1500 · 965 sp' },
+  { id: '228', label: '228.json', file: '/samples/228.json', meta: 'W=1500 · 810 sp' },
+  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: 'W=1390 · 860 sp' },
+  { id: 'dev3-105-pcs', label: 'dev3-105-pcs.json', file: '/samples/dev3-105-pcs.json', meta: 'W=1500 · 105 sp (M)' },
+];
+
+interface OrderInputPanelProps {
+  lang: Lang;
+  dataset: InputDataset | null;
+  datasetName: string;
+  constraints: PlanConstraints;
+  solving: boolean;
+  uploadError: string | null;
+  onLoadFile: (file: File) => void;
+  onLoadSample: (sample: SampleItem) => void;
+  onChangeConstraints: (next: PlanConstraints) => void;
+  onRunSolve: () => void;
+}
+
+export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
+  lang,
+  dataset,
+  datasetName,
+  constraints,
+  solving,
+  uploadError,
+  onLoadFile,
+  onLoadSample,
+  onChangeConstraints,
+  onRunSolve,
+}) => {
+  const t = DICT[lang];
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [dragOver, setDragOver] = useState(false);
+
+  const handleNumber = (raw: string): number | null => {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const n = Number(trimmed);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+  };
+
+  const modes: { id: DirectionMode; title: string; desc: string }[] = [
+    { id: 'one_way_all', title: t.modeAll, desc: t.modeAllDesc },
+    { id: 'one_way_per_set', title: t.modeSet, desc: t.modeSetDesc },
+    { id: 'free_180', title: t.modeFree, desc: t.modeFreeDesc },
+  ];
+
+  const totalOrder = dataset
+    ? Object.values(dataset.order).reduce((a, b) => a + b, 0)
+    : 0;
+
+  const setPieceOverride = (key: string, val: string) => {
+    const next = { ...constraints.pieceRotOverrides };
+    if (val === 'auto') {
+      delete next[key];
+    } else {
+      next[key] = (Number(val) === 180 ? 180 : 0) as RotationDeg;
+    }
+    onChangeConstraints({ ...constraints, pieceRotOverrides: next });
+  };
+
+  return (
+    <section className="card">
+      <div className="card-header">
+        <h2 className="section-title">
+          <IconUpload size={18} />
+          {lang==='vi'?'Đơn hàng':'Order'}
+        </h2>
+        {dataset && (
+          <span className="badge badge-navy">
+            {datasetName} · W = {dataset.W} mm · {dataset.pieces.length} {lang==='vi'?'chi tiết':'pieces'}
+          </span>
+        )}
+      </div>
+
+      <div className="grid-2">
+        {/* Upload & Sample Column */}
+        <div>
+          <div
+            role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter") fileRef.current?.click()}} className={`dropzone ${dragOver ? 'dragover' : ''}`}
+            onClick={() => fileRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              const f = e.dataTransfer.files?.[0];
+              if (f) onLoadFile(f);
+            }}
+          >
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".json,application/json"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) onLoadFile(f);
+              }}
+            />
+            <div style={{ fontWeight: 700, color: 'var(--navy)', marginBottom: 4 }}>
+              {t.uploadDrop}
+            </div>
+
+          </div>
+
+          {uploadError && (
+            <div className="badge badge-fail" style={{ marginTop: 10, display: 'inline-flex' }}>
+              {uploadError}
+            </div>
+          )}
+
+          <div style={{ marginTop: 12, fontSize: 12.5, fontWeight: 600, color: 'var(--ink-2)' }}>
+            {t.uploadSamples}
+          </div>
+          <div className="sample-chips">
+            {OFFICIAL_SAMPLES.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`sample-chip ${datasetName === s.label ? 'active' : ''}`}
+                onClick={() => onLoadSample(s)}
+              >
+                {s.id}
+              </button>
+            ))}
+          </div>
+
+          {dataset && (
+            <div style={{ marginTop: 14, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div className="field-group">
+                <label className="field-label">{t.fixedWidth}</label>
+                <input className="field-input" value={`${dataset.W} mm`} disabled />
+              </div>
+              <div className="field-group">
+                <label className="field-label">{t.orderSummary}</label>
+                <input
+                  className="field-input"
+                  value={`${Object.entries(dataset.order)
+                    .map(([k, v]) => `${k}:${v}`)
+                    .join(' · ')} (${lang==='vi'?'Tổng':'Total'} ${totalOrder})`}
+                  disabled
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Constraints Column */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--navy)' }}>
+            {lang==='vi'?'Giới hạn · Trống để tự đề xuất':'Limits · Blank for auto'}
+          </div>
+
+          <div className="grid-3">
+            <div className="field-group">
+              <label className="field-label">
+                <span>{t.maxLayers}</span>
+                <span style={{ color: 'var(--ink-3)' }}>{t.autoHint}</span>
+              </label>
+              <input
+                type="number"
+                min={1}
+                placeholder="Auto"
+                className="field-input"
+                value={constraints.maxLayers ?? ''}
+                onChange={(e) =>
+                  onChangeConstraints({ ...constraints, maxLayers: handleNumber(e.target.value) })
+                }
+              />
+            </div>
+
+            <div className="field-group">
+              <label className="field-label">
+                <span>{t.maxSets}</span>
+                <span style={{ color: 'var(--ink-3)' }}>{t.autoHint}</span>
+              </label>
+              <input
+                type="number"
+                min={1}
+                placeholder="Auto"
+                className="field-input"
+                value={constraints.maxSetsPerMarker ?? ''}
+                onChange={(e) =>
+                  onChangeConstraints({
+                    ...constraints,
+                    maxSetsPerMarker: handleNumber(e.target.value),
+                  })
+                }
+              />
+            </div>
+
+            <div className="field-group">
+              <label className="field-label">
+                <span>{t.maxLength}</span>
+                <span style={{ color: 'var(--ink-3)' }}>{t.autoHint}</span>
+              </label>
+              <input
+                type="number"
+                min={500}
+                step={100}
+                placeholder="Auto"
+                className="field-input"
+                value={constraints.maxMarkerLengthMm ?? ''}
+                onChange={(e) =>
+                  onChangeConstraints({
+                    ...constraints,
+                    maxMarkerLengthMm: handleNumber(e.target.value),
+                  })
+                }
+              />
+            </div>
+          </div>
+
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--navy)', marginTop: 4 }}>
+            {lang==='vi'?'Chiều giác · 0° / 180°':'Orientation · 0° / 180°'}
+          </div>
+
+          <div className="mode-grid">
+            {modes.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className={`mode-card ${constraints.directionMode === m.id ? 'active' : ''}`}
+                onClick={() => onChangeConstraints({ ...constraints, directionMode: m.id })}
+              >
+                <div title={m.desc} className="mode-card-title">{m.title}</div>
+                <div className="mode-card-desc">{m.desc}</div>
+              </button>
+            ))}
+          </div>
+
+          {/* Per-piece 0°/180° override when Free mode is selected */}
+          {constraints.directionMode === 'free_180' && dataset && (
+            <details style={{ marginTop: 4 }}>
+              <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: 'var(--navy)' }}>
+                {lang==='vi'?'Tùy chỉnh góc xoay 0° / 180° riêng cho từng chi tiết':'Per-piece rotation'} ({dataset.pieces.length}{lang==='vi'?' mục':' items'})
+              </summary>
+              <div className="table-wrap" style={{ maxHeight: 190, overflowY: 'auto', marginTop: 8 }}>
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>{lang==='vi'?'Cỡ':'Size'}</th>
+                      <th>{lang==='vi'?'Chi tiết':'Piece'}</th>
+                      <th>{lang==='vi'?'SL/bộ':'Qty/set'}</th>
+                      <th>{lang==='vi'?'Góc xoay quy định':'Rotation'}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dataset.pieces.map((p) => {
+                      const key = `${p.size}::${p.id}`;
+                      const cur = constraints.pieceRotOverrides[key];
+                      return (
+                        <tr key={key}>
+                          <td><strong>{p.size}</strong></td>
+                          <td>{p.id}</td>
+                          <td>{p.quantity}</td>
+                          <td>
+                            <select
+                              className="field-input"
+                              style={{ padding: '4px 8px', width: 'auto' }}
+                              value={cur === undefined ? 'auto' : String(cur)}
+                              onChange={(e) => setPieceOverride(key, e.target.value)}
+                            >
+                              <option value="auto">{lang==='vi'?'Tự động (0° hoặc 180°)':'Auto (0° or 180°)'}</option>
+                              <option value="0">{lang==='vi'?'Cố định':'Fixed'} 0°</option>
+                              <option value="180">{lang==='vi'?'Cố định':'Fixed'} 180°</option>
+                            </select>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={!dataset || solving}
+              onClick={onRunSolve}
+            >
+              {solving ? t.runningBtn : t.runBtn}
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};

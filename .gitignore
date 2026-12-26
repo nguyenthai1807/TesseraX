@@ -21,3 +21,9 @@ _train_data/
 tmp_*
 .DS_Store
 Thumbs.db
+
+
+# Frontend dependencies & build outputs
+frontend/node_modules/
+frontend/dist/
+frontend/src-tauri/target/

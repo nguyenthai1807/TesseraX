@@ -1,0 +1,102 @@
+:root{--paper:#edf1f6;--ink:#102844;--line:#d5dfea;--radius-lg:8px}
+body{overflow-x:visible}
+button,input,select{font-family:inherit;font-variant-numeric:tabular-nums;min-width:0}
+.ppj-header{padding:10px 20px;border:0;box-shadow:0 3px 16px #071d3c21}
+.brand-tag{font-size:10px;letter-spacing:.055em}
+.nav-tabs{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.nav-tabs i{position:absolute;bottom:-10px;width:25%;height:3px;background:#ff463b;transition:transform .38s var(--ease)}
+.nav-tab{justify-content:center}
+.nav-tab.active{background:#ffffff14;border-color:transparent;color:white}
+.main-content{padding:16px;max-width:1800px;gap:14px}
+.studio{display:grid;grid-template-columns:306px minmax(0,1fr);gap:14px}
+.studio.cad{display:block}
+.settings{position:sticky;top:78px;align-self:start;max-height:calc(100dvh - 94px);overflow:auto;scrollbar-width:thin;animation:slide .42s var(--ease)}
+.drawer{display:none}
+.card{padding:16px;border:1px solid var(--line);box-shadow:0 2px 4px #10284406;min-width:0}
+.card-header{margin-bottom:12px;gap:8px;flex-wrap:wrap}
+.section-title{font-size:16px;letter-spacing:-.015em}
+.settings .grid-2,.settings .grid-3,.mode-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.settings .grid-2{gap:18px}
+.settings .field-group{display:grid;grid-template-columns:1fr 88px;align-items:center}
+.settings .grid-2>div:first-child>div:last-child{grid-template-columns:100%!important}
+.settings .grid-2>div:first-child .field-group{display:block}
+.settings .field-label{font-size:12px}
+.field-label span+span{display:none}
+.field-input{padding:7px 9px;width:100%;font-size:13px}
+.dropzone{padding:13px 9px;font-size:12px;background:#f6f9fc}
+.sample-chips{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.sample-chip{font-size:11px;padding:6px;border-radius:5px}
+.sample-chip:first-child{grid-column:span 2}
+.mode-card{padding:8px 12px;text-align:left}
+.mode-card:not(.active) .mode-card-desc{display:none}
+.mode-card.active{background:#edf4fc;border-color:#356396;box-shadow:inset 3px 0 #042854}
+.mode-card-title{font-size:13px}
+.settings .btn{width:100%;white-space:normal}
+.settings .grid-2>div:last-child>div:last-child{position:sticky;bottom:0;background:white;padding-block:6px}
+.desk{display:flex;flex-direction:column;gap:12px;min-width:0}
+.board{display:flex;flex-direction:column;padding:0;overflow:hidden;position:relative;background:#e4ebf3}
+.board .card-header{background:white;padding:12px 16px;margin:0}
+.board .card-header h2+div{max-width:500px}
+.cad-toolbar{display:contents}
+.cad-toolbar-group:first-child{background:#f9fbfe;flex-wrap:nowrap;overflow:auto;padding:6px 12px;border-block:1px solid var(--line);scrollbar-width:thin}
+.cad-toolbar-group:first-child button{flex:none}
+.cad-toolbar-group:last-child{order:3;justify-content:center;margin:-22px auto 10px;background:white;padding:6px;border-radius:10px;box-shadow:0 6px 20px #071d3c21;position:relative;max-width:96%}
+.cad-toolbar .btn{font-size:12px;padding:7px 9px;min-height:32px}
+.board>div:nth-child(3){order:4;margin:0!important;border-radius:0!important}
+.board>div:nth-child(4):not(.cad-canvas-wrap){order:5;margin:0!important}
+.cad-canvas-wrap{height:clamp(320px,45dvh,680px);min-height:0;max-height:none;border:0;border-radius:0;background:radial-gradient(#aebfd1 0.8px,transparent 1px) 0 0/16px 16px,#e7edf5;padding:14px 14px 36px;cursor:grab;scrollbar-width:thin}
+.cad .cad-canvas-wrap{height:calc(100dvh - 290px);min-height:350px}
+.cad-svg{margin:auto;filter:drop-shadow(0 5px 6px #162c4917)}
+.hand g{cursor:grab!important}
+.cad-svg polygon{transition:filter .2s var(--ease)}
+.cad-svg g:hover polygon,.picked,.locked{filter:drop-shadow(0 6px 6px #071d3c66) brightness(1.08)}
+.strategies{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.plan-card{padding:12px;gap:7px;min-width:0;font-size:13px;transition:all .24s var(--ease)}
+.plan-card.selected{background:#f2f7ff;border-color:#275688;box-shadow:inset 0 3px #042854}
+.plan-eff{font:700 22px var(--sans);color:var(--navy)}
+.meters{display:grid;gap:4px}
+progress{appearance:none;width:100%;height:5px;border:0;border-radius:4px;overflow:hidden;background:#dbe3ee}
+progress::-webkit-progress-bar{background:#dbe3ee}
+progress::-webkit-progress-value{background:#008674}
+progress+progress::-webkit-progress-value{background:#3768ac}
+summary{cursor:pointer;color:var(--navy-2);margin-top:12px;font-weight:600}
+.btn-primary{background:linear-gradient(115deg,#ad0303,#da241c)}
+.btn,.mode-card,.sample-chip{transition:all .22s var(--ease)}
+.btn:active{transform:scale(.97)}
+[aria-busy=true] .board{opacity:.6}
+.chat-fab{padding:12px;border:0}
+.chat-fab span{display:none}
+.chat-drawer{max-width:calc(100vw - 36px)}
+.main-content>*:not(.studio),.desk,.chat-drawer,.expanded{animation:slide .35s var(--ease)}
+@keyframes slide{from{opacity:0;transform:translateX(-10px)}}
+@media(max-width:1150px){
+.studio{grid-template-columns:270px minmax(0,1fr)}
+.strategies{grid-template-columns:minmax(0,1fr)}
+.plan-card{display:grid;grid-template-columns:1fr 1fr}
+}
+@media(max-width:900px){
+.ppj-header{padding:10px 12px;gap:8px}
+.nav-tabs{order:3;width:100%}
+.nav-tab{font-size:12px;padding:7px 2px}
+.studio{display:block}
+.settings{position:static;max-height:none;margin-bottom:8px}
+.drawer{display:block;width:100%;padding:12px;border:1px solid var(--line);background:white;color:var(--navy);font-weight:700}
+.collapsed{display:none}
+.main-content{padding:9px}
+.grid-2,.grid-4,.grid-3,.plan-card{grid-template-columns:minmax(0,1fr)}
+.card,.card *{min-width:0;overflow-wrap:anywhere}
+.btn,.badge{white-space:normal}
+.brand{gap:5px}.brand-mark{width:30px}.brand-title{font-size:15px}.brand-tag{font-size:8px}
+.header-actions{gap:4px}.pill-status,.lang-btn{font-size:11px;padding:5px}
+.cad-toolbar-group:last-child{gap:4px}.cad-toolbar .btn{padding:6px}
+.board>div:nth-child(3)>div{flex-wrap:wrap}
+}
+
+.loading{height:50vh;display:grid;place-content:center;text-align:center;gap:16px;background:#fff;color:var(--navy)}
+.loading:before{content:'';height:3px;background:linear-gradient(90deg,#e4ebf3 25%,#da241c,#e4ebf3 75%);background-size:200%;animation:scan 1.4s linear infinite}
+@keyframes scan{to{background-position:-200%}}
+
+.cad-toolbar-group:last-child{z-index:2}
+.sample-chips .sample-chip:first-child{grid-column:auto}
+.sample-chip{overflow-wrap:anywhere}
+@media(max-width:900px){.cad-canvas-wrap{height:68vw;min-height:245px}.cad-toolbar-group:last-child{margin-top:-12px}}
