@@ -125,7 +125,7 @@ Chúng tôi chạy solver vòng loại (`solver.cpp`) trên đúng 11 đơn hàn
 Quy ra vải: 7284 m xuống 6979 m, giảm **305 m (4,19%)** cho 11 đơn hàng.
 
 Phép so này **nghiêng về phía solver vòng loại**, nên mức chênh là con số thận trọng:
-- Nó được dùng thời gian tính gấp khoảng 2,7 lần.
+- Nó được dùng thời gian tính gấp khoảng 2,7 lần (riêng dev3 chỉ có một cỡ nên bằng khoảng 0,7 lần).
 - Nó vẫn xoay chi tiết tự do, kể cả khi đặt giới hạn 2 góc: **0/41 sơ đồ hợp lệ** theo luật 0°/180° của chung kết.
 - Phần đơn hàng lẻ không đủ một tấm được tính theo tỷ lệ, như thể không lãng phí gì.
 
