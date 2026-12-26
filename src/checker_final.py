@@ -5,7 +5,7 @@ from collections import defaultdict
 from typing import Any, Dict, List, Optional, Tuple
 
 try:
-    from shapely.geometry import Polygon
+    from shapely.geometry import Polygon, box
     from shapely.strtree import STRtree
     HAS_SHAPELY = True
 except ImportError:
@@ -374,11 +374,11 @@ def validate_solution(
                                 break
                 if len(errors) > 50:
                     break
-            # Compute min_gap_mm via original polygons within 5mm bbox expansion
+            # Compute min_gap_mm via original polygons within 1mm bbox expansion (exact AABB query avoids costly GEOS buffer!)
             raw_tree = STRtree(pl_polys)
             for i in range(m_cnt):
                 ax0, ay0, ax1, ay1 = pl_bboxes[i]
-                for j in raw_tree.query(pl_polys[i].buffer(1.0)):
+                for j in raw_tree.query(box(ax0 - 1.0, ay0 - 1.0, ax1 + 1.0, ay1 + 1.0)):
                     j = int(j)
                     if j <= i:
                         continue

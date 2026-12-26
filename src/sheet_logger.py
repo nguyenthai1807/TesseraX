@@ -183,6 +183,49 @@ def init_sheet() -> None:
     print(f"Initialized sheet {SPREADSHEET_ID} with Dashboard, Best_11_Datasets, and Run_History.")
 
 
+MODE_TABS = {
+    "ALL_ONE_WAY": "Best_11_ALL_ONE_WAY",
+    "SET_ONE_WAY": "Best_11_SET_ONE_WAY",
+}
+
+
+def init_mode_tabs() -> None:
+    sheets = get_sheets()
+    ops: List[Dict[str, Any]] = []
+    seed_rows = [[i, fn, "", "", "", "", "", "", "", "", "", "", "", "", "", "Chưa chạy"] for i, fn in enumerate(DATASET_ORDER)]
+    for mode, tab in MODE_TABS.items():
+        if tab not in sheets:
+            run_gsheets(["mutate", "add-sheet", SPREADSHEET_ID, "--title", tab])
+        ops.append({"op": "write", "range": f"{tab}!A1", "data": [HEADERS] + seed_rows})
+    batch_ops(ops)
+    sheets = get_sheets()
+    for mode, tab in MODE_TABS.items():
+        sid = sheets[tab]
+        run_gsheets([
+            "mutate", "format", SPREADSHEET_ID,
+            "--sheet-id", str(sid), "--start-row", "0", "--end-row", "1",
+            "--start-col", "0", "--end-col", "16",
+            "--bold", "--align", "CENTER", "--bg-color", "#1A73E8", "--fg-color", "#FFFFFF",
+        ])
+        run_gsheets([
+            "mutate", "conditional-format", SPREADSHEET_ID,
+            "--sheet-id", str(sid), "--start-row", "1", "--end-row", "12",
+            "--start-col", "9", "--end-col", "10",
+            "--condition", "NUMBER_GREATER_THAN_EQ", "--value", "90", "--color", "#D9EAD3",
+        ])
+        run_gsheets([
+            "mutate", "conditional-format", SPREADSHEET_ID,
+            "--sheet-id", str(sid), "--start-row", "1", "--end-row", "12",
+            "--start-col", "9", "--end-col", "10",
+            "--condition", "NUMBER_LESS", "--value", "85", "--color", "#F4CCCC",
+        ])
+        run_gsheets([
+            "mutate", "autosize", SPREADSHEET_ID,
+            "--sheet-id", str(sid), "--start-col", "0", "--end-col", "16",
+        ])
+    print("Initialized separate tabs: Best_11_ALL_ONE_WAY and Best_11_SET_ONE_WAY.")
+
+
 def read_values(range_str: str) -> List[List[Any]]:
     out = run_gsheets(["readonly", "read", SPREADSHEET_ID, range_str, "--json"])
     data = json.loads(out)
@@ -252,19 +295,66 @@ def log_summary(summary_path: str, note_extra: str = "") -> None:
     ops = [{"op": "write", "range": f"Run_History!A{next_row}", "data": hist_rows}]
     ops.append({"op": "write", "range": "Dashboard!F9", "data": [[datetime.now().strftime("%Y-%m-%d %H:%M:%S")]]})
 
-    # Update Best_11_Datasets if better than current recorded efficiency
+    # Update Best_11_Datasets if better efficiency, or tied rounded efficiency with less/equal fabric & faster time
     if fn in DATASET_ORDER and best_valid_plan is not None:
         target_row_num = DATASET_ORDER.index(fn) + 2
-        cur_best_cells = read_values(f"Best_11_Datasets!J{target_row_num}:J{target_row_num}")
+        cur_best_cells = read_values(f"Best_11_Datasets!G{target_row_num}:L{target_row_num}")
         cur_eff = -1.0
+        cur_fab = 1e18
+        cur_time = 1e18
         if cur_best_cells and cur_best_cells[0]:
+            r0 = cur_best_cells[0]
             try:
-                cur_eff = float(str(cur_best_cells[0][0]).replace(",", "."))
+                if len(r0) > 0:
+                    cur_fab = float(str(r0[0]).replace(",", "."))
+                if len(r0) > 3:
+                    cur_eff = float(str(r0[3]).replace(",", "."))
+                if len(r0) > 5:
+                    cur_time = float(str(r0[5]).replace(",", "."))
             except ValueError:
-                cur_eff = -1.0
-        if best_valid_plan[0] > cur_eff:
+                pass
+        new_eff_r2 = round(best_valid_plan[0], 2)
+        new_fab = float(best_valid_plan[1][6])
+        new_time = float(best_valid_plan[1][11])
+        is_better = (
+            (new_eff_r2 > cur_eff)
+            or (new_eff_r2 == cur_eff and new_fab < cur_fab - 1e-4)
+            or (new_eff_r2 == cur_eff and abs(new_fab - cur_fab) <= 1e-3 and new_time < cur_time)
+        )
+        if is_better:
             ops.append({"op": "write", "range": f"Best_11_Datasets!A{target_row_num}", "data": [best_valid_plan[1]]})
-            print(f"Updated Best_11_Datasets for {fn}: {cur_eff:.2f}% -> {best_valid_plan[0]:.2f}%")
+            print(
+                f"Updated Best_11_Datasets for {fn}: {cur_eff:.2f}% ({cur_fab:.3f}m, {cur_time:.2f}s) "
+                f"-> {best_valid_plan[0]:.2f}% ({new_fab:.3f}m, {new_time:.2f}s)"
+            )
+
+        # Also update dedicated tab for ALL_ONE_WAY / SET_ONE_WAY
+        mode_tab = MODE_TABS.get(mode)
+        if mode_tab:
+            m_cells = read_values(f"{mode_tab}!G{target_row_num}:L{target_row_num}")
+            m_eff, m_fab, m_time = -1.0, 1e18, 1e18
+            if m_cells and m_cells[0]:
+                r0 = m_cells[0]
+                try:
+                    if len(r0) > 0 and r0[0] != "":
+                        m_fab = float(str(r0[0]).replace(",", "."))
+                    if len(r0) > 3 and r0[3] != "":
+                        m_eff = float(str(r0[3]).replace(",", "."))
+                    if len(r0) > 5 and r0[5] != "":
+                        m_time = float(str(r0[5]).replace(",", "."))
+                except ValueError:
+                    pass
+            m_better = (
+                (new_eff_r2 > m_eff)
+                or (new_eff_r2 == m_eff and new_fab < m_fab - 1e-4)
+                or (new_eff_r2 == m_eff and abs(new_fab - m_fab) <= 1e-3 and new_time < m_time)
+            )
+            if m_better:
+                ops.append({"op": "write", "range": f"{mode_tab}!A{target_row_num}", "data": [best_valid_plan[1]]})
+                print(
+                    f"Updated {mode_tab} for {fn}: {m_eff:.2f}% ({m_fab:.3f}m, {m_time:.2f}s) "
+                    f"-> {best_valid_plan[0]:.2f}% ({new_fab:.3f}m, {new_time:.2f}s)"
+                )
 
     batch_ops(ops)
     print(f"Logged {len(hist_rows)} plans for {fn} ({ver}) into Run_History starting at row {next_row}.")
@@ -276,6 +366,8 @@ if __name__ == "__main__":
         sys.exit(1)
     if sys.argv[1] == "init":
         init_sheet()
+    elif sys.argv[1] == "init-mode-tabs":
+        init_mode_tabs()
     elif sys.argv[1] == "log":
         note = sys.argv[3] if len(sys.argv) > 3 else ""
         log_summary(sys.argv[2], note)

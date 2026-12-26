@@ -34,7 +34,7 @@ class PlanRequest(BaseModel):
     rotation_mode: str = "FREE_180"
     constraints: ConstraintsModel = Field(default_factory=ConstraintsModel)
     piece_rotations: Optional[Dict[str, int]] = None
-    time_limit_sec: float = 300.0
+    time_limit_sec: float = 8.0
 
 
 class NestMarkerRequest(BaseModel):
