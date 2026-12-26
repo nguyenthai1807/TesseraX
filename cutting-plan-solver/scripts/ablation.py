@@ -25,6 +25,8 @@ def show(base, tags):
     tot = {t: [] for t in tags}
     for n in CASES:
         b = R[base].get(n, {})
+        if not b:
+            continue
         line = f"{n:20}{st.mean(b.values()):9.2f}"
         for t in tags:
             v = R[t].get(n, {})
@@ -42,7 +44,7 @@ if __name__ == "__main__":
         show(sys.argv[2], sys.argv[3:]); sys.exit()
     a = argparse.ArgumentParser()
     a.add_argument("cmd"); a.add_argument("tag"); a.add_argument("--env", nargs="*", default=[]); a.add_argument("--time", type=float, default=60)
-    a.add_argument("--jobs", type=int, default=1); a.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3]); a.add_argument("--mode", default="free_180"); a.add_argument("--dir", help="folder of the solver build to test")
+    a.add_argument("--jobs", type=int, default=1); a.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3]); a.add_argument("--mode", default="free_180"); a.add_argument("--only", nargs="+", default=list(CASES)); a.add_argument("--dir", help="folder of the solver build to test")
     v = a.parse_args()
     env = {**os.environ, **dict(e.split("=") for e in v.env), **({"SOLVER_DIR": v.dir} if v.dir else {})}
     lock, bad = threading.Lock(), []
@@ -56,5 +58,5 @@ if __name__ == "__main__":
                 bad.append((k, r["why"])); return
             R = load(); R.setdefault(v.tag, {}).setdefault(n, {})[str(s)] = r["util"]; json.dump(R, open(STORE, "w"))
     with ThreadPoolExecutor(v.jobs) as ex:
-        list(ex.map(go, [(n, s) for s in v.seeds for n in CASES]))
+        list(ex.map(go, [(n, s) for s in v.seeds for n in CASES if n in v.only]))
     print(v.tag, "xong; lỗi:", bad)

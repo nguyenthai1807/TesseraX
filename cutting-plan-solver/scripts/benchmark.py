@@ -11,7 +11,7 @@ from validator import validate_file
 
 a = argparse.ArgumentParser()
 a.add_argument("--time", type=float, default=45); a.add_argument("--jobs", type=int, default=4); a.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3])
-a.add_argument("--modes", nargs="+", default=["free_180", "per_set_one_way", "all_one_way"]); a.add_argument("--solver", default=os.path.join(ROOT, "solver", "run.py")); a.add_argument("--tag", default="gd2")
+a.add_argument("--modes", nargs="+", default=["free_180", "per_set_one_way", "all_one_way"]); a.add_argument("--solver", default=os.path.join(ROOT, "solver", "run.py")); a.add_argument("--tag", default="gd2"); a.add_argument("--only", nargs="+", help="dataset names")
 v = a.parse_args()
 base = os.path.join(ROOT, "results", "benchmark")
 os.makedirs(base, exist_ok=True)
@@ -43,6 +43,7 @@ def go(k):
 
 
 names = [os.path.basename(f)[:-5] for f in sorted(glob.glob(os.path.join(ROOT, "dataset", "dataset-FinalHackathon-main", "*.json")))]
+names = [n for n in names if not v.only or n in v.only]
 with ThreadPoolExecutor(v.jobs) as ex:
     list(ex.map(go, [(v.tag, m, n, s) for s in v.seeds for m in v.modes for n in names]))
 print("runs", sum(k.startswith(v.tag + "|") for k in done), "failed", [k for k, r in done.items() if not r["ok"]])
