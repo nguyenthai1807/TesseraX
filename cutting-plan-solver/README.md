@@ -7,7 +7,6 @@ Lõi C++20 kiểu Sparrow, lập kế hoạch bằng OR-Tools, validator độc 
 | Thư mục | Trạng thái |
 |---|---|
 | `solver/` | **Bản dùng cho web (v2)**; 42/42 ca stress, 15/15 test API. Web app gọi `solver/api.py` |
-| `symmetry_wip/` | Thử nghiệm đối xứng tâm 180°, chạy sau bản chốt. Chưa nối vào API và web, xem README trong thư mục |
 | `scripts/`, `data_stress/` | bộ test, benchmark, ablation |
 | `BAO_CAO_GIAI_DOAN_1.md` đến `BAO_CAO_GIAI_DOAN_3.md`, `DATASET_AUDIT_REPORT.md` | báo cáo |
 
