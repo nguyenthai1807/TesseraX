@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; font-src 'self' data:; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+<title>TesseraX, trang chạy thử trợ lý</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 46 32" aria-hidden="true"><path d="M0 2h27l-8 28H0z" fill="#1d5397"/><path d="M4 9h15M11.5 9v14" stroke="#fff" stroke-width="3.4" fill="none"/><path d="M30 2h6l-8 28h-6zM39 2h6l-8 28h-6z" fill="#da241c"/></svg><strong>TesseraX</strong></div>
+  <nav aria-label="Các màn hình">
+    <button data-go="nhap-don" aria-current="page">Nhập đơn</button><button data-go="ke-hoach">Kế hoạch cắt</button><button data-go="so-do">Sơ đồ</button>
+  </nav>
+</header>
+<p class="devbar"><span>Trang chạy thử, số liệu minh họa.</span><label>Thử trạng thái <select id="scenario"><option value="">Bình thường</option><option value="rate_limited">Hỏi quá nhanh</option><option value="network">Mất mạng</option><option value="cut">Ngắt giữa chừng</option><option value="error">Lỗi máy chủ</option></select></label></p>
+
+<main>
+<section id="nhap-don">
+  <h1><span>Nhập</span> đơn hàng</h1>
+  <div class="cols">
+    <div class="box"><h2>Đơn hàng</h2>
+      <button class="drop" id="g-file"><strong id="ten-file">9968.json</strong><span>Bấm để chọn hoặc kéo thả file đơn hàng (JSON)</span></button><input type="file" id="chon-file" accept=".json,application/json" hidden>
+      <p class="msg" id="tin-file" role="status" hidden></p>
+      <table class="data"><thead><tr><th scope="col">Cỡ</th><th scope="col">Số sản phẩm</th><th scope="col">Số chi tiết mỗi bộ</th></tr></thead><tbody id="bang-don"></tbody></table>
+      <p class="kv"><span>Khổ vải</span><b id="kho-vai"></b></p>
+    </div>
+    <div class="box"><h2>Giới hạn cắt</h2>
+      <label class="f" id="g-lop">Số lớp tối đa mỗi bàn<input inputmode="numeric" placeholder="Để trống để phần mềm đề xuất"></label>
+      <label class="f" id="g-bo">Số bộ tối đa trên một sơ đồ<input inputmode="numeric" placeholder="Để trống để phần mềm đề xuất"></label>
+      <label class="f" id="g-ban">Chiều dài bàn cắt (mm)<input inputmode="numeric" placeholder="Để trống để phần mềm đề xuất"></label>
+      <fieldset id="g-chedo"><legend>Chiều hướng giác</legend>
+        <label><input type="radio" name="mode" value="ALL_ONE_WAY">Tất cả 1 chiều</label><label><input type="radio" name="mode" value="SET_ONE_WAY">Mỗi bộ 1 chiều</label><label><input type="radio" name="mode" value="FREE_180" checked>Tự do</label></fieldset>
+      <button class="main" id="g-tinh">Tính kế hoạch cắt</button>
+      <p class="msg" id="tin-tinh" role="status" hidden></p>
+    </div>
+  </div>
+</section>
+
+<section id="ke-hoach" hidden>
+  <div class="empty"><h1>Kế hoạch cắt</h1><div class="box"><h2>Chưa có kết quả cho file này</h2><p>Trang chạy thử chưa nối với bộ giác nên chưa tính được kế hoạch cho <b class="ten"></b>. Kết quả có sẵn chỉ thuộc về đơn 9968.</p><button class="alt ve-mau">Dùng lại đơn mẫu 9968</button></div></div>
+  <div class="top"><div><h1>Kế hoạch cắt</h1><p>Đơn hàng 9968, 860 sản phẩm, khổ vải 1.390 mm, chiều hướng giác Tự do</p></div><button class="alt" id="g-xuat">Tải kết quả (JSON)</button></div>
+  <p class="msg" id="tin-xuat" role="status" hidden></p>
+  <dl class="kpi">
+    <div><dt>Hiệu suất toàn đơn hàng</dt><dd>76,54<small>%</small></dd></div>
+    <div><dt>Tổng lượng vải sử dụng</dt><dd>853,8<small>m</small></dd></div>
+    <div><dt>Định mức bình quân</dt><dd>0,993<small>m/sản phẩm</small></dd></div>
+    <div><dt>Lượng vải thừa</dt><dd>200,3<small>m</small></dd></div>
+  </dl>
+  <div class="box" id="g-pa"><h2>So sánh phương án</h2><div class="scroll"><table class="data">
+    <thead><tr><th scope="col">Phương án</th><th scope="col">Hiệu suất (%)</th><th scope="col">Tổng vải (m)</th><th scope="col">Chênh lệch vải (m)</th><th scope="col">Số sơ đồ</th><th scope="col">Số bàn trải</th></tr></thead>
+    <tbody><tr class="on"><th scope="row">Phương án 1 <span class="tag">Đề xuất</span></th><td>76,54</td><td>853,8</td><td>0,0</td><td>4</td><td>4</td></tr>
+    <tr><th scope="row">Phương án 2</th><td>75,90</td><td>861,0</td><td>+7,2</td><td>3</td><td>4</td></tr>
+    <tr><th scope="row">Phương án 3</th><td>74,72</td><td>874,6</td><td>+20,8</td><td>2</td><td>3</td></tr></tbody></table></div>
+    <p class="cap">Phương án đề xuất có hiệu suất toàn đơn hàng cao nhất. Chênh lệch vải tính so với phương án này.</p></div>
+  <div class="box" id="g-sodo"><h2>Chi tiết sơ đồ, phương án 1</h2><div class="scroll"><table class="data">
+    <thead><tr><th scope="col" rowspan="2">Sơ đồ</th><th scope="colgroup" colspan="4" class="grp">Số bộ theo cỡ</th><th scope="col" rowspan="2">Số lớp</th><th scope="col" rowspan="2">Số bàn trải</th><th scope="col" rowspan="2">Chiều dài (m)</th><th scope="col" rowspan="2">Hiệu suất (%)</th><th scope="col" rowspan="2">Lượng vải (m)</th></tr>
+    <tr><th scope="col">S</th><th scope="col">M</th><th scope="col">L</th><th scope="col">XL</th></tr></thead>
+    <tbody><tr><th scope="row">Sơ đồ 1</th><td>2</td><td class="no">0</td><td class="no">0</td><td class="no">0</td><td>95</td><td>1</td><td>1,886</td><td>71,60</td><td>179,2</td></tr>
+    <tr><th scope="row">Sơ đồ 2</th><td class="no">0</td><td>2</td><td class="no">0</td><td class="no">0</td><td>120</td><td>1</td><td>1,917</td><td>76,03</td><td>230,0</td></tr>
+    <tr><th scope="row">Sơ đồ 3</th><td class="no">0</td><td class="no">0</td><td>1</td><td class="no">0</td><td>240</td><td>1</td><td>1,000</td><td>78,36</td><td>240,1</td></tr>
+    <tr><th scope="row">Sơ đồ 4</th><td class="no">0</td><td class="no">0</td><td class="no">0</td><td>1</td><td>190</td><td>1</td><td>1,076</td><td>79,29</td><td>204,5</td></tr></tbody>
+    <tfoot><tr><th scope="row" colspan="6">Toàn đơn hàng</th><td>4</td><td></td><td>76,54</td><td>853,8</td></tr></tfoot></table></div></div>
+  <div class="box" id="g-dm"><h2>Định mức vải theo cỡ</h2><div class="scroll"><table class="data">
+    <thead><tr><th scope="col">Cỡ</th><th scope="col">Số sản phẩm</th><th scope="col">Lượng vải (m)</th><th scope="col">Định mức (m/sản phẩm)</th></tr></thead>
+    <tbody><tr><th scope="row">S</th><td>190</td><td>179,2</td><td>0,943</td></tr><tr><th scope="row">M</th><td>240</td><td>230,0</td><td>0,958</td></tr><tr><th scope="row">L</th><td>240</td><td>240,1</td><td>1,000</td></tr><tr><th scope="row">XL</th><td>190</td><td>204,5</td><td>1,076</td></tr></tbody>
+    <tfoot><tr><th scope="row">Bình quân</th><td>860</td><td>853,8</td><td>0,993</td></tr></tfoot></table></div></div>
+</section>
+
+<section id="so-do" hidden>
+  <div class="empty"><h1>Sơ đồ</h1><div class="box"><h2>Chưa có sơ đồ cho file này</h2><p>Trang chạy thử chưa nối với bộ giác nên chưa xếp được các chi tiết của <b class="ten"></b>.</p><button class="alt ve-mau">Dùng lại đơn mẫu 9968</button></div></div>
+  <h1><span>Sơ đồ 1,</span> hai bộ cỡ S</h1>
+  <div class="box cad"><div class="bar"><button class="alt" id="g-khoa" disabled>Khóa vị trí</button><button class="alt" id="g-giaclai">Giác lại phần còn lại</button><p id="g-kt" role="status"></p></div>
+    <svg id="cad" role="img" aria-label="Sơ đồ 1 gồm 40 chi tiết trên khổ vải 1.390 mm"></svg>
+    <p class="foot" id="tin-cad" role="status">Dài 1,886 m, khổ vải 1.390 mm. Kéo chi tiết để đổi vị trí. Các chi tiết khác đứng yên.</p></div>
+</section>
+</main>
+<tx-chat screen="nhap-don"></tx-chat>
+<script type="module" src="demo.js"></script>
+</body>
+</html>

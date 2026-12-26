@@ -1,0 +1,35 @@
+:root{--navy:#071d3c;--navy-2:#042854;--red:#ad0303;--red-dark:#8a0202;--paper:#f3f4f6;--ink:#202228;--ink-2:#474c57;--line:#d9dde4;--line-strong:#8b93a3;--display:"Raleway","Segoe UI",sans-serif;--sans:"Roboto","Segoe UI",sans-serif}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+/* Chỉ phần nội dung chừa chỗ cho khung chat. Nền và thanh đầu trang vẫn phủ hết chiều ngang, khung chat nổi bên trên. */
+:root{--tx-chat-top:76px}
+main,.devbar{transition:padding-right .36s cubic-bezier(.16,1,.3,1)}
+@media(prefers-reduced-motion:reduce){main,.devbar{transition:none}}
+body{background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans);font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}:focus-visible{outline:2px solid #da241c;outline-offset:2px}
+header{background:var(--navy);color:#fff;display:flex;flex-wrap:wrap;gap:0 40px;padding:0 24px;align-items:stretch}
+.brand{display:flex;align-items:center;gap:11px;padding:14px 0;font:800 19px var(--display)}.brand svg{width:42px}
+nav{display:flex;gap:24px}nav button{background:none;border:0;border-bottom:3px solid transparent;border-top:3px solid transparent;color:#c6d3e6;font:600 15px var(--display);min-height:48px;white-space:nowrap;padding:0}nav button[aria-current]{color:#fff;border-bottom-color:#da241c}
+.devbar{display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;align-items:center;padding:8px calc(24px + var(--tx-chat-inset,0px)) 8px 24px;background:#e9ecf1;font-size:13px;color:var(--ink-2)}.devbar select{padding:4px 6px;border:1px solid var(--line-strong);border-radius:4px;background:#fff}
+main{max-width:calc(1320px + var(--tx-chat-inset,0px));margin:0 auto;padding:22px calc(24px + var(--tx-chat-inset,0px)) 96px 24px}h1{font:700 26px/1.25 var(--display);font-variant-numeric:lining-nums;margin-bottom:16px}h1 span{font-weight:400}h2{font:700 17px var(--display);margin-bottom:12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px}.box{background:#fff;border:1px solid var(--line);border-radius:6px;padding:18px;min-width:0}section>.box{margin-bottom:16px}
+table{width:100%;border-collapse:collapse}th{background:var(--navy);color:#fff;font-weight:500;font-size:13px}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}tr.on td{background:#fdf0ef;font-weight:600}.scroll{overflow-x:auto}
+.kv{display:flex;justify-content:space-between;padding:9px 2px;border-bottom:1px solid var(--line)}
+.drop{width:100%;border:1.5px dashed var(--line-strong);border-radius:6px;background:var(--paper);padding:14px;margin-bottom:14px}.drop strong,.drop span{display:block}.drop span{font-size:13px;color:var(--ink-2)}
+.f{display:block;font-weight:500;font-size:14px;margin-bottom:12px}.f input{display:block;width:100%;margin-top:4px;padding:10px;border:1px solid var(--line-strong);border-radius:4px;font-size:16px;font-weight:400}
+fieldset{border:0;padding:0;margin-bottom:14px}legend{font-weight:500;font-size:14px;margin-bottom:6px}fieldset label{display:inline-flex;gap:7px;align-items:center;min-height:40px;margin-right:18px}fieldset input{accent-color:var(--red)}
+.main,.alt{min-height:44px;border-radius:6px;padding:0 18px;font-weight:600}.main{background:var(--red);border:0;color:#fff;width:100%}.alt{background:#fff;border:1px solid var(--navy-2);color:var(--navy-2)}.alt:disabled{opacity:.5}.kv+.alt{margin-top:14px}
+.cad{padding:0;overflow:hidden}.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px}.bar p{font-size:14px;font-weight:500;color:#14693a;margin-left:auto}.bar p.bad{color:var(--red)}
+#cad{display:block;width:100%;height:min(58vh,560px);background:#e6eaf0;touch-action:none}#cad .cloth{fill:#fff;stroke:var(--line-strong);stroke-width:3}
+#cad path{fill:#2f6fb3;stroke:#fff;stroke-width:2.5;cursor:grab}#cad path.s2{fill:#143f73}#cad path.sel{stroke:#da241c;stroke-width:9}#cad path.lock{fill:#815300}.cad .foot{padding:10px 14px;font-size:13px;color:var(--ink-2)}
+.msg{font-size:14px;padding:10px 12px;border-radius:6px;background:#fdf5e0;color:#6b4300;margin:0 0 14px}.msg.bad{background:#fdf0ef;color:var(--red-dark)}.msg.good{background:#e9f6ee;color:#14693a}.main+.msg{margin:12px 0 0}
+.drop.over{border-color:var(--navy-2);background:#e6eef8}
+.empty{display:none}.empty p{margin-bottom:14px;max-width:62ch}section.trong>*{display:none}section.trong>.empty{display:block}
+#cad path.err{fill:var(--red)}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:space-between;align-items:flex-end;margin-bottom:16px}.top h1{margin-bottom:4px}.top p{color:var(--ink-2)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:16px}.kpi div{background:#fff;padding:14px 18px}.kpi dt{font-size:13px;color:var(--ink-2)}.kpi dd{margin:2px 0 0;font-size:25px;font-weight:600;line-height:1.3;white-space:nowrap}.kpi small{font-size:14px;font-weight:400;color:var(--ink-2);margin-left:5px}
+/* Số canh phải để so hàng thập phân, đơn vị nằm ở tiêu đề cột. */
+.data th,.data td{text-align:right}.data th:first-child,.data td:first-child{text-align:left}.data thead tr+tr th:first-child{text-align:right}.data tbody th,.data tfoot th{background:none;color:var(--ink);font-size:15px;font-weight:500}
+.data thead th{vertical-align:bottom}.data .grp{text-align:center;border-bottom-color:#24406a}.data .no{color:#626977}.data tfoot th,.data tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--navy)}
+.data tr.on th,.data tr.on td{background:#f0f4f9;font-weight:600}.data tr.on th{box-shadow:inset 3px 0 0 var(--red)}
+.tag{display:inline-block;margin-left:10px;padding:2px 8px;border-radius:4px;background:#e9f6ee;color:#14693a;font-size:12.5px;font-weight:600}.cap{margin-top:12px;font-size:13px;color:var(--ink-2)}
+@media(max-width:600px){header{padding:0 16px;gap:0}.brand{padding:10px 0 2px;width:100%}main{padding:16px 16px 96px}.devbar{padding:8px 16px}.bar p{margin:0;width:100%}#cad{height:300px}}
