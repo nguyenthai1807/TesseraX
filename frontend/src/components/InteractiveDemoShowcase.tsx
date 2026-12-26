@@ -14,7 +14,7 @@ interface DemoStep {
   headline: Text;
   body: Text;
   simStage: SimStage;
-  tag: string;
+  tag: Text;
   cardTitle: Text;
   cardFootnote: Text;
   metrics: { label: Text; value: Text }[];
@@ -71,7 +71,7 @@ const SCENARIOS: DemoScenario[] = [
         headline: { vi: 'Quét laser biên dạng rập và điểm đầu canh sợi', en: 'Laser Scanning Pattern Outlines and Grain Origin' },
         body: { vi: 'Hệ thống đọc chính xác từng đường cong cổ áo, tay áo, thân áo từ hồ sơ rập. Mỗi chi tiết được đánh dấu chấm đỏ tại điểm đầu canh sợi để bảo đảm không bao giờ bị lật ngược mặt vải.', en: 'The system reads every collar, sleeve, and body contour accurately from the pattern file. Each piece is marked with a red grain-origin dot to ensure no fabric side is ever flipped.' },
         simStage: 'scan',
-        tag: 'QUÉT RẬP',
+        tag: { vi: 'QUÉT RẬP', en: 'PATTERN SCAN' },
         cardTitle: { vi: 'DỮ LIỆU QUÉT RẬP TỰ ĐỘNG', en: 'AUTOMATIC PATTERN SCAN' },
         cardFootnote: { vi: 'Mọi đường cong phức tạp đều giữ nguyên hình dạng tuyệt đối, sai số cho phép ≤ 0,01 mm.', en: 'Every complex outline keeps its exact shape within a 0.01 mm tolerance.' },
         metrics: [
@@ -640,7 +640,7 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
                   onToggleSound={onToggleSound}
                   compact
                   forcedStage={step.simStage}
-                  stageHeadline={`${say(lang, step.shortLabel)} · ${step.tag}`}
+                  stageHeadline={`${say(lang, step.shortLabel)} · ${say(lang, step.tag)}`}
                 />
               ) : (
                 <div style={{ padding: 40, textAlign: 'center', color: 'var(--ink-2)' }}>
@@ -720,7 +720,7 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
             <div className="demo-telemetry-box">
               <div className="demo-telemetry-head">
                 <span>{say(lang, step.cardTitle)}</span>
-                <span className="demo-telemetry-tag">{step.tag}</span>
+                <span className="demo-telemetry-tag">{say(lang, step.tag)}</span>
               </div>
               <div className="demo-telemetry-grid">
                 {step.metrics.map((m) => (
