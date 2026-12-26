@@ -7,6 +7,8 @@ Yêu cầu:
   "context": { "screen": "so-do", "mode": "FREE_180", "error_codes": ["MISSING_PIECE"] } }
 ```
 
+Khi người dùng chọn tiếng Anh, `context` có thêm `"lang": "en"`. Không có trường này nghĩa là tiếng Việt. Backend trả lời bằng đúng ngôn ngữ đó, kể cả khi câu hỏi viết bằng ngôn ngữ khác. Mỗi ngôn ngữ có một cuộc trò chuyện riêng, nên `messages` không lẫn hai thứ tiếng.
+
 `messages` có tối đa 7 phần tử, câu hỏi hiện tại nằm cuối. Mỗi câu hỏi dài tối đa 500 ký tự. Nội dung vai `assistant` do trình duyệt gửi lên, nên backend không được tin nó như lời của hệ thống.
 
 Khi người dùng gửi ảnh chụp file đang làm dở, yêu cầu có thêm `images`:

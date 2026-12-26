@@ -1,7 +1,7 @@
 // Hướng dẫn tạo file đơn hàng .json: sáu bước đi lần lượt và các câu hỏi lẻ ở từng bước.
 const code = s => `\n\n\`\`\`\n${s}\n\`\`\`\n\n`;
 export const STEPS = ['Bước 1: Tạo file .json', 'Bước 2: Khai báo khổ vải và số lượng', 'Bước 3: Khai báo chi tiết rập', 'Bước 4: Khai báo tọa độ các đỉnh', 'Bước 5: Bổ sung chi tiết và cỡ còn lại', 'Bước 6: Kiểm tra và tải file lên'];
-const INTRO = 'File đơn hàng gồm ba phần';
+export const INTRO = 'File đơn hàng gồm ba phần';
 export const START = 'Hướng dẫn tạo file đơn hàng .json';
 const Q = { mm: 'Đơn vị đo sử dụng trong file', thieuCo: 'Cách khai báo khi đơn hàng thiếu một cỡ', id: 'Quy tắc đặt id cho chi tiết', sl: 'Ý nghĩa của trường quantity', layDinh: 'Cách lấy tọa độ các đỉnh', thuTu: 'Thứ tự khai báo các đỉnh', loi: 'Cách sửa lỗi cú pháp file .json', mau: 'Xem file .json mẫu đầy đủ', anh: 'Cách gửi file hoặc ảnh để được kiểm tra' };
 export const ASK = Q;
@@ -30,15 +30,3 @@ export const JSON_ENTRIES = [
 
 /** Trả lời của bản chạy thử khi nhận ảnh. Đọc ảnh cần mô hình AI ở backend. */
 export const IMAGE_MOCK = { id: 'anh-thu', source: src, pin: true, text: 'Trợ lý đã nhận được ảnh. Rất tiếc, bản chạy thử **chưa đọc được nội dung ảnh** và ảnh chưa được gửi ra khỏi thiết bị của Quý khách.\n\nĐể được kiểm tra ngay, Quý khách vui lòng đính kèm file `.json` hoặc dán nội dung file vào ô nhập. Quý khách cũng có thể chọn bước đang thực hiện bên dưới:', next: [STEPS[1], STEPS[2], STEPS[3]] };
-
-/** 'xong', 'tiếp', 'quay lại' dựa vào bước gần nhất trong cuộc trò chuyện. */
-export function moveStep(q, messages) {
-  if (q.length > 40) return null;
-  const back = /^(quay lai|lui lai|buoc truoc)\b/.test(q), next = /^(da |lam |toi |minh |em |ok |oke |roi )*(lam )?(xong|tiep)\b|buoc (tiep theo|ke tiep|ke)$/.test(q); if (!back && !next) return null;
-  for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i].role !== 'assistant') continue; const t = messages[i].content, m = t.match(/^\*\*Bước (\d):/);
-    const at = m ? Number(m[1]) : t.startsWith(INTRO) ? 0 : -1; if (at < 0) continue;
-    return JSON_ENTRIES.find(e => e.id === `buoc-${Math.min(6, Math.max(1, at + (back ? -1 : 1)))}`);
-  }
-  return null;
-}

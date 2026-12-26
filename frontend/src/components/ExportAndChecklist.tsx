@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { CuttingPlanOption, InputDataset, Lang, TeamMember } from '../types/cutting';
 import { DICT } from '../i18n/translations';
+import { num, pick } from '../i18n/text';
 import { IconAlert, IconCheck, IconDownload, IconPrint } from './Icons';
 
 interface ExportAndChecklistProps {
@@ -23,6 +24,7 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
   onDownloadJson,
 }) => {
   const t = DICT[lang];
+  const L = pick(lang);
   const [copied, setCopied] = useState(false);
   const [showAllChecks, setShowAllChecks] = useState(false);
 
@@ -41,17 +43,17 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
     () => (selectedOption ? JSON.stringify(selectedOption.outputJson, null, 2) : ''),
     [selectedOption]
   );
-  const jsonKb = jsonString ? (new Blob([jsonString]).size / 1024).toFixed(1) : '0';
+  const jsonKb = jsonString ? num(lang, new Blob([jsonString]).size / 1024, 1) : '0';
 
   const checklist = [
-    { id: 1, label: 'Ứng dụng web hoạt động ổn định trên trình duyệt', ok: true, note: 'Đang hoạt động (Web · PWA · Tauri v2)' },
-    { id: 2, label: 'Đủ thông tin kỹ sư / đơn vị vận hành', ok: teamComplete, note: teamComplete ? `${team.length} nhân sự đã cập nhật` : 'Cập nhật thông tin bên dưới' },
-    { id: 3, label: 'Đọc & kiểm tra hợp lệ file rập JSON đầu vào', ok: !!dataset, note: dataset ? `Đã đọc ${datasetName} (W=${dataset.W}mm)` : 'Chưa tải file JSON' },
-    { id: 4, label: 'Đầy đủ 3 giới hạn sản xuất (lớp, bộ, chiều dài bàn cắt)', ok: true, note: 'Hỗ trợ cả tự đề xuất & nhập tay từng ô' },
-    { id: 5, label: 'Đúng số lượng cả bốn cỡ S / M / L / XL (không thừa, không thiếu)', ok: orderExact, note: orderExact ? 'Khớp 100% đơn hàng' : 'Cần chạy kế hoạch hợp lệ' },
-    { id: 6, label: 'Không chồng (>0,01mm), không lật gương, đủ mọi chi tiết từng bộ', ok: noOverlapOrMirror, note: noOverlapOrMirror ? '0 lỗi chồng lấn · 0 lỗi lật · Đủ bộ' : 'Kiểm tra lỗi ở CAD Viewer' },
-    { id: 7, label: 'Hiển thị đủ 8 chỉ tiêu hiệu suất và hình vẽ mọi sơ đồ', ok: !!selectedOption, note: selectedOption ? `Đủ 8 chỉ tiêu · ${selectedOption.markers.length} sơ đồ` : 'Chưa có kết quả' },
-    { id: 8, label: 'Xuất file JSON kết quả đúng cấu trúc { markers, placements }', ok: !!selectedOption && valid, note: `Sẵn sàng xuất (${jsonKb} KB)` },
+    { id: 1, label: L('Ứng dụng web hoạt động ổn định trên trình duyệt', 'The web app runs reliably in the browser'), ok: true, note: L('Đang hoạt động (Web · PWA · Tauri v2)', 'Running (Web · PWA · Tauri v2)') },
+    { id: 2, label: L('Đủ thông tin kỹ sư / đơn vị vận hành', 'Engineer / operator details are complete'), ok: teamComplete, note: teamComplete ? L(`${team.length} nhân sự đã cập nhật`, `${team.length} people entered`) : L('Cập nhật thông tin bên dưới', 'Update the details below') },
+    { id: 3, label: L('Đọc & kiểm tra hợp lệ file rập JSON đầu vào', 'Input JSON pattern file is read and valid'), ok: !!dataset, note: dataset ? L(`Đã đọc ${datasetName} (W=${dataset.W}mm)`, `Loaded ${datasetName} (W = ${dataset.W} mm)`) : L('Chưa tải file JSON', 'No JSON file loaded') },
+    { id: 4, label: L('Đầy đủ 3 giới hạn sản xuất (lớp, bộ, chiều dài bàn cắt)', 'All 3 production limits (layers, sets, table length)'), ok: true, note: L('Hỗ trợ cả tự đề xuất & nhập tay từng ô', 'Each can be suggested or entered by hand') },
+    { id: 5, label: L('Đúng số lượng cả bốn cỡ S / M / L / XL (không thừa, không thiếu)', 'Exact quantities for all four sizes S / M / L / XL (nothing over or short)'), ok: orderExact, note: orderExact ? L('Khớp 100% đơn hàng', '100% match with the order') : L('Cần chạy kế hoạch hợp lệ', 'A valid plan is needed') },
+    { id: 6, label: L('Không chồng (>0,01 mm), không lật gương, đủ mọi chi tiết từng bộ', 'No overlaps (>0.01 mm), no mirroring, every set complete'), ok: noOverlapOrMirror, note: noOverlapOrMirror ? L('0 lỗi chồng lấn · 0 lỗi lật · Đủ bộ', '0 overlaps · 0 mirrored · Complete sets') : L('Kiểm tra lỗi ở mục Sơ đồ CAD', 'Check the errors in CAD Studio') },
+    { id: 7, label: L('Hiển thị đủ 8 chỉ tiêu hiệu suất và hình vẽ mọi sơ đồ', 'All 8 metrics and every marker drawing are shown'), ok: !!selectedOption, note: selectedOption ? L(`Đủ 8 chỉ tiêu · ${selectedOption.markers.length} sơ đồ`, `All 8 metrics · ${selectedOption.markers.length} markers`) : L('Chưa có kết quả', 'No results yet') },
+    { id: 8, label: L('Xuất file JSON kết quả đúng cấu trúc { markers, placements }', 'Result JSON has the correct structure { markers, placements }'), ok: !!selectedOption && valid, note: L(`Sẵn sàng xuất (${jsonKb} KB)`, `Ready to export (${jsonKb} KB)`) },
   ];
 
   const passedCount = checklist.filter((c) => c.ok).length;
@@ -78,10 +80,10 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
       <section className="card">
         <div className="card-header">
           <div>
-            <h2 className="section-title">{lang === 'vi' ? 'Xuất kết quả & Báo cáo Cutting Plan' : 'Export & Cutting Plan Report'}</h2>
+            <h2 className="section-title">{lang === 'vi' ? 'Xuất kết quả & Báo cáo kế hoạch cắt' : 'Export & Cutting Plan Report'}</h2>
             {selectedOption && (
               <div style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)', marginTop: 2 }}>
-                {datasetName} · {selectedOption.markers.length} sơ đồ · {selectedOption.metrics.totalFabricUsedM.toFixed(2)} m vải · {selectedOption.metrics.overallEfficiencyPct.toFixed(2)}% hiệu suất
+                {datasetName} · {selectedOption.markers.length} {L('sơ đồ', 'markers')} · {num(lang, selectedOption.metrics.totalFabricUsedM, 2)} {L('m vải', 'm of fabric')} · {num(lang, selectedOption.metrics.overallEfficiencyPct, 2)}% {L('hiệu suất', 'efficiency')}
               </div>
             )}
           </div>
@@ -105,7 +107,7 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
           </button>
 
           <button type="button" className="btn" disabled={!selectedOption} onClick={handleCopyJson}>
-            {copied ? '✓ Đã sao chép JSON' : 'Sao chép JSON'}
+            {copied ? L('✓ Đã sao chép JSON', '✓ JSON copied') : L('Sao chép JSON', 'Copy JSON')}
           </button>
         </div>
 
@@ -135,7 +137,7 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
             className="btn btn-sm"
             onClick={() => setShowAllChecks((s) => !s)}
           >
-            {showAllChecks ? 'Thu gọn chi tiết' : 'Xem 8 tiêu chuẩn'}
+            {showAllChecks ? L('Thu gọn chi tiết', 'Hide details') : L('Xem 8 tiêu chuẩn', 'View 8 standards')}
           </button>
         </div>
 
@@ -161,7 +163,7 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
         {selectedOption && (
           <details style={{ marginTop: 14 }}>
             <summary style={{ cursor: 'pointer', fontSize: 'var(--fs-ui)', fontWeight: 700, color: 'var(--navy)' }}>
-              {lang === 'vi' ? 'Xem trước cấu trúc JSON đầu ra' : 'JSON preview'} ({selectedOption.outputJson.markers.length} markers · {selectedOption.outputJson.placements.length} placements)
+              {lang === 'vi' ? 'Xem trước cấu trúc JSON đầu ra' : 'JSON preview'} ({selectedOption.outputJson.markers.length} {L('sơ đồ', 'markers')} · {selectedOption.outputJson.placements.length} {L('vị trí đặt', 'placements')})
             </summary>
             <pre
               style={{
@@ -179,7 +181,7 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
                 {
                   markers: selectedOption.outputJson.markers,
                   placements: selectedOption.outputJson.placements.slice(0, 6),
-                  _note: `... và ${Math.max(0, selectedOption.outputJson.placements.length - 6)} placements khác trong file tải về`,
+                  _note: L(`... và ${Math.max(0, selectedOption.outputJson.placements.length - 6)} placements khác trong file tải về`, `... and ${Math.max(0, selectedOption.outputJson.placements.length - 6)} more placements in the downloaded file`),
                 },
                 null,
                 2
@@ -197,9 +199,9 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
           </div>
           <p style={{ fontSize: 'var(--fs-ui)', color: 'var(--ink-2)', marginBottom: 10 }}>{t.aiNoticeBody}</p>
           <ul style={{ marginLeft: 18, fontSize: 'var(--fs-small)', color: 'var(--ink-2)', display: 'flex', flexDirection: 'column', gap: 5 }}>
-            <li><strong>Gắn nhãn minh bạch:</strong> mọi phương án đều hiển thị rõ nguồn tính toán và công thức hiệu suất.</li>
-            <li><strong>Bảo vệ dữ liệu rập:</strong> tọa độ rập cô lập hoàn toàn trong phiên làm việc, không gửi qua AI Chatbot.</li>
-            <li><strong>Tuân thủ giấy phép:</strong> MIT License, Raleway & Roboto (OFL/Apache 2.0), ghi rõ trong <code>THIRD_PARTY_NOTICES.md</code>.</li>
+            <li>{L(<><strong>Gắn nhãn minh bạch:</strong> mọi phương án đều hiển thị rõ nguồn tính toán và công thức hiệu suất.</>, <><strong>Transparent labelling:</strong> every plan shows where it was computed and the efficiency formula.</>)}</li>
+            <li>{L(<><strong>Bảo vệ dữ liệu rập:</strong> tọa độ rập cô lập hoàn toàn trong phiên làm việc, không gửi qua trợ lý AI.</>, <><strong>Pattern data protection:</strong> pattern coordinates stay isolated in the session and are never sent to the AI assistant.</>)}</li>
+            <li>{L(<><strong>Tuân thủ giấy phép:</strong> giấy phép MIT, Raleway & Roboto (OFL/Apache 2.0), ghi rõ trong <code>THIRD_PARTY_NOTICES.md</code>.</>, <><strong>License compliance:</strong> MIT License, Raleway & Roboto (OFL/Apache 2.0), listed in <code>THIRD_PARTY_NOTICES.md</code>.</>)}</li>
           </ul>
         </section>
 
@@ -218,7 +220,7 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
                 />
                 <input
                   className="field-input"
-                  placeholder="Mã nhân sự"
+                  placeholder={L('Mã nhân sự', 'Staff ID')}
                   value={mem.studentId}
                   onChange={(e) => updateMember(idx, 'studentId', e.target.value)}
                 />

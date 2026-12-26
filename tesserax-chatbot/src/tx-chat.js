@@ -4,27 +4,14 @@ import { icon } from './icons.js';
 import { figure } from './figures.js';
 import { renderMarkdown } from './markdown.js';
 import { redact, looksLikePatternData, safeContext } from './privacy.js';
-import { ENTRIES, SCREENS } from './kien-thuc.js';
+import { CHU, KB, langOf } from './chu.js';
 import { analyseDraft, looksLikeDraft } from './kiem-tra-json.js';
 
-const LABEL = 'Trợ lý AI TesseraX — chỉ hỗ trợ hướng dẫn sử dụng & giải thích kết quả, không truy cập dữ liệu mật của tài khoản khác.';
+const SCREENS = KB.vi.SCREENS, ERROR_CODES = CHU.vi.errors;
 const MAX_LEN = 500, HISTORY = 6, SHEET_BELOW = 900, GAP = 20, CLOSE_MS = 180, MAX_IMG = 15e6, MAX_JSON = 20e6, IMG_SIDE = 1600;
-const IMG_ASK = 'Đề nghị kiểm tra file .json trong ảnh đính kèm';
 /** Câu dự phòng khi người dùng đã hỏi hết câu gợi ý của màn hình đang mở. */
-const MORE = [...new Set([...Object.values(SCREENS).flatMap(s => s.questions), ...ENTRIES.flatMap(e => e.next || [])])];
-
-const ERRORS = {
-  MISSING_PIECE: ['Sơ đồ đang thiếu chi tiết', 'Xử lý cảnh báo thiếu chi tiết'],
-  OVERLAP: ['Có chi tiết đang chồng lên nhau', 'Xử lý cảnh báo chồng lấn chi tiết'],
-  OUT_OF_FABRIC: ['Có chi tiết vượt mép vải', 'Xử lý cảnh báo chi tiết vượt mép vải'],
-  BAD_FILE: ['File đơn hàng chưa đọc được', 'Cấu trúc file đơn hàng'],
-};
-const FAIL = {
-  network: ['Mất kết nối mạng', 'Quý khách vui lòng kiểm tra kết nối và bấm Thử lại. Câu hỏi đã được giữ nguyên.'],
-  timeout: ['Hệ thống phản hồi chậm hơn dự kiến', 'Quý khách vui lòng bấm Thử lại để gửi lại câu hỏi.'],
-  interrupted: ['Câu trả lời bị gián đoạn', 'Phần đã nhận được giữ lại bên trên. Quý khách vui lòng bấm Thử lại để nhận câu trả lời đầy đủ.'],
-  server: ['Dịch vụ tạm thời gián đoạn', 'Rất xin lỗi Quý khách vì sự bất tiện này. Quý khách vui lòng thử lại sau ít phút.'],
-};
+const more = ({ SCREENS: sc, ENTRIES }) => [...new Set([...Object.values(sc).flatMap(s => s.questions), ...ENTRIES.flatMap(e => e.next || [])])];
+const MORE = { vi: more(KB.vi), en: more(KB.en) };
 
 /** Tạo phần tử. Chuỗi con luôn thành text node. */
 function h(tag, props = {}, ...kids) {
@@ -38,9 +25,9 @@ function h(tag, props = {}, ...kids) {
 }
 
 export class TxChat extends HTMLElement {
-  static observedAttributes = ['screen'];
+  static observedAttributes = ['screen', 'lang'];
   #adapter = null; #ctx = {}; #targets = {}; #turns = []; #open = false; #abort = null; #sheet = false; #full = false;
-  #els = {}; #follow = true; #undo = null; #timers = new Set(); #off = null; #watcher = null; #tour = null; #navigate = null; #closing = 0; #att = null;
+  #els = {}; #follow = true; #undo = null; #timers = new Set(); #off = null; #watcher = null; #tour = null; #navigate = null; #closing = 0; #att = null; #saved = {};
 
   /** Tên miền được phép đặt liên kết trong câu trả lời. */
   allowedHosts = [];
@@ -51,7 +38,7 @@ export class TxChat extends HTMLElement {
   get adapter() { return this.#adapter; }
   /** { mode, errorCodes }. Trường khác bị bỏ, không gửi đi. */
   set context(c) { this.#ctx = { ...c }; this.#refreshStart(); }
-  get context() { return safeContext({ ...this.#ctx, screen: this.screen }, Object.keys(SCREENS)); }
+  get context() { return safeContext({ ...this.#ctx, screen: this.screen, lang: this.#lang }, Object.keys(SCREENS)); }
   /** { 'ten-muc': { screen, el: () => Element } } cho nút Chỉ trên màn hình. */
   set guideTargets(t) { this.#targets = t || {}; }
   /** Hàm đổi màn hình của trang chủ, dùng khi mục cần chỉ nằm ở màn hình khác. */
@@ -61,7 +48,41 @@ export class TxChat extends HTMLElement {
   get isOpen() { return this.#open; }
   get turns() { return this.#turns.map(({ role, text, status }) => ({ role, text, status })); }
 
-  attributeChangedCallback() { if (this.#els.sub) { this.#els.sub.textContent = `Màn hình ${SCREENS[this.screen].name}`; this.#refreshStart(); } }
+  /** Ngôn ngữ đọc từ thuộc tính lang: 'en' là tiếng Anh, còn lại là tiếng Việt. */
+  get #lang() { return langOf(this.getAttribute('lang')); }
+  get #t() { return CHU[this.#lang]; }
+  get #kb() { return KB[this.#lang]; }
+
+  attributeChangedCallback(name, old, val) {
+    if (!this.#els.sub) return;
+    if (name === 'lang') { if (langOf(old) !== langOf(val)) this.#switchLang(langOf(old)); return; }
+    this.#els.sub.textContent = this.#t.screen(this.#kb.SCREENS[this.screen].name); this.#refreshStart();
+  }
+  /** Mỗi ngôn ngữ giữ một cuộc trò chuyện riêng, nên khung chat không bao giờ lẫn hai thứ tiếng. Đổi lại thì cuộc cũ hiện lại. */
+  #switchLang(prev) {
+    const { log, send, clear, warn, live } = this.#els;
+    this.#endTour(false); this.#forgetUndo();
+    if (this.#abort) { // câu đang trả lời dở: bỏ cả lượt
+      this.#abort.abort(); this.#abort = null; this.#turns.pop();
+      let n = log.lastElementChild; while (n && !n.classList.contains('me')) { const p = n.previousElementSibling; n.remove(); n = p; } n?.remove();
+      send.replaceChildren(icon('send')); send.classList.remove('stop');
+    }
+    this.#saved[prev] = { turns: this.#turns, nodes: [...log.children].filter(n => !n.matches('.start,.next')) };
+    const now = this.#saved[this.#lang] || { turns: [], nodes: [] };
+    this.#turns = now.turns; log.replaceChildren(...now.nodes); clear.disabled = !now.turns.length;
+    warn.hidden = true; live.textContent = ''; this.#label();
+    if (this.#att) this.#setAtt(this.#att, false); else this.#inputChanged();
+    this.#follow = true; this.#refreshStart(); this.#scroll();
+  }
+  #label() {
+    const e = this.#els, t = this.#t, tip = (n, label, title = label) => { n.setAttribute('aria-label', label); n.title = title; };
+    e.fab.lastChild.textContent = t.fab; e.title.data = t.title; e.sub.textContent = t.screen(this.#kb.SCREENS[this.screen].name);
+    tip(e.clear, t.clear); tip(e.x, t.closeChat, t.close); tip(e.send, t.sendQ, t.send); tip(e.clip, t.clip);
+    e.mock.textContent = t.mock; e.note.data = t.label; e.log.setAttribute('aria-label', t.log);
+    e.input.placeholder = t.placeholder; e.input.setAttribute('aria-label', t.input);
+    e.toDown.textContent = t.toDown; e.toast.firstChild.textContent = t.cleared; e.toast.lastChild.textContent = t.undo;
+    e.root.lang = this.#lang;
+  }
 
   connectedCallback() {
     const c = new AbortController(); this.#off = c; const o = { signal: c.signal };
@@ -76,27 +97,27 @@ export class TxChat extends HTMLElement {
   // ---------- khung ----------
   #build() {
     const e = this.#els;
-    e.fab = h('button', { cls: 'fab', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: () => this.open() }, icon('chat'), h('span', {}, 'Trợ lý hướng dẫn'));
+    e.fab = h('button', { cls: 'fab', type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', onclick: () => this.open() }, icon('chat'), h('span'));
     e.scrim = h('div', { cls: 'scrim', hidden: true, onclick: () => this.close() });
-    e.sub = h('small', {}, `Màn hình ${SCREENS[this.screen].name}`);
-    e.clear = h('button', { type: 'button', 'aria-label': 'Xóa lịch sử trò chuyện', title: 'Xóa lịch sử trò chuyện', disabled: true, onclick: () => this.clear() }, icon('trash'));
-    e.head = h('header', { cls: 'head' }, h('span', { cls: 'grip', 'aria-hidden': 'true' }), h('h2', { id: 't' }, 'Trợ lý TesseraX', e.sub), e.clear,
-      h('button', { type: 'button', 'aria-label': 'Đóng trợ lý', title: 'Đóng', onclick: () => this.close() }, icon('close')));
-    e.mock = h('b', { hidden: true }, 'Bản chạy thử, nội dung trả lời được biên soạn sẵn.');
-    e.log = h('div', { cls: 'log', tabindex: '0', role: 'log', 'aria-label': 'Nội dung trò chuyện', 'aria-live': 'off' });
+    e.sub = h('small'); e.title = document.createTextNode(''); e.note = document.createTextNode('');
+    e.clear = h('button', { type: 'button', disabled: true, onclick: () => this.clear() }, icon('trash'));
+    e.head = h('header', { cls: 'head' }, h('span', { cls: 'grip', 'aria-hidden': 'true' }), h('h2', { id: 't' }, e.title, e.sub), e.clear,
+      e.x = h('button', { type: 'button', onclick: () => this.close() }, icon('close')));
+    e.mock = h('b', { hidden: true });
+    e.log = h('div', { cls: 'log', tabindex: '0', role: 'log', 'aria-live': 'off' });
     e.live = h('div', { cls: 'sr', role: 'status' });
     e.warn = h('p', { cls: 'warn', role: 'alert', hidden: true });
-    e.input = h('textarea', { rows: '1', maxlength: String(MAX_LEN), placeholder: 'Nhập nội dung cần hỗ trợ', 'aria-label': 'Nội dung cần hỗ trợ', enterkeyhint: 'send', autocomplete: 'off' });
-    e.send = h('button', { cls: 'send', type: 'submit', 'aria-label': 'Gửi câu hỏi', title: 'Gửi', disabled: true }, icon('send'));
+    e.input = h('textarea', { rows: '1', maxlength: String(MAX_LEN), enterkeyhint: 'send', autocomplete: 'off' });
+    e.send = h('button', { cls: 'send', type: 'submit', disabled: true }, icon('send'));
     e.file = h('input', { type: 'file', accept: '.json,application/json,image/png,image/jpeg,image/webp', hidden: true, onchange: () => { this.attach(e.file.files[0]); e.file.value = ''; } });
-    e.clip = h('button', { cls: 'clip', type: 'button', 'aria-label': 'Đính kèm file .json hoặc ảnh', title: 'Đính kèm file .json hoặc ảnh', onclick: () => e.file.click() }, icon('clip'));
+    e.clip = h('button', { cls: 'clip', type: 'button', onclick: () => e.file.click() }, icon('clip'));
     e.att = h('div', { cls: 'att', hidden: true });
     e.cnt = h('p', { cls: 'cnt', hidden: true });
-    e.toDown = h('button', { cls: 'down-btn', type: 'button', hidden: true, onclick: () => { const l = this.#els.log; l.scrollTop = l.scrollHeight; e.toDown.hidden = true; } }, 'Xem phần mới nhất');
-    e.toast = h('div', { cls: 'toast', hidden: true }, h('span', {}, 'Đã xóa lịch sử trò chuyện.'), h('button', { type: 'button', onclick: () => this.#restore() }, 'Hoàn tác'));
+    e.toDown = h('button', { cls: 'down-btn', type: 'button', hidden: true, onclick: () => { const l = this.#els.log; l.scrollTop = l.scrollHeight; e.toDown.hidden = true; } });
+    e.toast = h('div', { cls: 'toast', hidden: true }, h('span'), h('button', { type: 'button', onclick: () => this.#restore() }));
     const form = h('form', { cls: 'ask', onsubmit: ev => { ev.preventDefault(); this.#abort ? this.stop() : this.#submit(); } },
       e.toDown, e.toast, e.warn, e.att, e.file, h('div', { cls: 'box' }, e.clip, e.input, e.send), e.cnt);
-    e.panel = h('section', { cls: 'panel', role: 'dialog', tabindex: '-1', 'aria-labelledby': 't' }, e.head, h('p', { cls: 'note' }, e.mock, LABEL), e.log, form, e.live);
+    e.panel = h('section', { cls: 'panel', role: 'dialog', tabindex: '-1', 'aria-labelledby': 't' }, e.head, h('p', { cls: 'note' }, e.mock, e.note), e.log, form, e.live);
     e.root = h('div', { hidden: true }, e.scrim, e.panel);
     e.tour = h('div', { hidden: true });
     this.shadowRoot.append(e.fab, e.root, e.tour);
@@ -108,7 +129,7 @@ export class TxChat extends HTMLElement {
     });
     e.input.addEventListener('paste', ev => {
       const img = [...ev.clipboardData.files].find(f => f.type.startsWith('image/')), t = ev.clipboardData.getData('text');
-      if (img) { ev.preventDefault(); this.attach(img); } else if (looksLikeDraft(t)) { ev.preventDefault(); this.#setAtt({ kind: 'json', name: 'Đoạn JSON đã dán', text: t }); }
+      if (img) { ev.preventDefault(); this.attach(img); } else if (looksLikeDraft(t)) { ev.preventDefault(); this.#setAtt({ kind: 'json', name: this.#t.pasted, text: t }); }
     });
     // Chặn lan ra ngoài để trang chủ không hiểu nhầm là thả file đơn hàng.
     for (const [n, on] of [['dragover', true], ['dragleave', false], ['drop', false]]) e.panel.addEventListener(n, ev => { ev.preventDefault(); ev.stopPropagation(); e.panel.classList.toggle('drop-on', on); if (n === 'drop') this.attach(ev.dataTransfer.files[0]); });
@@ -117,7 +138,7 @@ export class TxChat extends HTMLElement {
       else if (ev.key === 'Tab' && this.#sheet) this.#trap(ev);
     });
     e.log.addEventListener('scroll', () => { const l = e.log; this.#follow = Math.abs(l.scrollTop - this.#rest()) < 48 || l.scrollHeight - l.scrollTop - l.clientHeight < 48; if (this.#follow) e.toDown.hidden = true; }, { passive: true });
-    this.#dragSheet(); this.#refreshStart();
+    this.#label(); this.#dragSheet(); this.#refreshStart();
   }
 
   open() {
@@ -195,17 +216,17 @@ export class TxChat extends HTMLElement {
     const { log } = this.#els; if (!log) return;
     log.querySelectorAll('.start,.next').forEach(x => x.remove());
     if (this.#abort) return;
-    const s = SCREENS[this.screen], err = ERRORS[(this.context.error_codes || []).find(c => Object.hasOwn(ERRORS, c))];
+    const t = this.#t, s = this.#kb.SCREENS[this.screen], err = t.errors[(this.context.error_codes || []).find(c => Object.hasOwn(ERROR_CODES, c))];
     const box = h('div', { cls: this.#turns.length ? 'next bot' : 'start bot' });
-    if (!this.#turns.length) box.append(h('p', { cls: 'hello' }, 'Kính chào Quý khách', h('span', {}, 'Trợ lý TesseraX sẵn sàng hướng dẫn sử dụng màn hình ', h('b', {}, s.name), '.')));
-    if (err) box.append(h('div', { cls: 'alert' }, h('strong', {}, err[0]), h('button', { cls: 'act', type: 'button', onclick: () => this.ask(err[1]) }, 'Xem cách xử lý')));
-    const last = this.#turns[this.#turns.length - 1], asked = new Set(this.#turns.map(t => t.text));
+    if (!this.#turns.length) box.append(h('p', { cls: 'hello' }, t.hello, h('span', {}, t.helloText, h('b', {}, s.name), '.')));
+    if (err) box.append(h('div', { cls: 'alert' }, h('strong', {}, err[0]), h('button', { cls: 'act', type: 'button', onclick: () => this.ask(err[1]) }, t.howFix)));
+    const last = this.#turns[this.#turns.length - 1], asked = new Set(this.#turns.map(x => x.text));
     const own = last?.screen === this.screen ? last.suggestions || [] : [];
     // Câu theo mạch hướng dẫn từng bước vẫn hiện dù đã hỏi, để người dùng quay lại bước cũ được.
-    const pool = [...new Set([...own, ...s.questions, ...MORE])], list = pool.filter(q => (last?.pin && own.includes(q)) || !asked.has(q));
+    const pool = [...new Set([...own, ...s.questions, ...MORE[this.#lang]])], list = pool.filter(q => (last?.pin && own.includes(q)) || !asked.has(q));
     // Hỏi hết rồi thì mời hỏi lại, để dưới mỗi câu trả lời luôn có lối đi tiếp.
     if (list.length < 3) list.push(...pool.filter(q => !list.includes(q)));
-    if (list.length) box.append(this.#suggest(this.#turns.length ? 'Nội dung liên quan' : 'Chủ đề thường được quan tâm', list));
+    if (list.length) box.append(this.#suggest(this.#turns.length ? t.related : t.topics, list));
     if (box.childNodes.length) log.append(box);
   }
 
@@ -214,61 +235,61 @@ export class TxChat extends HTMLElement {
     const { input, send, cnt, warn } = this.#els;
     input.style.height = 'auto'; input.style.height = `${input.scrollHeight}px`;
     if (!this.#abort) send.disabled = !input.value.trim() && !this.#att;
-    cnt.hidden = input.value.length < MAX_LEN - 100; cnt.textContent = `${input.value.length}/${MAX_LEN} ký tự`; warn.hidden = true;
+    cnt.hidden = input.value.length < MAX_LEN - 100; cnt.textContent = this.#t.count(input.value.length, MAX_LEN); warn.hidden = true;
   }
   #submit() {
     const { input, warn } = this.#els, raw = input.value.trim(), att = this.#att; if (!raw && !att) return;
     input.value = ''; this.#setAtt(null); warn.hidden = true;
     if (att?.kind === 'json') { this.#checkDraft(att.text, att.name); if (raw) this.ask(raw); }
-    else this.ask(raw || IMG_ASK, att?.image);
+    else this.ask(raw || this.#t.imgAsk, att?.image);
   }
   /** Nhận file .json (đọc tại chỗ) hoặc ảnh (thu nhỏ rồi chờ người dùng bấm gửi). */
   async attach(file) {
     if (!file) return; const { warn } = this.#els, no = t => { warn.textContent = t; warn.hidden = false; };
     warn.hidden = true;
     if (/^image\/(png|jpeg|webp)$/.test(file.type)) {
-      if (file.size > MAX_IMG) return no('Ảnh vượt quá 15 MB. Quý khách vui lòng chọn ảnh có dung lượng nhỏ hơn.');
+      if (file.size > MAX_IMG) return no(this.#t.imgBig);
       try {
         // Vẽ lại qua canvas để thu nhỏ và bỏ thông tin ẩn như vị trí chụp.
         const b = await createImageBitmap(file), k = Math.min(1, IMG_SIDE / Math.max(b.width, b.height)), c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(b.width * k)); c.height = Math.max(1, Math.round(b.height * k));
         const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height); b.close();
-        this.#setAtt({ kind: 'image', name: file.name || 'Ảnh đã dán', image: c.toDataURL('image/jpeg', .9) });
-      } catch { no('Không mở được ảnh. Quý khách vui lòng chọn ảnh PNG hoặc JPG khác.'); }
+        this.#setAtt({ kind: 'image', name: file.name || this.#t.pastedImg, image: c.toDataURL('image/jpeg', .9) });
+      } catch { no(this.#t.imgBad); }
     } else if (/\.json(\.txt)?$/i.test(file.name) || file.type === 'application/json') {
-      if (file.size > MAX_JSON) return no('File vượt quá 20 MB. Quý khách vui lòng chọn file có dung lượng nhỏ hơn.');
+      if (file.size > MAX_JSON) return no(this.#t.fileBig);
       this.#setAtt({ kind: 'json', name: file.name, text: await file.text() });
-    } else no('Định dạng chưa được hỗ trợ. Quý khách vui lòng chọn file .json hoặc ảnh PNG, JPG, WebP.');
+    } else no(this.#t.fileType);
   }
-  #setAtt(a) {
-    const { att, input } = this.#els; this.#att = a; att.hidden = !a;
+  #setAtt(a, focus = true) {
+    const { att, input } = this.#els, t = this.#t; this.#att = a; att.hidden = !a;
     att.replaceChildren(...(a ? [a.image ? h('img', { src: a.image, alt: '' }) : icon('file'),
-      h('div', {}, h('b', {}, a.name), a.kind === 'json' ? 'Kiểm tra trên thiết bị, không gửi đi.' : this.#adapter?.isMock ? 'Bản chạy thử, ảnh không được gửi đi.' : 'Ảnh sẽ được gửi tới trợ lý AI để đọc.'),
-      h('button', { type: 'button', 'aria-label': 'Bỏ đính kèm', title: 'Bỏ đính kèm', onclick: () => { this.#setAtt(null); input.focus({ preventScroll: true }); } }, icon('close'))] : []));
-    this.#inputChanged(); if (a) input.focus({ preventScroll: true });
+      h('div', {}, h('b', {}, a.name), a.kind === 'json' ? t.attJson : this.#adapter?.isMock ? t.attMock : t.attImg),
+      h('button', { type: 'button', 'aria-label': t.attDrop, title: t.attDrop, onclick: () => { this.#setAtt(null); input.focus({ preventScroll: true }); } }, icon('close'))] : []));
+    this.#inputChanged(); if (a && focus) input.focus({ preventScroll: true });
   }
   #checkDraft(text, name) {
     this.open(); if (this.#abort) return; this.#forgetUndo();
-    const { log, live, clear } = this.#els, r = analyseDraft(text, name), md = h('div', { cls: 'md' }, renderMarkdown(r.text));
+    const { log, live, clear } = this.#els, r = analyseDraft(text, name, this.#lang), md = h('div', { cls: 'md' }, renderMarkdown(r.text));
     log.querySelectorAll('.start,.next').forEach(x => x.remove());
-    log.append(h('p', { cls: 'me' }, h('span', { cls: 'fn' }, icon('file'), name)), h('div', { cls: 'bot' }, md, h('div', { cls: 'foot' }, h('span', { cls: 'src' }, 'Đã kiểm tra trên thiết bị của Quý khách. Nội dung không được gửi đi.'))));
+    log.append(h('p', { cls: 'me' }, h('span', { cls: 'fn' }, icon('file'), name)), h('div', { cls: 'bot' }, md, h('div', { cls: 'foot' }, h('span', { cls: 'src' }, this.#t.local))));
     this.#turns.push({ role: 'user', text: name }, { role: 'assistant', text: r.text, status: 'local', screen: this.screen, suggestions: r.suggestions, pin: true });
     clear.disabled = false; this.#follow = true; this.#refreshStart(); this.#scroll(); live.textContent = md.innerText;
   }
   /** Mở ngăn chat và hỏi luôn. Trang chủ gọi được, ví dụ từ dấu ? cạnh một ô nhập. */
   ask(question, image) {
     this.open(); if (this.#abort || !this.#adapter) return Promise.resolve();
-    if (looksLikePatternData(question)) { this.#checkDraft(String(question), 'Đoạn JSON đã dán'); return Promise.resolve(); }
+    if (looksLikePatternData(question)) { this.#checkDraft(String(question), this.#t.pasted); return Promise.resolve(); }
     const raw = String(question).trim().slice(0, MAX_LEN); if (!raw) return Promise.resolve();
-    const { text, kinds } = redact(raw);
+    const { text, kinds } = redact(raw, this.#lang);
     this.#forgetUndo();
     this.#els.log.querySelectorAll('.start,.next').forEach(x => x.remove());
     this.#turns.push({ role: 'user', text, image });
-    this.#els.log.append(h('p', { cls: 'me' }, image ? h('img', { src: image, alt: 'Ảnh đã đính kèm' }) : null, text));
-    if (kinds.length) this.#els.log.append(h('p', { cls: 'masked' }, `Đã che ${kinds.join(', ')} trước khi gửi.`));
+    this.#els.log.append(h('p', { cls: 'me' }, image ? h('img', { src: image, alt: this.#t.sentImg }) : null, text));
+    if (kinds.length) this.#els.log.append(h('p', { cls: 'masked' }, this.#t.masked(kinds.join(', '))));
     return this.#run();
   }
-  explainError(code) { return Object.hasOwn(ERRORS, code) ? this.ask(ERRORS[code][1]) : Promise.resolve(); }
+  explainError(code) { return Object.hasOwn(ERROR_CODES, code) ? this.ask(this.#t.errors[code][1]) : Promise.resolve(); }
   stop() { this.#abort?.abort(); }
 
   #history() {
@@ -279,12 +300,12 @@ export class TxChat extends HTMLElement {
   }
 
   async #run() {
-    const { log, send, clear, live } = this.#els, ctl = new AbortController(); this.#abort = ctl;
+    const t = this.#t, { log, send, clear, live } = this.#els, ctl = new AbortController(); this.#abort = ctl;
     const turn = { role: 'assistant', text: '', status: 'pending', screen: this.screen };
-    const md = h('div', { cls: 'md' }), think = h('div', { cls: 'think' }, h('i'), 'Đang tra cứu tài liệu hướng dẫn'), box = h('div', { cls: 'bot busy' }, think, md);
+    const md = h('div', { cls: 'md' }), think = h('div', { cls: 'think' }, h('i'), t.thinking), box = h('div', { cls: 'bot busy' }, think, md);
     const messages = this.#history(), img = this.#turns[this.#turns.length - 1].image, m = img && /^data:([^;]+);base64,(.*)$/.exec(img), images = m ? [{ media_type: m[1], data: m[2] }] : undefined; log.append(box);
-    send.replaceChildren(icon('stop')); send.classList.add('stop'); send.disabled = false; send.setAttribute('aria-label', 'Dừng trả lời'); send.title = 'Dừng'; clear.disabled = true;
-    live.textContent = 'Trợ lý đang trả lời.'; this.#follow = true; this.#scroll();
+    send.replaceChildren(icon('stop')); send.classList.add('stop'); send.disabled = false; send.setAttribute('aria-label', t.stopReply); send.title = t.stop; clear.disabled = true;
+    live.textContent = t.replying; this.#follow = true; this.#scroll();
     let raf = 0, meta = {}, fail = null;
     const paint = streaming => { raf = 0; think.remove(); md.replaceChildren(renderMarkdown(turn.text, { allowedHosts: this.allowedHosts, streaming })); this.#scroll(); };
     try {
@@ -297,40 +318,41 @@ export class TxChat extends HTMLElement {
       if (turn.status === 'pending' && !ctl.signal.aborted) { if (turn.text) turn.status = 'answered'; else fail = { status: 'error', reason: 'server' }; }
     } catch { if (!ctl.signal.aborted) fail = { status: 'error', reason: 'server' }; }
     clearTimeout(raf);
+    if (this.#abort !== ctl) return; // đã đổi ngôn ngữ, lượt này bị bỏ
     const stopped = ctl.signal.aborted && !meta.type;
     if (stopped) turn.status = 'stopped'; else if (fail) turn.status = fail.status;
     this.#abort = null; box.classList.remove('busy'); think.remove();
     if (turn.text) paint(false);
     if (!this.isConnected) return;
     this.#turns.push(turn); this.#finish(box, turn, meta, fail);
-    send.replaceChildren(icon('send')); send.classList.remove('stop'); send.setAttribute('aria-label', 'Gửi câu hỏi'); send.title = 'Gửi'; clear.disabled = false;
+    send.replaceChildren(icon('send')); send.classList.remove('stop'); send.setAttribute('aria-label', t.sendQ); send.title = t.send; clear.disabled = false;
     this.#inputChanged(); this.#refreshStart(); this.#scroll();
   }
 
   #finish(box, turn, meta, fail) {
-    const { live } = this.#els, retry = label => h('button', { cls: 'act', type: 'button', onclick: () => this.#retry(box) }, icon('retry'), label);
+    const T = this.#t, { live } = this.#els, retry = label => h('button', { cls: 'act', type: 'button', onclick: () => this.#retry(box) }, icon('retry'), label);
     const card = (kind, ic, title, text, ...more) => { box.append(h('div', { cls: `card ${kind}` }, h('strong', {}, icon(ic), title), text ? h('p', {}, text) : null, ...more)); live.textContent = `${title}. ${text || ''}`; };
     const list = Array.isArray(meta.suggestions) ? meta.suggestions.filter(s => typeof s === 'string' && s.length <= 120).slice(0, 3) : [];
     turn.suggestions = list; turn.pin = meta.pin === true;
-    for (const pre of box.querySelectorAll('pre')) { const w = h('div', { cls: 'codewrap' }), b = h('button', { type: 'button', 'aria-label': 'Sao chép đoạn mã', title: 'Sao chép đoạn mã', onclick: () => this.#copy(b, pre) }, icon('copy')); pre.replaceWith(w); w.append(pre, b); }
-    if (turn.status === 'stopped') return card('', 'stop', 'Đã dừng trả lời', '', retry('Gửi lại câu hỏi'));
+    for (const pre of box.querySelectorAll('pre')) { const w = h('div', { cls: 'codewrap' }), b = h('button', { type: 'button', 'aria-label': T.copyCode, title: T.copyCode, onclick: () => this.#copy(b, pre) }, icon('copy')); pre.replaceWith(w); w.append(pre, b); }
+    if (turn.status === 'stopped') return card('', 'stop', T.stopped, '', retry(T.resend));
     if (turn.status === 'rate_limited') {
       let left = Math.min(Math.max(1, Math.ceil(fail.retryAfter || 30)), 3600); const b = retry(''), lab = b.lastChild; b.disabled = true;
-      const show = () => { lab.data = left > 0 ? `Thử lại sau ${left} giây` : 'Thử lại'; b.disabled = left > 0; };
-      show(); const id = setInterval(() => { left--; show(); if (left <= 0) { clearInterval(id); this.#timers.delete(id); live.textContent = 'Quý khách có thể thử lại.'; } }, 1000); this.#timers.add(id);
-      return card('wait', 'clock', 'Hệ thống đang nhận nhiều yêu cầu', 'Quý khách vui lòng chờ trong giây lát trước khi gửi câu hỏi tiếp theo.', b);
+      const show = () => { lab.data = left > 0 ? T.retryIn(left) : T.retry; b.disabled = left > 0; };
+      show(); const id = setInterval(() => { left--; show(); if (left <= 0) { clearInterval(id); this.#timers.delete(id); live.textContent = T.canRetry; } }, 1000); this.#timers.add(id);
+      return card('wait', 'clock', ...T.busy, b);
     }
-    if (turn.status === 'error') { const [t, d] = FAIL[fail.reason === 'network' && turn.text ? 'interrupted' : fail.reason] || FAIL.server; return card('fail', 'info', t, d, retry('Thử lại')); }
-    if (turn.status === 'refused_safety') { box.replaceChildren(); return card('safety', 'shield', 'Rất tiếc, trợ lý không thể hỗ trợ yêu cầu này', 'Để bảo mật thông tin, trợ lý không cung cấp cấu hình hệ thống, mã truy cập hoặc dữ liệu của tài khoản khác. Nếu cần hỗ trợ về tài khoản, Quý khách vui lòng liên hệ quản trị viên của doanh nghiệp.'); }
-    if (turn.status === 'refused_out_of_scope') { box.replaceChildren(); return card('', 'info', 'Rất tiếc, nội dung này nằm ngoài phạm vi hỗ trợ', 'Trợ lý hỗ trợ hướng dẫn sử dụng TesseraX và giải thích kết quả giác sơ đồ. Quý khách có thể tham khảo các chủ đề bên dưới.'); }
+    if (turn.status === 'error') { const [t, d] = T.fail[fail.reason === 'network' && turn.text ? 'interrupted' : fail.reason] || T.fail.server; return card('fail', 'info', t, d, retry(T.retry)); }
+    if (turn.status === 'refused_safety') { box.replaceChildren(); return card('safety', 'shield', ...T.unsafe); }
+    if (turn.status === 'refused_out_of_scope') { box.replaceChildren(); return card('', 'info', ...T.outOfScope); }
 
-    const fig = meta.figure && figure(meta.figure); if (fig) box.append(fig);
+    const fig = meta.figure && figure(meta.figure, this.#lang); if (fig) box.append(fig);
     const steps = (Array.isArray(meta.guide) ? meta.guide : []).filter(s => s && Object.hasOwn(this.#targets, s.target) && typeof s.text === 'string').slice(0, 6);
-    if (steps.length) box.append(h('button', { cls: 'act', type: 'button', onclick: () => this.#startTour(steps) }, icon('point'), 'Chỉ trên màn hình'));
+    if (steps.length) box.append(h('button', { cls: 'act', type: 'button', onclick: () => this.#startTour(steps) }, icon('point'), T.point));
     const src = (Array.isArray(meta.sources) ? meta.sources : []).map(s => s?.title).filter(s => typeof s === 'string').slice(0, 3).join(', ');
-    const copy = h('button', { type: 'button', 'aria-label': 'Sao chép câu trả lời', title: 'Sao chép', onclick: () => this.#copy(copy, box) }, icon('copy'));
+    const copy = h('button', { type: 'button', 'aria-label': T.copyReply, title: T.copy, onclick: () => this.#copy(copy, box) }, icon('copy'));
     const vote = (v, label) => { const b = h('button', { type: 'button', cls: v, 'aria-label': label, title: label, 'aria-pressed': 'false', onclick: () => this.#vote(b, meta.message_id, v) }, icon('up')); return b; };
-    box.append(h('div', { cls: 'foot' }, h('span', { cls: 'src' }, src ? `Nguồn: Hướng dẫn, mục ${src}` : ''), copy, vote('up', 'Hữu ích'), vote('down', 'Chưa hữu ích')));
+    box.append(h('div', { cls: 'foot' }, h('span', { cls: 'src' }, src ? T.source(src) : ''), copy, vote('up', T.up), vote('down', T.down)));
     live.textContent = box.querySelector('.md').innerText;
   }
   #retry(box) {
@@ -344,17 +366,17 @@ export class TxChat extends HTMLElement {
     this.#turns.pop(); box.remove(); this.#els.log.querySelectorAll('.next').forEach(x => x.remove()); this.#els.input.focus({ preventScroll: true }); return this.#run();
   }
   async #copy(btn, box) {
-    const text = box.localName === 'pre' ? box.textContent : box.querySelector('.md').innerText, old = btn.getAttribute('aria-label'); let ok = true;
+    const t = this.#t, text = box.localName === 'pre' ? box.textContent : box.querySelector('.md').innerText, old = btn.getAttribute('aria-label'); let ok = true;
     try { await navigator.clipboard.writeText(text); } catch { ok = false; }
-    btn.replaceChildren(icon(ok ? 'check' : 'copy')); this.#els.live.textContent = ok ? 'Đã sao chép.' : 'Chưa sao chép được. Quý khách vui lòng chọn văn bản để sao chép.';
-    btn.title = ok ? 'Đã sao chép' : 'Chưa sao chép được';
+    btn.replaceChildren(icon(ok ? 'check' : 'copy')); this.#els.live.textContent = ok ? t.copied : t.copyFail;
+    btn.title = ok ? t.copiedTip : t.copyFailTip;
     setTimeout(() => { btn.replaceChildren(icon('copy')); btn.title = old; }, 1800);
   }
   async #vote(btn, messageId, v) {
     const on = btn.getAttribute('aria-pressed') !== 'true', both = [...btn.parentElement.querySelectorAll('[aria-pressed]')], before = both.map(b => b.getAttribute('aria-pressed'));
     both.forEach(b => b.setAttribute('aria-pressed', String(b === btn && on)));
     try { await this.#adapter.feedback({ messageId, value: on ? v : null }); }
-    catch { both.forEach((b, i) => b.setAttribute('aria-pressed', before[i])); this.#els.live.textContent = 'Chưa gửi được đánh giá.'; }
+    catch { both.forEach((b, i) => b.setAttribute('aria-pressed', before[i])); this.#els.live.textContent = this.#t.voteFail; }
   }
   /** Chỗ dừng khi chữ đang chạy: câu hỏi mới nhất nằm sát mép trên, để người dùng đọc câu trả lời từ đầu. */
   #rest() {
@@ -368,7 +390,7 @@ export class TxChat extends HTMLElement {
     if (this.#abort || !this.#turns.length) return;
     const { log, toast, clear, input } = this.#els;
     this.#forgetUndo(); this.#undo = { turns: this.#turns, nodes: [...log.childNodes].filter(n => !n.classList.contains('next')), id: setTimeout(() => this.#forgetUndo(), 6000) };
-    this.#turns = []; log.replaceChildren(); toast.hidden = false; clear.disabled = true; this.#els.live.textContent = 'Đã xóa lịch sử trò chuyện.';
+    this.#turns = []; log.replaceChildren(); toast.hidden = false; clear.disabled = true; this.#els.live.textContent = this.#t.cleared;
     this.#refreshStart(); input.focus({ preventScroll: true });
   }
   #restore() { const u = this.#undo; if (!u) return; this.#turns = u.turns; this.#els.log.replaceChildren(...u.nodes); this.#els.clear.disabled = false; this.#forgetUndo(); this.#refreshStart(); this.#els.input.focus({ preventScroll: true }); }
@@ -384,11 +406,11 @@ export class TxChat extends HTMLElement {
     if (target.screen && target.screen !== this.screen && this.#navigate) { this.#navigate(target.screen); await new Promise(r => setTimeout(r, 50)); }
     if (this.#tour !== t) return;
     t.el = target.el?.() || null;
-    const n = t.steps.length, last = i === n - 1;
-    const next = h('button', { cls: 'go', type: 'button', onclick: () => last ? this.#endTour() : this.#showStep(i + 1) }, last ? 'Xong' : 'Tiếp');
+    const T = this.#t, n = t.steps.length, last = i === n - 1;
+    const next = h('button', { cls: 'go', type: 'button', onclick: () => last ? this.#endTour() : this.#showStep(i + 1) }, last ? T.done : T.next);
     const ring = this.#els.tour.querySelector('.ring') || h('div', { cls: 'ring' });
-    const tip = h('div', { cls: 'tip', role: 'dialog', 'aria-label': 'Chỉ trên màn hình' }, n > 1 ? h('small', {}, `Bước ${i + 1} trên ${n}`) : null,
-      h('p', {}, t.el ? step.text : 'Mục này chưa hiển thị trên màn hình hiện tại.'), h('div', {}, last && n === 1 ? null : h('button', { type: 'button', onclick: () => this.#endTour() }, 'Thoát'), i > 0 ? h('button', { type: 'button', onclick: () => this.#showStep(i - 1) }, 'Quay lại') : null, next));
+    const tip = h('div', { cls: 'tip', role: 'dialog', 'aria-label': T.point }, n > 1 ? h('small', {}, T.stepOf(i + 1, n)) : null,
+      h('p', {}, t.el ? step.text : T.notShown), h('div', {}, last && n === 1 ? null : h('button', { type: 'button', onclick: () => this.#endTour() }, T.exit), i > 0 ? h('button', { type: 'button', onclick: () => this.#showStep(i - 1) }, T.back) : null, next));
     this.#els.tour.replaceChildren(ring, tip); this.#els.tour.hidden = false; this.#els.fab.hidden = true;
     t.el?.scrollIntoView({ block: 'center', inline: 'nearest' }); this.#placeTour(); next.focus({ preventScroll: true });
     t.onScroll ||= () => this.#placeTour(); window.addEventListener('scroll', t.onScroll, { capture: true, passive: true });

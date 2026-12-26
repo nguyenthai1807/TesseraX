@@ -10,6 +10,7 @@ import type {
   VerificationReport,
 } from '../types/cutting';
 import { DICT } from '../i18n/translations';
+import { num, pick, say } from '../i18n/text';
 import { computeBBox, round3, transformVertices } from '../engine/geometry';
 import { soundEngine } from '../services/soundEngine';
 import { IconAlert, IconCheck, IconDownload, IconLock, IconRotate, IconUnlock } from './Icons';
@@ -64,6 +65,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
   onReplaySimulation,
 }) => {
   const t = DICT[lang];
+  const L = pick(lang);
   const pan=useRef<number[]|null>(null);
   const [hand,setHand]=useState(false);
   const [darkBlueprint, setDarkBlueprint] = useState(theme === 'dark');
@@ -291,9 +293,9 @@ export const CadViewer: React.FC<CadViewerProps> = ({
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           <span className="badge badge-navy">
-            x = 0 → {marker.lengthM.toFixed(3)} m ({marker.lengthMm.toFixed(1)} mm)
+            x = 0 → {num(lang, marker.lengthM, 3)} m ({num(lang, marker.lengthMm, 1)} mm)
           </span>
-          <span className="badge badge-pass">{lang==='vi'?'Hiệu suất':'Efficiency'} {marker.efficiencyPct.toFixed(2)}%</span>
+          <span className="badge badge-pass">{lang==='vi'?'Hiệu suất':'Efficiency'} {num(lang, marker.efficiencyPct, 2)}%</span>
         </div>
       </div>
 
@@ -317,7 +319,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
               setIsolatedSetId(null);
             }}
           >
-            {lang === 'vi' ? 'Sơ đồ' : 'Marker'} #{mk.marker_id} · {mk.efficiencyPct.toFixed(1)}%
+            {lang === 'vi' ? 'Sơ đồ' : 'Marker'} #{mk.marker_id} · {num(lang, mk.efficiencyPct, 1)}%
           </button>
         ))}
       </div>
@@ -342,7 +344,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
           </strong>
           <ul style={{ marginLeft: 18, marginTop: 4 }}>
             {markerErrors.slice(0, 5).map((err, i) => (
-              <li key={i}>{err.message}</li>
+              <li key={i}>{say(lang, err.message)}</li>
             ))}
           </ul>
           <button type="button" className="btn btn-sm" onClick={onAskVerification}>
@@ -403,7 +405,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
           }}
         >
           <div>
-            {lang==='vi'?'Đang chọn':'Selection'}: <strong>{selectedPiece.piece_id}</strong> · {lang==='vi'?'Cỡ ':'Size '}<strong>{selectedPiece.size}</strong> · {lang==='vi'?'Bộ ':'Set '}<strong>#{selectedPiece.set_id}</strong> · {lang==='vi'?'Góc ':'Angle '}<strong>{selectedPiece.rotation}°</strong> · {selectedPiece.locked ? (lang==='vi'?'Đã khóa':'Locked') : (lang==='vi'?'Kéo để chỉnh tay':'Drag to move')} · {lang==='vi'?'Vùng X':'Range X'}:[{selectedPiece.bbox.minX.toFixed(1)}..{selectedPiece.bbox.maxX.toFixed(1)}] Y:[{selectedPiece.bbox.minY.toFixed(1)}..{selectedPiece.bbox.maxY.toFixed(1)}] mm
+            {lang==='vi'?'Đang chọn':'Selection'}: <strong>{selectedPiece.piece_id}</strong> · {lang==='vi'?'Cỡ ':'Size '}<strong>{selectedPiece.size}</strong> · {lang==='vi'?'Bộ ':'Set '}<strong>#{selectedPiece.set_id}</strong> · {lang==='vi'?'Góc ':'Angle '}<strong>{selectedPiece.rotation}°</strong> · {selectedPiece.locked ? (lang==='vi'?'Đã khóa':'Locked') : (lang==='vi'?'Kéo để chỉnh tay':'Drag to move')} · {lang==='vi'?'Vùng X':'Range X'}:[{num(lang, selectedPiece.bbox.minX, 1)}..{num(lang, selectedPiece.bbox.maxX, 1)}] Y:[{num(lang, selectedPiece.bbox.minY, 1)}..{num(lang, selectedPiece.bbox.maxY, 1)}] mm
           </div>
           <button
             type="button"
@@ -479,7 +481,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
                 textAnchor="middle"
                 fontFamily="Roboto, sans-serif"
               >
-                {(x / 1000).toFixed(stepX < 500 ? 2 : 1)} m
+                {num(lang, x / 1000, stepX < 500 ? 2 : 1)} m
               </text>
             </g>
           ))}
@@ -513,7 +515,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
             fill="#ad0303"
             fontWeight="700"
           >
-            L = {marker.lengthM.toFixed(3)} m
+            L = {num(lang, marker.lengthM, 3)} m
           </text>
 
           {/* Max cutting table limit line if set */}
@@ -536,7 +538,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
                 textAnchor="end"
                 fontWeight="700"
               >
-                Bàn cắt max: {(constraints.maxMarkerLengthMm / 1000).toFixed(2)}m
+                {L('Bàn cắt tối đa', 'Max table')}: {num(lang, constraints.maxMarkerLengthMm / 1000, 2)} m
               </text>
             </g>
           )}
@@ -614,7 +616,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
       {zoom > 1.35 && (
         <div className="cad-minimap" aria-hidden="true">
           <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--navy)', marginBottom: 3 }}>
-            Minimap · {Math.round(zoom * 100)}%
+            {L('Thu nhỏ toàn sơ đồ', 'Minimap')} · {Math.round(zoom * 100)}%
           </div>
           <svg viewBox={`0 0 ${Math.max(400, marker.lengthMm + 60)} ${W}`} style={{ width: '100%', height: 42, display: 'block', background: darkBlueprint ? '#0d2240' : '#fff', borderRadius: 6 }}>
             {placements.map((pl) => (
@@ -631,17 +633,17 @@ export const CadViewer: React.FC<CadViewerProps> = ({
       )}
 
       {/* Figma-style Floating Liquid Glass Pill Dock */}
-      <div className="cad-floating-dock" role="toolbar" aria-label="CAD Controls">
+      <div className="cad-floating-dock" role="toolbar" aria-label={L('Công cụ CAD', 'CAD controls')}>
         <button className={'btn btn-sm ' + (hand ? 'btn-navy' : '')} aria-pressed={hand} onClick={() => setHand(!hand)}>
-          ✥ {hand ? 'Pan' : 'Chọn/Kéo'}
+          ✥ {hand ? L('Di chuyển', 'Pan') : L('Chọn/Kéo', 'Select/Drag')}
         </button>
-        <button aria-label="Zoom out" type="button" className="btn btn-sm" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.25).toFixed(2)))}>
+        <button aria-label={L('Thu nhỏ', 'Zoom out')} type="button" className="btn btn-sm" onClick={() => setZoom((z) => Math.max(0.4, +(z - 0.25).toFixed(2)))}>
           −
         </button>
         <button type="button" className="btn btn-sm" onClick={() => setZoom(1)}>
           {Math.round(zoom * 100)}%
         </button>
-        <button type="button" className="btn btn-sm" aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(12, +(z + 0.25).toFixed(2)))}>
+        <button type="button" className="btn btn-sm" aria-label={L('Phóng to', 'Zoom in')} onClick={() => setZoom((z) => Math.min(12, +(z + 0.25).toFixed(2)))}>
           +
         </button>
         <span className="cad-dock-sep" aria-hidden="true" />
@@ -649,18 +651,18 @@ export const CadViewer: React.FC<CadViewerProps> = ({
           type="button"
           className={'btn btn-sm ' + (darkBlueprint ? 'btn-navy' : '')}
           onClick={() => setDarkBlueprint((d) => !d)}
-          title="Chuyển nền bàn cắt Sáng / Blueprint Tối"
+          title={L('Chuyển nền bàn cắt sáng / tối', 'Switch the table background: light / dark blueprint')}
         >
-          {darkBlueprint ? '☀ Sáng' : '◐ Blueprint'}
+          {darkBlueprint ? L('☀ Nền sáng', '☀ Light') : L('◐ Nền tối', '◐ Blueprint')}
         </button>
         <button
           type="button"
           className="btn btn-sm"
           disabled={undoStack.length === 0 || busy}
           onClick={handleUndo}
-          title="Hoàn tác thao tác kéo gần nhất (Ctrl+Z)"
+          title={L('Hoàn tác thao tác kéo gần nhất (Ctrl+Z)', 'Undo the last drag (Ctrl+Z)')}
         >
-          ↶ Undo{undoStack.length > 0 ? ` (${undoStack.length})` : ''}
+          ↶ {L('Hoàn tác', 'Undo')}{undoStack.length > 0 ? ` (${undoStack.length})` : ''}
         </button>
         <span className="cad-dock-sep" aria-hidden="true" />
         <button type="button" className="btn btn-sm" disabled={!selectedPiece || busy} onClick={toggleLock}>
@@ -671,7 +673,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
           type="button"
           className="btn btn-sm"
           disabled={!canRotate}
-          title={setHasLock ? (lang === 'vi' ? 'Bộ này có chi tiết đang khóa. Mở khóa để xoay cả bộ.' : 'Unlock piece to rotate set.') : undefined}
+          title={setHasLock ? (lang === 'vi' ? 'Bộ này có chi tiết đang khóa. Mở khóa để xoay cả bộ.' : 'This set has a locked piece. Unlock it to rotate the set.') : undefined}
           onClick={toggleRotateSelected}
         >
           <IconRotate size={14} />

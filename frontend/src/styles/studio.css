@@ -1670,3 +1670,9 @@ progress + progress::-webkit-progress-value {
 [data-theme="dark"] .hero-lead {
   color: #cbd5e1;
 }
+
+.upload-error-help{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px;padding:8px 10px;border:1px solid #f5c2c0;border-radius:10px;background:var(--fail-soft);color:var(--fail);font-size:var(--fs-small)}
+.cad-extra-stats{background:var(--card-solid);padding:8px 16px;border-top:1px solid var(--line)}
+.cad-extra-stats summary{margin:0;font-size:var(--fs-small)}
+.cad-extra-stats .badge{display:inline-flex;margin:8px 6px 0 0}
+.impact-assumptions{margin:16px 0 0;color:var(--ink-2);font-size:var(--fs-small);line-height:1.5}

@@ -2,28 +2,29 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { DirectionMode, InputDataset, Lang, PlanConstraints, RotationDeg } from '../types/cutting';
 import type { QualifyingRecord } from '../services/apiClient';
 import { DICT } from '../i18n/translations';
+import { pick, say, type LocalText } from '../i18n/text';
 import { IconUpload } from './Icons';
 
 export interface SampleItem {
   id: string;
   label: string;
   file: string;
-  meta: string;
+  meta: LocalText;
   v6EffPct?: number;
 }
 
 export const OFFICIAL_SAMPLES: SampleItem[] = [
-  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: 'W=1500 · 965 sp', v6EffPct: 84.31 },
-  { id: '228', label: '228.json', file: '/samples/228.json', meta: 'W=1500 · 810 sp', v6EffPct: 81.56 },
-  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: 'W=1390 · 860 sp', v6EffPct: 80.23 },
-  { id: 'dev3-105-pcs', label: 'dev3-105-pcs.json', file: '/samples/dev3-105-pcs.json', meta: 'W=1500 · 105 sp (M)', v6EffPct: 95.15 },
-  { id: '282626', label: '282626.json', file: '/samples/282626.json', meta: 'W=1500 · V6.0', v6EffPct: 88.20 },
-  { id: 'Z80252', label: 'Z80252.json', file: '/samples/Z80252.json', meta: 'W=1500 · V6.0', v6EffPct: 87.85 },
-  { id: '44720', label: '44720.json', file: '/samples/44720.json', meta: 'W=1500 · V6.0', v6EffPct: 86.59 },
-  { id: 'IN51', label: 'IN51.json', file: '/samples/IN51.json', meta: 'W=1500 · V6.0', v6EffPct: 85.65 },
-  { id: '232161', label: '232161.json', file: '/samples/232161.json', meta: 'W=1500 · V6.0', v6EffPct: 84.98 },
-  { id: '54304', label: '54304.json', file: '/samples/54304.json', meta: 'W=1500 · V6.0', v6EffPct: 84.78 },
-  { id: 'V3207-BLUE', label: 'V3207-BLUE.json', file: '/samples/V3207-BLUE.json', meta: 'W=1500 · V6.0', v6EffPct: 80.72 },
+  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: { vi: 'W=1500 · 965 sp', en: 'W=1500 · 965 pcs' }, v6EffPct: 84.31 },
+  { id: '228', label: '228.json', file: '/samples/228.json', meta: { vi: 'W=1500 · 810 sp', en: 'W=1500 · 810 pcs' }, v6EffPct: 81.56 },
+  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: { vi: 'W=1390 · 860 sp', en: 'W=1390 · 860 pcs' }, v6EffPct: 80.23 },
+  { id: 'dev3-105-pcs', label: 'dev3-105-pcs.json', file: '/samples/dev3-105-pcs.json', meta: { vi: 'W=1500 · 105 sp (M)', en: 'W=1500 · 105 pcs (M)' }, v6EffPct: 95.15 },
+  { id: '282626', label: '282626.json', file: '/samples/282626.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 88.20 },
+  { id: 'Z80252', label: 'Z80252.json', file: '/samples/Z80252.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 87.85 },
+  { id: '44720', label: '44720.json', file: '/samples/44720.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 86.59 },
+  { id: 'IN51', label: 'IN51.json', file: '/samples/IN51.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 85.65 },
+  { id: '232161', label: '232161.json', file: '/samples/232161.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 84.98 },
+  { id: '54304', label: '54304.json', file: '/samples/54304.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 84.78 },
+  { id: 'V3207-BLUE', label: 'V3207-BLUE.json', file: '/samples/V3207-BLUE.json', meta: { vi: 'W=1500 · BE v6.0', en: 'W=1500 · BE v6.0' }, v6EffPct: 80.72 },
 ];
 
 interface OrderInputPanelProps {
@@ -64,6 +65,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
   onReplaySimulation,
 }) => {
   const t = DICT[lang];
+  const L = pick(lang);
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -224,7 +226,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
                   type="button"
                   className={`sample-chip ${datasetName === s.label ? 'active' : ''}`}
                   onClick={() => onLoadSample(s)}
-                  title={`${s.label} · ${s.meta}${s.v6EffPct ? ` · BE v6.0: ${s.v6EffPct}%` : ''}`}
+                  title={`${s.label} · ${say(lang, s.meta)}${s.v6EffPct ? ` · BE v6.0: ${s.v6EffPct}%` : ''}`}
                 >
                   <span>{s.id}</span>
                   {s.v6EffPct && <span className="sample-chip-eff">{s.v6EffPct.toFixed(1)}%</span>}
@@ -322,7 +324,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               <input
                 type="number"
                 min={1}
-                placeholder="Auto"
+                placeholder={L('Tự động', 'Auto')}
                 className="field-input"
                 value={constraints.maxLayers ?? ''}
                 onChange={(e) =>
@@ -339,7 +341,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               <input
                 type="number"
                 min={1}
-                placeholder="Auto"
+                placeholder={L('Tự động', 'Auto')}
                 className="field-input"
                 value={constraints.maxSetsPerMarker ?? ''}
                 onChange={(e) =>
@@ -360,7 +362,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
                 type="number"
                 min={500}
                 step={100}
-                placeholder="Auto"
+                placeholder={L('Tự động', 'Auto')}
                 className="field-input"
                 value={constraints.maxMarkerLengthMm ?? ''}
                 onChange={(e) =>

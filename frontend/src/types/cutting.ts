@@ -1,3 +1,5 @@
+import type { LocalText } from '../i18n/text';
+
 export type SizeKey = 'S' | 'M' | 'L' | 'XL' | string;
 
 export type DirectionMode = 'one_way_all' | 'one_way_per_set' | 'free_180';
@@ -95,7 +97,7 @@ export interface VerificationIssue {
   severity: 'error' | 'warning';
   code: string;
   marker_id?: number;
-  message: string;
+  message: LocalText | string;
 }
 
 export interface VerificationReport {
@@ -103,7 +105,7 @@ export interface VerificationReport {
   errors: VerificationIssue[];
   warnings: VerificationIssue[];
   orderCounts: Record<string, { expected: number; actual: number }>;
-  missingSetDetails: string[];
+  missingSetDetails: LocalText[];
   overlapPairs: number;
   outOfBoundsCount: number;
   mirrorOrShapeErrors: number;
@@ -113,9 +115,9 @@ export interface VerificationReport {
 
 export interface CuttingPlanOption {
   id: string;
-  name: string;
+  name: LocalText | string;
   strategyLabel: string;
-  description: string;
+  description: LocalText | string;
   isBest: boolean;
   proposedConstraints: ProposedConstraints;
   markers: MarkerSummary[];

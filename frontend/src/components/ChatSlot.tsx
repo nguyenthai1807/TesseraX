@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { ActiveTab, DirectionMode, Lang, VerificationReport } from '../types/cutting';
 import { DICT } from '../i18n/translations';
+import { pick, type LocalText } from '../i18n/text';
 import { DenimBotOrbAvatar } from './BrandLogo';
 // FE-2 official Web Component (<tx-chat>)
 import { createMockAdapter, type Mode, type Screen, type TxChat } from '../chatbot/index.js';
@@ -13,7 +14,7 @@ interface ChatSlotProps {
   directionMode: DirectionMode;
   verification: VerificationReport | null;
   hasResults: boolean;
-  uploadError?: string | null;
+  uploadError?: LocalText | string | null;
   helpRequest?: { id: number; code?: 'BAD_FILE' | 'MISSING_PIECE' | 'OVERLAP' | 'OUT_OF_FABRIC'; question?: string } | null;
   onNavigate?: (tab: ActiveTab) => void;
 }
@@ -207,6 +208,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
   onNavigate,
 }) => {
   const t = DICT[lang];
+  const L = pick(lang);
   const [open, setOpen] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
   const [welcomeDismissed, setWelcomeDismissed] = useState(false);
@@ -239,6 +241,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
     if (!host) return;
 
     const el = document.createElement('tx-chat') as TxChat;
+    el.lang = lang;
     el.screen = mapTabToScreen(activeTab, hasResults);
 
     const baseAdapter = createMockAdapter();
@@ -306,6 +309,11 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // The chat keeps one conversation per language
+  useEffect(() => {
+    if (chatElRef.current) chatElRef.current.lang = lang;
+  }, [lang]);
 
   // Sync current screen, direction mode & live error codes into FE-2 <tx-chat>
   useEffect(() => {
@@ -499,7 +507,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
         onClick={toggleChat}
         role="button"
         tabIndex={0}
-        aria-label="Trợ lý Tessy"
+        aria-label={L('Trợ lý Tessy', 'Tessy assistant')}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') toggleChat();
         }}
@@ -513,12 +521,12 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
       </div>
 
       {showWelcome && !open && (
-        <div className="mascot-welcome-floating" role="dialog" aria-label="Lời chào từ Tessy">
+        <div className="mascot-welcome-floating" role="dialog" aria-label={L('Lời chào từ Tessy', 'Welcome from Tessy')}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span className="live-pulse-dot" style={{ background: '#3b6998' }} />
               <strong style={{ fontSize: 'var(--fs-ui)', color: 'var(--navy)', fontFamily: 'var(--display)' }}>
-                Tessy · Trợ lý TesseraX
+                {L('Tessy · Trợ lý TesseraX', 'Tessy · TesseraX assistant')}
               </strong>
             </div>
             <button
@@ -529,7 +537,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
                 setWelcomeDismissed(true);
                 setPose('walking');
               }}
-              aria-label="Ẩn lời chào"
+              aria-label={L('Ẩn lời chào', 'Hide welcome message')}
             >
               ×
             </button>
@@ -545,10 +553,10 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
                 onNavigate?.('plan');
               }}
             >
-              Lập kế hoạch cắt
+              {L('Lập kế hoạch cắt', 'Create a cutting plan')}
             </button>
             <button type="button" className="btn btn-sm" onClick={toggleChat}>
-              Trò chuyện với Tessy
+              {L('Trò chuyện với Tessy', 'Chat with Tessy')}
             </button>
           </div>
         </div>
@@ -560,8 +568,8 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
           className="chat-orb-fab"
           onClick={toggleChat}
           aria-expanded={open}
-          aria-label="Mở trợ lý Tessy"
-          title="Trò chuyện cùng Tessy"
+          aria-label={L('Mở trợ lý Tessy', 'Open Tessy assistant')}
+          title={L('Trò chuyện cùng Tessy', 'Chat with Tessy')}
         >
           <DenimBotOrbAvatar size={62} />
         </button>
