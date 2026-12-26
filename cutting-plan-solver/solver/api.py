@@ -178,7 +178,11 @@ class Core:
             self.p.wait(10)
         except Exception:
             self.p.kill()
-        self.p.stdin.close(), self.p.stdout.close(), self.log.close()
+        for f in (self.p.stdin, self.p.stdout, self.log):
+            try:
+                f.close()
+            except OSError:
+                pass  # the core is already gone; its own error is the one worth reporting
 
     def _send(self, *lines):
         self.p.stdin.write("\n".join(lines) + "\n")

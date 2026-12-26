@@ -4,9 +4,8 @@ Lõi C++20 kiểu Sparrow, lập kế hoạch bằng OR-Tools, validator độc 
 
 | Thư mục | Trạng thái |
 |---|---|
-| `solver/` | **Bản dùng được** (Giai đoạn 2): 42/42 ca stress, 15/15 test API. Web app gọi `solver/api.py` |
-| `phase3_wip/a_operators/` | Đang thử: Ruin & Recreate, hoán đổi khác cỡ, ép dải dài. Chưa chạy lại đủ 42 ca |
-| `phase3_wip/b_islands/` | Đang thử: mô hình đảo, đuổi theo, Set-Flip. Đã chạy thử nhanh 7 cấu hình ở cả 3 chế độ xoay, chưa có số đo ablation |
+| `solver/` | **BẢN CHỐT** (27/12, 02:58): Giai đoạn 2 kèm bản vá đóng tiến trình; 42/42 ca stress, 15/15 test API. Web app gọi `solver/api.py` |
+| `phase3_wip/` | Các thử nghiệm Giai đoạn 3 (toán tử, mô hình đảo, Major-First). **Không biến thể nào tăng rõ hơn sai số đo, nên không gộp** |
 | `scripts/`, `data_stress/` | bộ test, benchmark, ablation |
 | `BAO_CAO_GIAI_DOAN_1.md`, `BAO_CAO_GIAI_DOAN_2.md`, `DATASET_AUDIT_REPORT.md` | báo cáo |
 
