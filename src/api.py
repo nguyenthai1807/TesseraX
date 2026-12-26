@@ -1,8 +1,13 @@
 import csv
 import importlib.util
 import json
+import logging
 import os
 import sys
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -25,6 +30,9 @@ CPS_SOLVER_DIR = ROOT_DIR / "cutting-plan-solver" / "solver"
 CPS_NEST_BIN = CPS_SOLVER_DIR / "core" / ("nest.exe" if os.name == "nt" else "nest")
 
 
+log = logging.getLogger("tesserax.api")
+
+
 def _load_cps_api():
     api_file = CPS_SOLVER_DIR / "api.py"
     if not api_file.is_file():
@@ -38,11 +46,14 @@ def _load_cps_api():
             spec.loader.exec_module(mod)
             return mod
     except Exception:
+        log.exception("cutting-plan-solver could not be loaded")
         return None
     return None
 
 
 _CPS_API = _load_cps_api()
+if _CPS_API is None or not CPS_NEST_BIN.is_file():
+    log.warning("cutting-plan-solver is NOT active (build %s); requests fall back to the old solver", CPS_NEST_BIN)
 
 
 def _map_mode_to_cps(rotation_mode: str) -> str:
@@ -53,6 +64,44 @@ def _map_mode_to_cps(rotation_mode: str) -> str:
         return "per_set_one_way"
     return "free_180"
 
+
+def _angle_locks(piece_rotations, dataset: Dict[str, Any], mode: str) -> List[Dict[str, Any]]:
+    """{"S:R1": 0, "R1": 180} -> solver angle locks. Only free_180 has per-piece angles."""
+    if not piece_rotations or mode != "free_180":
+        return []
+    sizes = {str(p.get("size")) for p in dataset.get("pieces", [])}
+    out = []
+    for key, deg in piece_rotations.items():
+        size, _, pid = str(key).partition(":")
+        pid = pid.lstrip(":")
+        out.append({"piece_id": pid, "size": size, "angle": deg} if pid and size in sizes else {"piece_id": key, "angle": deg})
+    return out
+
+
+def _metrics(plan: Dict[str, Any]) -> Dict[str, Any]:
+    k, gap = plan.get("kpis", {}), plan.get("clearance_mm", {})
+    return {
+        "num_markers": k.get("n_markers", 0), "num_spreads": k.get("n_spreads", 0),
+        "marker_lengths_m": k.get("marker_lengths_m", []), "marker_efficiencies_pct": k.get("marker_utils", []),
+        "overall_efficiency_pct": k.get("util", 0.0), "total_fabric_m": k.get("fabric_m", 0.0),
+        "theoretical_100pct_fabric_m": k.get("ideal_m", 0.0), "avg_consumption_m_per_pc": k.get("m_per_unit", 0.0),
+        "size_consumption_m_per_pc": k.get("m_per_unit_by_size", {}), "waste_fabric_m": k.get("waste_m", 0.0),
+        "processing_time_min": k.get("runtime_min", 0.0), "min_gap_mm": gap.get("pieces", 0.0),
+    }
+
+
+def _validation(plan: Dict[str, Any]) -> Dict[str, Any]:
+    return {"valid": bool(plan.get("valid")), "errors": plan.get("errors", [])}
+
+
+def _refusal(res: Dict[str, Any]) -> Dict[str, Any]:
+    """INFEASIBLE / INVALID_INPUT / FAILED: tell the user why instead of trying another solver."""
+    return {"status": res["status"], "engine": CPS_ENGINE, "reasons": res.get("reasons", []), "alerts": res.get("alerts", []),
+            "total_elapsed_sec": res.get("runtime_s", 0.0), "best_plan_index": None, "plans": [], "placements": [],
+            "validation": {"valid": False, "errors": res.get("reasons", [])}}
+
+
+CPS_ENGINE = "TesseraX Cutting-Plan Solver (C++20 Sparrow + OR-Tools)"
 
 app = FastAPI(title="TesseraX Cutting-Plan Solver API", version="2.0.0")
 
@@ -361,53 +410,39 @@ def api_qualifying_set(sid: int):
     }
 
 
-@app.post("/api/plan")
-def api_plan(req: PlanRequest):
-    if _CPS_API is not None and CPS_NEST_BIN.is_file():
+def _cps_ready() -> bool:
+    return _CPS_API is not None and CPS_NEST_BIN.is_file()
+
+
+def _run_plan(req: PlanRequest) -> Dict[str, Any]:
+    if _cps_ready():
         try:
+            mode = _map_mode_to_cps(req.rotation_mode)
             res = _CPS_API.solve_order(
                 req.dataset,
-                mode=_map_mode_to_cps(req.rotation_mode),
+                mode=mode,
                 max_plies=req.constraints.max_plies,
                 max_sets=req.constraints.max_sets_per_marker,
                 max_length=req.constraints.max_table_length,
-                angle_locks=req.piece_rotations,
-                seconds=max(8.0, min(float(req.time_limit_sec or 25.0), 45.0)),
+                angle_locks=_angle_locks(req.piece_rotations, req.dataset, mode),
+                seconds=max(8.0, min(float(req.time_limit_sec or 45.0), 300.0)),
             )
-            if res.get("status") == "OK" and res.get("plans"):
-                adapted_plans = []
-                for i, p in enumerate(res["plans"]):
-                    kpis = p.get("kpis", {})
-                    clearance = p.get("clearance_mm", {})
-                    adapted_plans.append({
-                        "plan_id": f"cps_plan_{i + 1}",
-                        "strategy_name": p.get("name", f"Plan {i + 1}"),
-                        "valid": bool(p.get("valid", False)),
-                        "errors": p.get("errors", []),
-                        "kpis": kpis,
-                        "proposed": p.get("proposed", {}),
-                        "metrics": {
-                            "overall_efficiency_pct": kpis.get("util", 0.0),
-                            "total_fabric_m": kpis.get("fabric_m", 0.0),
-                            "theoretical_100pct_fabric_m": kpis.get("ideal_m", 0.0),
-                            "waste_fabric_m": kpis.get("waste_m", 0.0),
-                            "num_markers": kpis.get("n_markers", 0),
-                            "num_spreads": kpis.get("n_spreads", 0),
-                            "min_gap_mm": clearance.get("pieces", 0.0),
-                        },
-                        "result_json": p.get("result"),
-                    })
-                return {
-                    "status": res["status"],
-                    "engine": "TesseraX Cutting-Plan Solver (C++20 Sparrow + OR-Tools)",
-                    "total_elapsed_sec": res.get("runtime_s", 0.0),
-                    "best_plan_index": 0,
-                    "reasons": res.get("reasons", []),
-                    "alerts": res.get("alerts", []),
-                    "plans": adapted_plans,
-                }
+            if res["status"] != "OK":
+                return _refusal(res)
+            plans = [{
+                "plan_id": f"cps_plan_{i + 1}", "strategy_name": p.get("name", f"Plan {i + 1}"),
+                "valid": bool(p.get("valid")), "errors": p.get("errors", []), "kpis": p.get("kpis", {}), "proposed": p.get("proposed", {}),
+                "metrics": _metrics(p), "validation": _validation(p), "result_json": p.get("result"),
+            } for i, p in enumerate(res["plans"]) if p.get("valid")]
+            best = res["plans"][0].get("proposed", {})
+            return {
+                "status": "OK", "engine": CPS_ENGINE, "total_elapsed_sec": res.get("runtime_s", 0.0), "best_plan_index": 0,
+                "proposed_constraints": {"max_plies": best.get("max_plies_per_spread"), "max_sets_per_marker": best.get("max_sets_per_marker"),
+                                         "max_table_length": best.get("max_table_length_mm")},
+                "reasons": res.get("reasons", []), "alerts": res.get("alerts", []), "plans": plans,
+            }
         except Exception:
-            pass
+            log.exception("cutting-plan-solver failed on /api/plan, using the old solver")
     return solve_cutting_plan(
         dataset=req.dataset,
         rotation_mode=req.rotation_mode,
@@ -421,31 +456,81 @@ def api_plan(req: PlanRequest):
     )
 
 
+@app.post("/api/plan")
+def api_plan(req: PlanRequest):
+    return _run_plan(req)
+
+
+# Deep optimisation takes minutes: browsers and proxies drop such requests, so it runs as a job that is polled.
+_JOBS: Dict[str, Dict[str, Any]] = {}
+_JOBS_LOCK = threading.Lock()
+_JOB_POOL = ThreadPoolExecutor(max_workers=1)  # one solve at a time keeps every core on it
+JOB_TTL_SEC = 3600
+
+
+@app.post("/api/plan/jobs", status_code=202)
+def api_plan_job(req: PlanRequest):
+    job_id = uuid.uuid4().hex
+    now = time.time()
+    with _JOBS_LOCK:
+        for k in [k for k, j in _JOBS.items() if j.get("finished") and now - j["finished"] > JOB_TTL_SEC]:
+            del _JOBS[k]
+        if sum(j["status"] in ("queued", "running") for j in _JOBS.values()) >= 5:
+            raise HTTPException(status_code=429, detail="Too many jobs waiting")
+        job = _JOBS[job_id] = {"status": "queued", "created": now, "limit_sec": max(8.0, min(float(req.time_limit_sec or 300.0), 300.0))}
+
+    def work():
+        job.update(status="running", started=time.time())
+        try:
+            job["result"] = _run_plan(req)
+            job["status"] = "done"
+        except Exception as e:
+            log.exception("job %s failed", job_id)
+            job.update(status="error", error=type(e).__name__)
+        job["finished"] = time.time()
+    _JOB_POOL.submit(work)
+    return {"job_id": job_id, "status": "queued", "limit_sec": job["limit_sec"]}
+
+
+@app.get("/api/plan/jobs/{job_id}")
+def api_plan_job_status(job_id: str):
+    job = _JOBS.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+    end = job.get("finished") or time.time()
+    out = {"job_id": job_id, "status": job["status"], "limit_sec": job["limit_sec"], "elapsed_sec": round(end - job["started"], 1) if "started" in job else 0.0}
+    if job["status"] == "done":
+        out["result"] = job["result"]
+    if job["status"] == "error":
+        out["error"] = job["error"]
+    return out
+
+
 @app.post("/api/nest-marker")
 def api_nest_marker(req: NestMarkerRequest):
-    if _CPS_API is not None and CPS_NEST_BIN.is_file():
+    if _cps_ready():
         try:
+            mode = _map_mode_to_cps(req.rotation_mode)
             res = _CPS_API.solve_fixed_ratio(
                 req.dataset,
-                ratio=req.ratio,
-                mode=_map_mode_to_cps(req.rotation_mode),
+                ratio={z: n for z, n in req.ratio.items() if n} if req.ratio else None,
+                mode=mode,
                 max_length=req.max_table_length,
-                angle_locks=req.piece_rotations,
-                seconds=max(6.0, min(float(req.time_limit_sec or 20.0), 30.0)),
+                angle_locks=_angle_locks(req.piece_rotations, req.dataset, mode),
+                seconds=max(6.0, min(float(req.time_limit_sec or 20.0), 300.0)),
             )
-            if res.get("status") == "OK" and res.get("plans"):
-                best = res["plans"][0]
-                return {
-                    "status": "OK",
-                    "engine": "TesseraX Cutting-Plan Solver",
-                    "runtime_s": res.get("runtime_s", 0.0),
-                    "kpis": best.get("kpis", {}),
-                    "placements": best.get("result", {}).get("placements", []),
-                    "result_json": best.get("result"),
-                    "plans": res["plans"],
-                }
+            if res["status"] != "OK":
+                return _refusal(res)
+            best = res["plans"][0]
+            m = best["markers"][0]
+            return {
+                "status": "OK", "engine": CPS_ENGINE, "runtime_s": res.get("runtime_s", 0.0), "ratio_used": m["ratio"],
+                "length_mm": round(m["length_m"] * 1000, 3), "length_m": m["length_m"], "efficiency_pct": m["util"],
+                "kpis": best["kpis"], "placements": best["result"]["placements"], "result_json": best["result"],
+                "validation": _validation(best), "alerts": res.get("alerts", []), "plans": res["plans"],
+            }
         except Exception:
-            pass
+            log.exception("cutting-plan-solver failed on /api/nest-marker, using the old solver")
     return nest_single_marker(
         dataset=req.dataset,
         ratio=req.ratio,
@@ -459,8 +544,9 @@ def api_nest_marker(req: NestMarkerRequest):
 
 @app.post("/api/renest-locked")
 def api_renest_locked(req: RenestLockedRequest):
-    if _CPS_API is not None and CPS_NEST_BIN.is_file() and req.locked_placements:
+    if _cps_ready() and req.locked_placements:
         try:
+            mode = _map_mode_to_cps(req.rotation_mode)
             # Build seed marker placements so cps_api.repack knows every set_id/size in the ratio
             seed_placements: List[Dict[str, Any]] = []
             locked_by_set: Dict[int, str] = {}
@@ -502,21 +588,21 @@ def api_renest_locked(req: RenestLockedRequest):
                 seed_result,
                 marker_id=1,
                 locked=req.locked_placements,
-                mode=_map_mode_to_cps(req.rotation_mode),
+                mode=mode,
                 max_length=req.max_table_length,
-                angle_locks=req.piece_rotations,
-                seconds=max(6.0, min(float(req.time_limit_sec or 15.0), 25.0)),
+                angle_locks=_angle_locks(req.piece_rotations, req.dataset, mode),
+                seconds=max(6.0, min(float(req.time_limit_sec or 15.0), 300.0)),
             )
-            if res.get("status") == "OK" and res.get("plans"):
-                best = res["plans"][0]
-                return {
-                    "status": "OK",
-                    "engine": "TesseraX Cutting-Plan Solver",
-                    "placements": best.get("result", {}).get("placements", []),
-                    "kpis": best.get("kpis", {}),
-                }
+            if res["status"] != "OK":
+                return _refusal(res)
+            best = res["plans"][0]
+            m = best["markers"][0]
+            return {
+                "status": "OK", "engine": CPS_ENGINE, "length_mm": round(m["length_m"] * 1000, 3), "efficiency_pct": m["util"],
+                "placements": best["result"]["placements"], "kpis": best["kpis"], "validation": _validation(best),
+            }
         except Exception:
-            pass
+            log.exception("cutting-plan-solver failed on /api/renest-locked, using the old solver")
     return renest_locked_marker(
         dataset=req.dataset,
         ratio=req.ratio,
@@ -533,14 +619,15 @@ def api_renest_locked(req: RenestLockedRequest):
 def api_validate(req: ValidateRequest):
     if _CPS_API is not None:
         try:
+            mode = _map_mode_to_cps(req.rotation_mode)
             res = _CPS_API.check(
                 req.dataset,
                 req.result_json,
-                mode=_map_mode_to_cps(req.rotation_mode),
+                mode=mode,
                 max_plies=req.constraints.max_plies,
                 max_sets=req.constraints.max_sets_per_marker,
                 max_length=req.constraints.max_table_length,
-                angle_locks=req.piece_rotations,
+                angle_locks=_angle_locks(req.piece_rotations, req.dataset, mode),
             )
             plan0 = res["plans"][0] if res.get("plans") else None
             return {
@@ -548,10 +635,12 @@ def api_validate(req: ValidateRequest):
                 "status": res.get("status"),
                 "errors": (plan0.get("errors", []) if plan0 else []) + res.get("reasons", []),
                 "alerts": res.get("alerts", []),
+                "missing_pieces": [a for a in res.get("alerts", []) if "missing" in a],
+                "metrics": _metrics(plan0) if plan0 else {},
                 "kpis": plan0.get("kpis", {}) if plan0 else {},
             }
         except Exception:
-            pass
+            log.exception("cutting-plan-solver failed on /api/validate, using the old checker")
     return validate_solution(
         dataset=req.dataset,
         result_json=req.result_json,
