@@ -1,4 +1,5 @@
 """Minimal native Windows Desktop wrapper for TesseraX (Edge WebView2 + embedded static server)."""
+import ctypes
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import mimetypes
@@ -21,6 +22,17 @@ def resolve_dist_dir() -> Path:
     if not dist.is_dir():
         raise FileNotFoundError(f"Bundled frontend not found at {dist}")
     return dist
+
+
+def resolve_icon_path() -> str | None:
+    candidates = [
+        Path(getattr(sys, "_MEIPASS", "")) / "tesserax.ico",
+        Path(__file__).resolve().parent / "tesserax.ico",
+    ]
+    for path in candidates:
+        if path.is_file():
+            return str(path)
+    return None
 
 
 class QuietStaticHandler(SimpleHTTPRequestHandler):
@@ -56,6 +68,13 @@ def main() -> int:
 
     import webview
 
+    if sys.platform == "win32":
+        try:
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("TesseraX.Desktop.2.0")
+        except Exception:
+            pass
+
+    icon_path = resolve_icon_path()
     try:
         webview.create_window(
             "TesseraX Desktop",
@@ -64,7 +83,7 @@ def main() -> int:
             height=860,
             min_size=(960, 640),
         )
-        webview.start(gui="edgechromium")
+        webview.start(gui="edgechromium", icon=icon_path)
     finally:
         server.shutdown()
     return 0
