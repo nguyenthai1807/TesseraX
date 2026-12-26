@@ -79,11 +79,14 @@ export function packMarker(
 
   // Build locked lookup by uid
   const lockedByKey = new Map<string, UIPlacement[]>();
+  // A set that already has a locked piece must keep that piece's direction
+  const lockedSetRot = new Map<number, RotationDeg>();
   for (const lp of lockedPlacements) {
     const k = `${lp.set_id}::${lp.size}::${lp.piece_id}`;
     const arr = lockedByKey.get(k) ?? [];
     arr.push(lp);
     lockedByKey.set(k, arr);
+    lockedSetRot.set(lp.set_id, lp.rotation);
   }
 
   const placed: UIPlacement[] = [];
@@ -95,7 +98,9 @@ export function packMarker(
     const defs = piecesBySize.get(sz) ?? [];
     for (let s = 0; s < count; s++) {
       const setRot: RotationDeg =
-        constraints.directionMode === 'one_way_per_set' && setId % 2 === 0 ? 180 : 0;
+        constraints.directionMode === 'one_way_per_set'
+          ? lockedSetRot.get(setId) ?? (setId % 2 === 0 ? 180 : 0)
+          : 0;
       for (const def of defs) {
         const b = computeBBox(def.vertices);
         const area = polygonArea(def.vertices);
@@ -104,7 +109,13 @@ export function packMarker(
           const lockList = lockedByKey.get(lockKey);
           if (lockList && lockList.length > 0) {
             const lp = lockList.shift()!;
-            placed.push({ ...lp, marker_id: markerId, locked: true });
+            // Re-number the uid so a locked copy never shares one with a re-packed copy of the same piece
+            placed.push({
+              ...lp,
+              uid: `m${markerId}_s${setId}_${sz}_${def.id}_${q}`,
+              marker_id: markerId,
+              locked: true,
+            });
           } else {
             tasks.push({
               set_id: setId,
@@ -138,6 +149,21 @@ export function packMarker(
 
   // Small safety nudge so floating point stays strictly valid under 0.01 mm checker
   const SAFE_EPS = 0.002;
+
+  // Neighbouring candidates usually hit the same piece, so test the last hit first
+  let lastHit = 0;
+  const collidesAt = (verts: [number, number][], bbox: UIPlacement['bbox']): boolean => {
+    const hits = (i: number) =>
+      polygonsOverlap(verts, bbox, placed[i].vertices, placed[i].bbox, TOL_MM - SAFE_EPS);
+    if (lastHit < placed.length && hits(lastHit)) return true;
+    for (let i = 0; i < placed.length; i++) {
+      if (i !== lastHit && hits(i)) {
+        lastHit = i;
+        return true;
+      }
+    }
+    return false;
+  };
 
   for (const task of tasks) {
     const pieceKey = `${task.size}::${task.def.id}`;
@@ -181,14 +207,7 @@ export function packMarker(
           const bbox = computeBBox(verts);
           if (bbox.minX < -1e-4 || bbox.minY < -1e-4 || bbox.maxY > W + 1e-4) continue;
 
-          let collides = false;
-          for (let i = 0; i < placed.length; i++) {
-            if (polygonsOverlap(verts, bbox, placed[i].vertices, placed[i].bbox, TOL_MM - SAFE_EPS)) {
-              collides = true;
-              break;
-            }
-          }
-          if (!collides) {
+          if (!collidesAt(verts, bbox)) {
             // Fast binary-style left slide to nest tighter into concave pockets
             let slideX = cx;
             for (const step of [60, 18, 5]) {
@@ -198,14 +217,7 @@ export function packMarker(
                 const t2 = translationForOrigin(task.def.vertices, rot, testX, cy);
                 const v2 = transformVertices(task.def.vertices, rot, t2.tx, t2.ty);
                 const b2 = computeBBox(v2);
-                let hit = false;
-                for (let i = 0; i < placed.length; i++) {
-                  if (polygonsOverlap(v2, b2, placed[i].vertices, placed[i].bbox, TOL_MM - SAFE_EPS)) {
-                    hit = true;
-                    break;
-                  }
-                }
-                if (hit) break;
+                if (collidesAt(v2, b2)) break;
                 slideX = testX;
               }
             }
@@ -554,15 +566,17 @@ function estimateSetLengthMm(dataset: InputDataset): number {
   return Math.max(400, (avgArea / Math.max(500, dataset.W)) * 1.35);
 }
 
+export const STRATEGY_COUNT = 3;
+
 /**
- * Main entry point: generates >= 3 distinct feasible Cutting Plan options,
- * packs every marker, verifies all 10 rules, computes 8 metrics, and selects the best option.
+ * Builds one of the STRATEGY_COUNT Cutting Plan options: packs every marker, verifies all
+ * 10 rules and computes the 8 metrics. Strategies are independent, so each can run in its own worker.
  */
-export function generateCuttingPlans(
+export function solveStrategy(
   dataset: InputDataset,
-  constraints: PlanConstraints
-): CuttingPlanOption[] {
-  const t0 = performance.now();
+  constraints: PlanConstraints,
+  strategyIndex: number
+): CuttingPlanOption {
   const sizes = orderedSizes(dataset.order);
   const estSetLen = estimateSetLengthMm(dataset);
 
@@ -612,60 +626,62 @@ export function generateCuttingPlans(
     },
   ];
 
-  const options: CuttingPlanOption[] = strategies.map((st) => {
-    const stStart = performance.now();
-    let maxSetsTry = Math.max(1, st.maxSets);
-    let markers: MarkerSummary[] = [];
+  const st = strategies[strategyIndex];
+  const stStart = performance.now();
+  let maxSetsTry = Math.max(1, st.maxSets);
+  let markers: MarkerSummary[] = [];
 
-    // If user entered maxMarkerLengthMm, automatically reduce maxSetsTry if a marker overflows table length
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const specs = buildDecomposition(dataset.order, maxSetsTry, st.maxLayers, st.mode);
-      markers = specs.map((sp, idx) =>
-        packMarker(dataset, idx + 1, sp.sizeRatio, sp.spreads, constraints)
-      );
-      if (constraints.maxMarkerLengthMm == null) break;
-      const longest = markers.reduce((m, mk) => Math.max(m, mk.lengthMm), 0);
-      if (longest <= constraints.maxMarkerLengthMm + TOL_MM || maxSetsTry <= 1) break;
-      maxSetsTry = Math.max(1, Math.floor(maxSetsTry * 0.7));
-    }
-
-    const outputJson = markersToOutputJson(markers);
-    const verification = verifyOutput(dataset, outputJson, constraints);
-    const elapsedMs = Math.max(12, performance.now() - stStart);
-    const metrics = computeEightMetrics(dataset, markers, elapsedMs);
-
-    const actualMaxLayers = markers.reduce(
-      (m, mk) => Math.max(m, ...mk.spreads),
-      0
+  // If user entered maxMarkerLengthMm, automatically reduce maxSetsTry if a marker overflows table length
+  for (;;) {
+    const specs = buildDecomposition(dataset.order, maxSetsTry, st.maxLayers, st.mode);
+    markers = specs.map((sp, idx) =>
+      packMarker(dataset, idx + 1, sp.sizeRatio, sp.spreads, constraints)
     );
-    const actualMaxSets = markers.reduce((m, mk) => Math.max(m, mk.totalSetsOnMarker), 0);
-    const actualMaxLen = Math.ceil(markers.reduce((m, mk) => Math.max(m, mk.lengthMm), 0));
+    if (constraints.maxMarkerLengthMm == null) break;
+    const longest = markers.reduce((m, mk) => Math.max(m, mk.lengthMm), 0);
+    if (longest <= constraints.maxMarkerLengthMm + TOL_MM || maxSetsTry <= 1) break;
+    maxSetsTry = Math.max(1, Math.floor(maxSetsTry * 0.7));
+  }
 
-    const proposedConstraints: ProposedConstraints = {
-      maxLayers: constraints.maxLayers ?? actualMaxLayers,
-      maxSetsPerMarker: constraints.maxSetsPerMarker ?? actualMaxSets,
-      maxMarkerLengthMm: constraints.maxMarkerLengthMm ?? actualMaxLen,
-      userProvided: {
-        maxLayers: constraints.maxLayers != null,
-        maxSetsPerMarker: constraints.maxSetsPerMarker != null,
-        maxMarkerLengthMm: constraints.maxMarkerLengthMm != null,
-      },
-    };
+  const outputJson = markersToOutputJson(markers);
+  const verification = verifyOutput(dataset, outputJson, constraints);
+  const elapsedMs = Math.max(12, performance.now() - stStart);
+  const metrics = computeEightMetrics(dataset, markers, elapsedMs);
 
-    return {
-      id: st.id,
-      name: st.name,
-      strategyLabel: st.strategyLabel,
-      description: st.description,
-      isBest: false,
-      proposedConstraints,
-      markers,
-      metrics,
-      verification,
-      outputJson,
-    };
-  });
+  const actualMaxLayers = markers.reduce(
+    (m, mk) => Math.max(m, ...mk.spreads),
+    0
+  );
+  const actualMaxSets = markers.reduce((m, mk) => Math.max(m, mk.totalSetsOnMarker), 0);
+  const actualMaxLen = Math.ceil(markers.reduce((m, mk) => Math.max(m, mk.lengthMm), 0));
 
+  const proposedConstraints: ProposedConstraints = {
+    maxLayers: constraints.maxLayers ?? actualMaxLayers,
+    maxSetsPerMarker: constraints.maxSetsPerMarker ?? actualMaxSets,
+    maxMarkerLengthMm: constraints.maxMarkerLengthMm ?? actualMaxLen,
+    userProvided: {
+      maxLayers: constraints.maxLayers != null,
+      maxSetsPerMarker: constraints.maxSetsPerMarker != null,
+      maxMarkerLengthMm: constraints.maxMarkerLengthMm != null,
+    },
+  };
+
+  return {
+    id: st.id,
+    name: st.name,
+    strategyLabel: st.strategyLabel,
+    description: st.description,
+    isBest: false,
+    proposedConstraints,
+    markers,
+    metrics,
+    verification,
+    outputJson,
+  };
+}
+
+/** Orders finished options, flags the best one and records the total wall time on it. */
+export function rankOptions(options: CuttingPlanOption[], wallTimeMs: number): CuttingPlanOption[] {
   // Rank options per Section 7 / Slide 22: valid first -> highest overall efficiency -> shortest time
   options.sort((a, b) => {
     if (a.verification.valid !== b.verification.valid) {
@@ -677,10 +693,22 @@ export function generateCuttingPlans(
   if (options.length > 0) {
     options[0].isBest = true;
     // Record total wall time on best option
-    options[0].metrics.processingTimeMin = (performance.now() - t0) / 60000;
+    options[0].metrics.processingTimeMin = wallTimeMs / 60000;
   }
 
   return options;
+}
+
+/** Single-thread entry point: generates, verifies and ranks all options. */
+export function generateCuttingPlans(
+  dataset: InputDataset,
+  constraints: PlanConstraints
+): CuttingPlanOption[] {
+  const t0 = performance.now();
+  const options = Array.from({ length: STRATEGY_COUNT }, (_, i) =>
+    solveStrategy(dataset, constraints, i)
+  );
+  return rankOptions(options, performance.now() - t0);
 }
 
 /**

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { DirectionMode, InputDataset, Lang, PlanConstraints, RotationDeg } from '../types/cutting';
 import { DICT } from '../i18n/translations';
 import { IconUpload } from './Icons';
@@ -28,6 +28,7 @@ interface OrderInputPanelProps {
   onLoadSample: (sample: SampleItem) => void;
   onChangeConstraints: (next: PlanConstraints) => void;
   onRunSolve: () => void;
+  onCancelSolve: () => void;
 }
 
 export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
@@ -41,10 +42,20 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
   onLoadSample,
   onChangeConstraints,
   onRunSolve,
+  onCancelSolve,
 }) => {
   const t = DICT[lang];
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    if (!solving) return;
+    setElapsed(0);
+    const t0 = Date.now();
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [solving, dataset]);
 
   const handleNumber = (raw: string): number | null => {
     const trimmed = raw.trim();
@@ -113,6 +124,8 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (f) onLoadFile(f);
+                // Let the same file be chosen again after it was edited
+                e.target.value = '';
               }}
             />
             <div style={{ fontWeight: 700, color: 'var(--navy)', marginBottom: 4 }}>
@@ -127,7 +140,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
             </div>
           )}
 
-          <div style={{ marginTop: 12, fontSize: 12.5, fontWeight: 600, color: 'var(--ink-2)' }}>
+          <div style={{ marginTop: 12, fontSize: 'var(--fs-small)', fontWeight: 600, color: 'var(--ink-2)' }}>
             {t.uploadSamples}
           </div>
           <div className="sample-chips">
@@ -165,7 +178,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
 
         {/* Constraints Column */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--navy)' }}>
+          <div style={{ fontSize: 'var(--fs-ui)', fontWeight: 700, color: 'var(--navy)' }}>
             {lang==='vi'?'Giới hạn · Trống để tự đề xuất':'Limits · Blank for auto'}
           </div>
 
@@ -229,7 +242,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
             </div>
           </div>
 
-          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--navy)', marginTop: 4 }}>
+          <div style={{ fontSize: 'var(--fs-ui)', fontWeight: 700, color: 'var(--navy)', marginTop: 4 }}>
             {lang==='vi'?'Chiều giác · 0° / 180°':'Orientation · 0° / 180°'}
           </div>
 
@@ -250,7 +263,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
           {/* Per-piece 0°/180° override when Free mode is selected */}
           {constraints.directionMode === 'free_180' && dataset && (
             <details style={{ marginTop: 4 }}>
-              <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 600, color: 'var(--navy)' }}>
+              <summary style={{ cursor: 'pointer', fontSize: 'var(--fs-small)', fontWeight: 600, color: 'var(--navy)' }}>
                 {lang==='vi'?'Tùy chỉnh góc xoay 0° / 180° riêng cho từng chi tiết':'Per-piece rotation'} ({dataset.pieces.length}{lang==='vi'?' mục':' items'})
               </summary>
               <div className="table-wrap" style={{ maxHeight: 190, overflowY: 'auto', marginTop: 8 }}>
@@ -293,7 +306,17 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
             </details>
           )}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 6 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: 6 }}>
+            {solving && (
+              <>
+                <span role="status" style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>
+                  {lang==='vi'?'Đang tính 3 phương án':'Computing 3 plans'} · {elapsed}{lang==='vi'?' giây':' s'}
+                </span>
+                <button type="button" className="btn" onClick={onCancelSolve}>
+                  {lang==='vi'?'Hủy':'Cancel'}
+                </button>
+              </>
+            )}
             <button
               type="button"
               className="btn btn-primary"

@@ -1,17 +1,6 @@
-import type {
-  CuttingPlanOption,
-  InputDataset,
-  MarkerSummary,
-  PlanConstraints,
-  UIPlacement,
-} from '../types/cutting';
-import {
-  computeEightMetrics,
-  generateCuttingPlans,
-  markersToOutputJson,
-  packMarker,
-} from '../engine/cuttingPlan';
-import { verifyOutput } from '../engine/geometry';
+import type { CuttingPlanOption, InputDataset, PlanConstraints } from '../types/cutting';
+import { rankOptions, STRATEGY_COUNT } from '../engine/cuttingPlan';
+import { solveStrategyInWorker } from './engineWorker';
 
 export interface BackendHealth {
   connected: boolean;
@@ -52,6 +41,7 @@ export async function solveCuttingPlan(
   dataset: InputDataset,
   constraints: PlanConstraints,
   useRemoteApi: boolean,
+  signal?: AbortSignal,
   baseUrl = DEFAULT_API_BASE
 ): Promise<{ options: CuttingPlanOption[]; source: 'remote' | 'local' }> {
   if (useRemoteApi) {
@@ -82,37 +72,12 @@ export async function solveCuttingPlan(
     }
   }
 
-  // Run local exact TypeScript solver asynchronously so UI stays responsive
-  await new Promise((r) => setTimeout(r, 40));
-  const options = generateCuttingPlans(dataset, constraints);
-  return { options, source: 'local' };
-}
-
-/**
- * Re-packs unlocked pieces of a single marker while keeping lockedPlacements fixed.
- */
-export async function relayoutMarker(
-  dataset: InputDataset,
-  option: CuttingPlanOption,
-  markerId: number,
-  lockedPlacements: UIPlacement[],
-  constraints: PlanConstraints
-): Promise<CuttingPlanOption> {
+  // Run the local exact TypeScript solver off the page thread, one worker per strategy
   const t0 = performance.now();
-  const updatedMarkers: MarkerSummary[] = option.markers.map((mk) => {
-    if (mk.marker_id !== markerId) return mk;
-    return packMarker(dataset, mk.marker_id, mk.sizeRatio, mk.spreads, constraints, lockedPlacements);
-  });
-
-  const outputJson = markersToOutputJson(updatedMarkers);
-  const verification = verifyOutput(dataset, outputJson, constraints);
-  const metrics = computeEightMetrics(dataset, updatedMarkers, Math.max(10, performance.now() - t0));
-
-  return {
-    ...option,
-    markers: updatedMarkers,
-    outputJson,
-    verification,
-    metrics,
-  };
+  const options = await Promise.all(
+    Array.from({ length: STRATEGY_COUNT }, (_, i) =>
+      solveStrategyInWorker(dataset, constraints, i, signal)
+    )
+  );
+  return { options: rankOptions(options, performance.now() - t0), source: 'local' };
 }

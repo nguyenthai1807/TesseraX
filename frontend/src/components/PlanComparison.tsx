@@ -59,7 +59,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
 
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
                 <span className="plan-eff">{opt.metrics.overallEfficiencyPct.toFixed(2)}%</span>
-                <span style={{ fontSize: 12.5, color: 'var(--ink-2)' }}>
+                <span style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>
                   {opt.metrics.totalFabricUsedM.toFixed(2)} m
                 </span>
               </div>
@@ -68,7 +68,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
                 <progress aria-label={t.m4} max={100} value={opt.metrics.overallEfficiencyPct}/>
                 <progress aria-label={t.m5} max={Math.max(1,...options.map(o=>o.metrics.totalFabricUsedM))} value={opt.metrics.totalFabricUsedM}/>
               </div>
-              <p style={{ fontSize: 12, color: 'var(--ink-2)' }}>{lang==='vi'?opt.description:({'plan-mixed':'Combine sizes to fill gaps between larger pieces.','plan-min-markers':'Use more layers to reduce marker changes.','plan-compact':'Use shorter runs on compact tables.'}[opt.id] ?? opt.strategyLabel)}</p>
+              <p style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>{lang==='vi'?opt.description:({'plan-mixed':'Combine sizes to fill gaps between larger pieces.','plan-min-markers':'Use more layers to reduce marker changes.','plan-compact':'Use shorter runs on compact tables.'}[opt.id] ?? opt.strategyLabel)}</p>
 
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <span className={`badge ${opt.verification.valid ? 'badge-pass' : 'badge-fail'}`}>
@@ -83,7 +83,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
         </div>
 
         {/* Auto-proposed vs user-entered constraints */}
-        <details><summary>{lang==='vi'?'Giới hạn áp dụng':'Applied limits'}</summary><div style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', fontSize: 12.5 }}>
+        <details><summary>{lang==='vi'?'Giới hạn áp dụng':'Applied limits'}</summary><div style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', fontSize: 'var(--fs-small)' }}>
           <strong style={{ color: 'var(--navy)' }}>{lang==='vi'?'Giá trị giới hạn đang áp dụng':'Applied constraints'}:</strong>
           <span className="badge badge-navy">
             {lang==='vi'?'Số lớp tối đa/bàn':'Max layers'}: {pc.maxLayers} ({pc.userProvided.maxLayers ? (lang==='vi'?'Nhập tay':'Manual') : 'Auto'})
@@ -119,8 +119,8 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
 
           <div className="metric-tile">
             <div className="metric-tile-label">{t.m3}</div>
-            <div className="metric-tile-val">
-              {m.markerLengthsM.map((x) => `#${x.marker_id}: ${x.lengthM.toFixed(2)}m`).slice(0, 3).join(' · ')}
+            <div className="metric-tile-val" style={{ fontSize: 'var(--fs-lead)' }}>
+              {m.markerLengthsM.map((x) => `#${x.marker_id}:\u00a0${x.lengthM.toFixed(2)}\u00a0m`).slice(0, 3).join(' · ')}
             </div>
             <div className="metric-tile-sub">{lang==='vi'?'Đo từ x = 0 đến điểm xa nhất (xem bảng dưới)':'From x = 0 to the last vertex'}</div>
           </div>
@@ -165,7 +165,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
         {/* Formula Explainer (annotated per ckw-design guidelines) */}
         <div className="formula-box" style={{ marginTop: 14 }}>
           <div><strong>{lang==='vi'?'Hiệu suất chung':'Overall efficiency'}</strong> = (Σ {lang==='vi'?'Diện tích chi tiết mọi lớp':'Piece area across layers'}) ÷ (Σ (Lᵢ × nᵢ) × W) × 100</div>
-          <div style={{ fontSize: 11.5, color: 'var(--ink-2)', marginTop: 4, fontFamily: 'var(--sans)' }}>
+          <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ink-2)', marginTop: 4, fontFamily: 'var(--sans)' }}>
             {lang==='en'?'Lᵢ = length from x = 0, n = layers, W = fixed width.':<>• <strong>Lᵢ</strong>: chiều dài sơ đồ thứ i (tính từ x = 0 đến max_x) · <strong>nᵢ</strong>: tổng số lớp trải của sơ đồ i · <strong>W</strong>: khổ vải cố định · Xếp hạng: (1) ít bộ lỗi hơn → (2) hiệu suất cao hơn → (3) thời gian ngắn hơn khi chênh ≤ 1 cm.</>}
           </div>
         </div>
@@ -175,7 +175,7 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
       <section className="card">
         <div className="card-header">
           <h2 className="section-title">{lang==='vi'?'Bảng kế hoạch cắt chi tiết (Cutting Plan)':'Cutting plan'}</h2>
-          <span style={{ fontSize: 12.5, color: 'var(--ink-2)' }}>
+          <span style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>
             {lang==='vi'?'Bấm ':'Click '}<strong>{lang==='vi'?'Xem & Chỉnh CAD':'Edit in CAD'}</strong> {lang==='vi'?'ở bất kỳ sơ đồ nào để mở bản vẽ chi tiết':'to inspect a marker'}
           </span>
         </div>

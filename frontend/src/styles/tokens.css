@@ -26,8 +26,8 @@
 
   /* Ink & Borders */
   --ink: #111827;
-  --ink-2: #4b5563;
-  --ink-3: #6b7280;
+  --ink-2: #3f4a5a;
+  --ink-3: #566173;
   --line: rgba(15, 23, 42, 0.09);
   --line-strong: rgba(15, 23, 42, 0.18);
 
@@ -47,7 +47,17 @@
   --size-L: #b45309;
   --size-XL: #9333ea;
 
-  /* Typography */
+  /* Typography: Raleway for headings, Roboto for text and figures.
+     One scale for the whole app; nothing on screen is set below 13px. */
+  --fs-caption: 13px;
+  --fs-small: 14px;
+  --fs-ui: 15px;
+  --fs-body: 16px;
+  --fs-lead: 17px;
+  --fs-title: 20px;
+  --fs-h3: 22px;
+  --fs-h2: 24px;
+  --fs-stat: 30px;
   --display: "Raleway", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
   --sans: "Roboto", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   --mono: ui-monospace, "Cascadia Code", Consolas, monospace;

@@ -88,7 +88,7 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
 
         {selectedOption && (
           <details style={{ marginTop: 14 }}>
-            <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'var(--navy)' }}>
+            <summary style={{ cursor: 'pointer', fontSize: 'var(--fs-ui)', fontWeight: 700, color: 'var(--navy)' }}>
               {lang==='vi'?'Xem trước cấu trúc JSON đầu ra':'JSON preview'} ({selectedOption.outputJson.markers.length} markers · {selectedOption.outputJson.placements.length} placements)
             </summary>
             <pre
@@ -98,7 +98,7 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
                 background: '#0f172a',
                 color: '#e2e8f0',
                 borderRadius: 'var(--radius)',
-                fontSize: 12,
+                fontSize: 'var(--fs-small)',
                 maxHeight: 240,
                 overflow: 'auto',
               }}
@@ -133,10 +133,10 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
                 {item.ok ? <IconCheck size={16} /> : <IconAlert size={16} />}
               </span>
               <div>
-                <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--ink)' }}>
+                <div style={{ fontWeight: 700, fontSize: 'var(--fs-ui)', color: 'var(--ink)' }}>
                   {item.id}. {lang==='vi'?item.label:['Public web access','Team names and student IDs','JSON order loaded','Three production limits','Exact order by size','Complete sets, no mirroring or overlap above 0.01 mm','Eight metrics and marker drawings','JSON with markers and placements'][item.id-1]}
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--ink-2)' }}>{lang==='vi'?item.note:item.ok?'Pass':'Review'}</div>
+                <div style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>{lang==='vi'?item.note:item.ok?'Pass':'Review'}</div>
               </div>
             </div>
           ))}
@@ -149,8 +149,8 @@ export const ExportAndChecklist: React.FC<ExportAndChecklistProps> = ({
           <div className="card-header">
             <h2 className="section-title">{t.aiNoticeTitle}</h2>
           </div>
-          <p style={{ fontSize: 13, color: 'var(--ink-2)', marginBottom: 10 }}>{t.aiNoticeBody}</p>
-          <ul style={{ marginLeft: 18, fontSize: 12.5, color: 'var(--ink-2)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <p style={{ fontSize: 'var(--fs-ui)', color: 'var(--ink-2)', marginBottom: 10 }}>{t.aiNoticeBody}</p>
+          <ul style={{ marginLeft: 18, fontSize: 'var(--fs-small)', color: 'var(--ink-2)', display: 'flex', flexDirection: 'column', gap: 4 }}>
              {lang==='en'?<><li>Engine and efficiency formula are shown in the workspace.</li><li>Pattern geometry stays outside the assistant.</li><li>See THIRD_PARTY_NOTICES.md for licenses.</li></>:<><li><strong>Gắn nhãn minh bạch:</strong> mọi phương án đều hiển thị rõ nguồn tính toán (Client Exact Engine hoặc Rust API) và công thức tính hiệu suất.</li>
             <li><strong>Bảo vệ dữ liệu rập:</strong> không gửi tọa độ rập bí mật lên AI Chatbot; phiên làm việc cô lập.</li>
             <li><strong>Tuân thủ giấy phép:</strong> MIT License, Google Fonts (Raleway & Roboto — OFL/Apache 2.0), ghi rõ trong <code>THIRD_PARTY_NOTICES.md</code>.</li></>}
