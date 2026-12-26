@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   InputDataset,
   Lang,
@@ -19,6 +19,7 @@ interface CadViewerProps {
   activeMarkerId: number;
   constraints: PlanConstraints;
   verification: VerificationReport | null;
+  busy: boolean;
   onSelectMarker: (markerId: number) => void;
   onUpdatePlacements: (markerId: number, nextPlacements: UIPlacement[]) => void;
   onRelayoutRemaining: (markerId: number, lockedPlacements: UIPlacement[]) => void;
@@ -26,14 +27,14 @@ interface CadViewerProps {
   onDownloadSvg: (svgEl: SVGSVGElement | null, markerId: number) => void;
 }
 
-const SIZE_STROKE: Record<string, string> = {
+export const SIZE_STROKE: Record<string, string> = {
   S: '#1d4ed8',
   M: '#0f766e',
   L: '#b45309',
   XL: '#9333ea',
 };
 
-const SIZE_FILL: Record<string, string> = {
+export const SIZE_FILL: Record<string, string> = {
   S: 'rgba(29, 78, 216, 0.34)',
   M: 'rgba(15, 118, 110, 0.34)',
   L: 'rgba(180, 83, 9, 0.34)',
@@ -47,6 +48,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
   activeMarkerId,
   constraints,
   verification,
+  busy,
   onSelectMarker,
   onUpdatePlacements,
   onRelayoutRemaining,
@@ -67,6 +69,19 @@ export const CadViewer: React.FC<CadViewerProps> = ({
     origTx: number;
     origTy: number;
   } | null>(null);
+  // The piece under the pointer moves locally; the plan is re-checked once, on release
+  const [dragged, setDragged] = useState<UIPlacement | null>(null);
+  const [canvasEl, setCanvasEl] = useState<HTMLDivElement | null>(null);
+  const [canvas, setCanvas] = useState({ w: 1000, h: 450 });
+
+  useEffect(() => {
+    if (!canvasEl) return;
+    const ro = new ResizeObserver(([entry]) =>
+      setCanvas({ w: entry.contentRect.width, h: entry.contentRect.height })
+    );
+    ro.observe(canvasEl);
+    return () => ro.disconnect();
+  }, [canvasEl]);
 
   const marker = markers.find((m) => m.marker_id === activeMarkerId) ?? markers[0];
 
@@ -82,26 +97,44 @@ export const CadViewer: React.FC<CadViewerProps> = ({
     return (
       <section className="card board">
         <h2 className="section-title">{t.cadTitle}</h2>
-        <p style={{ color: 'var(--ink-2)', marginTop: 8 }}>{lang==='vi'?'Chưa có sơ đồ nào. Hãy chạy lập kế hoạch ở Tab 1.':'Run a plan first.'}</p>
+        <p style={{ color: 'var(--ink-2)', marginTop: 8 }}>{lang==='vi'?'Chưa có sơ đồ nào. Hãy lập kế hoạch ở mục Lập kế hoạch trước.':'Run a plan first.'}</p>
       </section>
     );
   }
 
-  const selectedPiece = marker.placements.find((p) => p.uid === selectedUid) ?? null;
+  const placements = dragged
+    ? marker.placements.map((p) => (p.uid === dragged.uid ? dragged : p))
+    : marker.placements;
+  const selectedPiece = placements.find((p) => p.uid === selectedUid) ?? null;
+  // One-way-per-set rotates the whole set, so a locked piece in the set blocks it
+  const setHasLock =
+    constraints.directionMode === 'one_way_per_set' &&
+    !!selectedPiece &&
+    marker.placements.some((p) => p.set_id === selectedPiece.set_id && p.locked);
+  const canRotate =
+    !busy && !!selectedPiece && !selectedPiece.locked && !setHasLock && constraints.directionMode !== 'one_way_all';
   const lockedCount = marker.placements.filter((p) => p.locked).length;
 
   const W = dataset.W;
   const viewLen = Math.max(marker.lengthMm + 300, constraints.maxMarkerLengthMm ?? 0, 2000);
-  const padLeft = 130;
-  const padTop = 64;
-  const padBottom = 72;
-  const padRight = 90;
+  // Labels keep a constant size on screen: u = fabric millimetres per screen pixel
+  const LABEL_PX = 13;
+  const PAD_PX = { left: 48, right: 72, top: 28, bottom: 30 };
+  const u = Math.max(
+    viewLen / Math.max(80, canvas.w * zoom - PAD_PX.left - PAD_PX.right),
+    W / Math.max(80, canvas.h * zoom - PAD_PX.top - PAD_PX.bottom)
+  );
+  const labelSize = LABEL_PX * u;
+  const padLeft = PAD_PX.left * u;
+  const padTop = PAD_PX.top * u;
+  const padBottom = PAD_PX.bottom * u;
+  const padRight = PAD_PX.right * u;
   // Map fabric coordinates (origin bottom-left: x right, y up) to SVG coordinates (y down)
   const toSvgX = (x: number) => padLeft + x;
   const toSvgY = (y: number) => padTop + (W - y);
 
   const handlePointerDown = (e: React.PointerEvent, pl: UIPlacement) => {
-    if(hand || e.button===1) return;
+    if(hand || busy || e.button===1) return;
     e.stopPropagation();
     setSelectedUid(pl.uid);
     if (pl.locked) return;
@@ -126,22 +159,22 @@ export const CadViewer: React.FC<CadViewerProps> = ({
     if (!dragState || !scale) return;
     const dxMm = (e.clientX - dragState.startClientX) / scale;
     const dyMm = -(e.clientY - dragState.startClientY) / scale; // y-axis points UP in fabric coords
-    const next = marker.placements.map((pl) => {
-      if (pl.uid !== dragState.uid) return pl;
-      const base = pieceDefMap.get(`${pl.size}::${pl.piece_id}`);
-      if (!base) return pl;
-      const newTx = round3(dragState.origTx + dxMm);
-      const newTy = round3(dragState.origTy + dyMm);
-      const verts = transformVertices(base, pl.rotation, newTx, newTy);
-      const bbox = computeBBox(verts);
-      return { ...pl, tx: newTx, ty: newTy, vertices: verts, bbox };
-    });
-    onUpdatePlacements(marker.marker_id, next);
+    const pl = marker.placements.find((p) => p.uid === dragState.uid);
+    const base = pl && pieceDefMap.get(`${pl.size}::${pl.piece_id}`);
+    if (!pl || !base) return;
+    const newTx = round3(dragState.origTx + dxMm);
+    const newTy = round3(dragState.origTy + dyMm);
+    const verts = transformVertices(base, pl.rotation, newTx, newTy);
+    setDragged({ ...pl, tx: newTx, ty: newTy, vertices: verts, bbox: computeBBox(verts) });
   };
 
   const handlePointerUp = () => {
     pan.current=null;
     if (dragState) setDragState(null);
+    if (dragged) {
+      onUpdatePlacements(marker.marker_id, placements);
+      setDragged(null);
+    }
   };
 
   const toggleLock = () => {
@@ -153,8 +186,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
   };
 
   const toggleRotateSelected = () => {
-    if (!selectedPiece || selectedPiece.locked) return;
-    if (constraints.directionMode === 'one_way_all') return;
+    if (!selectedPiece || !canRotate) return;
     const nextRot: RotationDeg = selectedPiece.rotation === 0 ? 180 : 0;
 
     // In one_way_per_set, rotate every piece in the same set_id around its own center
@@ -187,7 +219,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
   };
 
   const xTicks: number[] = [];
-  const stepX = viewLen > 6000 ? 1000 : 500;
+  const stepX = [100, 250, 500, 1000, 2000, 5000].find((s) => s / u >= 64) ?? 10000;
   for (let x = 0; x <= viewLen; x += stepX) xTicks.push(x);
 
   const markerErrors = verification?.errors.filter(
@@ -199,7 +231,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
       <div className="card-header">
         <div>
           <h2 className="section-title">{lang==='vi'?'Sơ đồ':'Marker'} #{marker.marker_id}</h2>
-          <div style={{ fontSize: 12, color: 'var(--ink-2)', marginTop: 2 }}>{t.cadHint}</div>
+          <div style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)', marginTop: 2 }}>{t.cadHint}</div>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
           <span className="badge badge-navy">
@@ -243,7 +275,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
           <button
             type="button"
             className="btn btn-sm"
-            disabled={!selectedPiece}
+            disabled={!selectedPiece || busy}
             onClick={toggleLock}
           >
             {selectedPiece?.locked ? <IconUnlock size={14} /> : <IconLock size={14} />}
@@ -252,7 +284,8 @@ export const CadViewer: React.FC<CadViewerProps> = ({
           <button
             type="button"
             className="btn btn-sm"
-            disabled={!selectedPiece || selectedPiece.locked || constraints.directionMode === 'one_way_all'}
+            disabled={!canRotate}
+            title={setHasLock ? (lang==='vi'?'Bộ này có chi tiết đang khóa. Mở khóa để xoay cả bộ.':'This set has a locked piece. Unlock it to rotate the set.') : undefined}
             onClick={toggleRotateSelected}
           >
             <IconRotate size={14} />
@@ -261,6 +294,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
           <button
             type="button"
             className="btn btn-sm btn-primary"
+            disabled={busy}
             onClick={() =>
               onRelayoutRemaining(
                 marker.marker_id,
@@ -268,9 +302,9 @@ export const CadViewer: React.FC<CadViewerProps> = ({
               )
             }
           >
-            {t.relayoutBtn}
+            {busy ? (lang==='vi'?'Đang giác lại…':'Nesting…') : t.relayoutBtn}
           </button>
-          <button type="button" className="btn btn-sm" onClick={() => onResetMarker(marker.marker_id)}>
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onResetMarker(marker.marker_id)}>
             {t.resetMarker}
           </button>
           <button
@@ -294,7 +328,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
             background: 'var(--fail-soft)',
             border: '1px solid #f5c2c0',
             color: 'var(--fail)',
-            fontSize: 12.5,
+            fontSize: 'var(--fs-small)',
           }}
         >
           <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -315,7 +349,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
             borderRadius: 'var(--radius)',
             background: 'var(--pass-soft)',
             color: 'var(--pass)',
-            fontSize: 12.5,
+            fontSize: 'var(--fs-small)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -327,7 +361,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
             <IconCheck size={15} />
             {!verification ? (lang==='vi'?'Chưa kiểm định':'Unchecked') : lang==='vi'?'Đủ bộ · Đúng chiều · Không chồng lấn > 0,01 mm':'Complete · Correct orientation · No overlap > 0.01 mm'}
           </span>
-          <div style={{ display: 'flex', gap: 10, fontSize: 12 }}>
+          <div style={{ display: 'flex', gap: 10, fontSize: 'var(--fs-small)' }}>
             {['S', 'M', 'L', 'XL'].map((sz) => (
               <span key={sz} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <span style={{ width: 10, height: 10, borderRadius: 2, background: SIZE_STROKE[sz], display: 'inline-block' }} />
@@ -355,7 +389,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 8,
-            fontSize: 12.5,
+            fontSize: 'var(--fs-small)',
           }}
         >
           <div>
@@ -375,6 +409,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
 
       {/* Interactive SVG Fabric Sheet */}
       <div
+        ref={setCanvasEl}
         className={'cad-canvas-wrap '+(hand?'hand':'')}
         onPointerDown={e=>{
           const el=e.currentTarget;
@@ -427,25 +462,25 @@ export const CadViewer: React.FC<CadViewerProps> = ({
               />
               <text
                 x={toSvgX(x)}
-                y={toSvgY(0) + 28}
-                fontSize={40}
+                y={toSvgY(0) + 19 * u}
+                fontSize={labelSize}
                 fill="#474c57"
                 textAnchor="middle"
                 fontFamily="Roboto, sans-serif"
               >
-                {(x / 1000).toFixed(1)}m
+                {(x / 1000).toFixed(stepX < 500 ? 2 : 1)} m
               </text>
             </g>
           ))}
 
           {/* Y-axis labels (0 and W) */}
-          <text x={padLeft - 10} y={toSvgY(0) + 8} fontSize={40} fill="#071d3c" textAnchor="end" fontWeight="700">
+          <text x={padLeft - 6 * u} y={toSvgY(0)} fontSize={labelSize} fill="#071d3c" textAnchor="end" fontWeight="700">
             0
           </text>
-          <text x={padLeft - 10} y={toSvgY(W) + 10} fontSize={40} fill="#071d3c" textAnchor="end" fontWeight="700">
+          <text x={padLeft - 6 * u} y={toSvgY(W) + 10 * u} fontSize={labelSize} fill="#071d3c" textAnchor="end" fontWeight="700">
             {W}
           </text>
-          <text x={toSvgX(0)} y={padTop - 10} fontSize={40} fill="#ad0303" fontWeight="700">
+          <text x={toSvgX(0)} y={padTop - 9 * u} fontSize={labelSize} fill="#ad0303" fontWeight="700">
             x = 0
           </text>
 
@@ -460,9 +495,10 @@ export const CadViewer: React.FC<CadViewerProps> = ({
             strokeDasharray="14 8"
           />
           <text
-            x={toSvgX(marker.lengthMm) + 8}
-            y={padTop - 10}
-            fontSize={38}
+            x={toSvgX(marker.lengthMm)}
+            y={padTop - 9 * u}
+            textAnchor="middle"
+            fontSize={labelSize}
             fill="#ad0303"
             fontWeight="700"
           >
@@ -482,9 +518,9 @@ export const CadViewer: React.FC<CadViewerProps> = ({
                 strokeDasharray="6 6"
               />
               <text
-                x={toSvgX(constraints.maxMarkerLengthMm) - 8}
-                y={toSvgY(W) - 10}
-                fontSize={24}
+                x={toSvgX(constraints.maxMarkerLengthMm) - 6 * u}
+                y={toSvgY(0) - 8 * u}
+                fontSize={labelSize}
                 fill="#071d3c"
                 textAnchor="end"
                 fontWeight="700"
@@ -495,7 +531,7 @@ export const CadViewer: React.FC<CadViewerProps> = ({
           )}
 
           {/* Placed Polygons */}
-          {marker.placements.map((pl) => {
+          {placements.map((pl) => {
             const isSelected = pl.uid === selectedUid;
             const dimmed = isolatedSetId !== null && pl.set_id !== isolatedSetId;
             const stroke = SIZE_STROKE[pl.size] ?? '#071d3c';
@@ -504,6 +540,15 @@ export const CadViewer: React.FC<CadViewerProps> = ({
             const [v0x, v0y] = pl.vertices[0];
             const cx = (pl.bbox.minX + pl.bbox.maxX) * 0.5;
             const cy = (pl.bbox.minY + pl.bbox.maxY) * 0.5;
+            // Longest label that fits inside the piece at the current zoom
+            const roomX = (pl.bbox.maxX - pl.bbox.minX) / u - 8;
+            const roomY = (pl.bbox.maxY - pl.bbox.minY) / u;
+            const label =
+              roomY >= LABEL_PX + 5
+                ? [`${pl.size}#${pl.set_id} · ${pl.piece_id} · ${pl.rotation}°`, `${pl.size}#${pl.set_id} · ${pl.piece_id}`, `${pl.size}#${pl.set_id}`].find(
+                    (s) => s.length * LABEL_PX * 0.58 <= roomX
+                  )
+                : undefined;
 
             return (
               <g
@@ -529,23 +574,23 @@ export const CadViewer: React.FC<CadViewerProps> = ({
                 <circle
                   cx={toSvgX(v0x)}
                   cy={toSvgY(v0y)}
-                  r={Math.max(7,viewLen/340)}
+                  r={2.6 * u}
                   fill="#dc2626"
                   stroke="#ffffff"
-                  strokeWidth={2}
+                  strokeWidth={0.7 * u}
                 />
                 {/* Label inside larger pieces */}
-                {pl.bbox.maxX - pl.bbox.minX > 300 && pl.bbox.maxY - pl.bbox.minY > 70 && (
+                {label && (
                   <text
                     x={toSvgX(cx)}
-                    y={toSvgY(cy) + 8}
-                    fontSize={36}
+                    y={toSvgY(cy) + 4.5 * u}
+                    fontSize={labelSize}
                     fill="#071d3c"
                     textAnchor="middle"
                     fontWeight="700"
                     pointerEvents="none"
                   >
-                    {pl.size}#{pl.set_id} {pl.piece_id} {pl.rotation}°{pl.locked ? ' 🔒' : ''}
+                    {label}
                   </text>
                 )}
               </g>

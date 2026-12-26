@@ -271,7 +271,7 @@ export const Header: React.FC<HeaderProps> = ({
                     }}
                   >
                     <span>{opt.native}</span>
-                    <span style={{ opacity: 0.55, fontSize: 11 }}>{opt.label}</span>
+                    <span style={{ opacity: 0.55, fontSize: 'var(--fs-caption)' }}>{opt.label}</span>
                   </button>
                 ))}
               </div>

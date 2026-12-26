@@ -455,6 +455,11 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
       <div
         ref={walkerRef}
         className="mascot-walker-gpu"
+        // On work screens Tessy must not cover the drawing or swallow clicks meant for buttons
+        style={{
+          display: activeTab === 'cad' && !open ? 'none' : undefined,
+          pointerEvents: activeTab === 'home' ? undefined : 'none',
+        }}
         onClick={toggleChat}
         role="button"
         tabIndex={0}
@@ -476,7 +481,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span className="live-pulse-dot" style={{ background: '#3b6998' }} />
-              <strong style={{ fontSize: 13.5, color: 'var(--navy)', fontFamily: 'var(--display)' }}>
+              <strong style={{ fontSize: 'var(--fs-ui)', color: 'var(--navy)', fontFamily: 'var(--display)' }}>
                 Tessy · Trợ lý TesseraX
               </strong>
             </div>
@@ -493,7 +498,7 @@ export const ChatSlot: React.FC<ChatSlotProps> = ({
               ×
             </button>
           </div>
-          <p style={{ fontSize: 13, color: 'var(--ink-2)', marginTop: 6, lineHeight: 1.55 }}>{t.botWelcome}</p>
+          <p style={{ fontSize: 'var(--fs-ui)', color: 'var(--ink-2)', marginTop: 6, lineHeight: 1.55 }}>{t.botWelcome}</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
             <button
               type="button"

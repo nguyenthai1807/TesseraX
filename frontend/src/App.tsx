@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ActiveTab,
   CuttingPlanOption,
@@ -18,17 +18,17 @@ import { CadViewer } from './components/CadViewer';
 import { RatioNestingPanel } from './components/RatioNestingPanel';
 import { ExportAndChecklist } from './components/ExportAndChecklist';
 import { ChatSlot } from './components/ChatSlot';
+import { PrintReport } from './components/PrintReport';
 import {
   checkBackendHealth,
-  relayoutMarker,
   solveCuttingPlan,
   type BackendHealth,
 } from './services/apiClient';
+import { packMarkerInWorker } from './services/engineWorker';
 import {
   buildMarkerSummary,
   computeEightMetrics,
   markersToOutputJson,
-  packMarker,
 } from './engine/cuttingPlan';
 import { verifyOutput } from './engine/geometry';
 
@@ -54,7 +54,14 @@ export const App: React.FC = () => {
   const [datasetName, setDatasetName] = useState<string>('');
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [constraints, setConstraints] = useState<PlanConstraints>(DEFAULT_CONSTRAINTS);
+  // Limits the shown plan was solved with: manual edits are checked against these, not unsaved form values
+  const [solvedConstraints, setSolvedConstraints] = useState<PlanConstraints>(DEFAULT_CONSTRAINTS);
   const [solving, setSolving] = useState(false);
+  const [solveError, setSolveError] = useState<string | null>(null);
+  const [packing, setPacking] = useState(false);
+  const solveJob = useRef<AbortController | null>(null);
+  const packJob = useRef<AbortController | null>(null);
+  const loadRequest = useRef(0);
   const [options, setOptions] = useState<CuttingPlanOption[]>([]);
   const [selectedOptionId, setSelectedOptionId] = useState<string>('');
   const [selectedMarkerId, setSelectedMarkerId] = useState<number>(1);
@@ -90,32 +97,73 @@ export const App: React.FC = () => {
     return raw as InputDataset;
   };
 
+  const cancelSolve = () => {
+    solveJob.current?.abort();
+    solveJob.current = null;
+    setSolving(false);
+  };
+
+  const cancelPack = () => {
+    packJob.current?.abort();
+    packJob.current = null;
+    setPacking(false);
+  };
+
   const runSolveFor = async (ds: InputDataset, cons: PlanConstraints) => {
+    solveJob.current?.abort();
+    cancelPack();
+    const job = new AbortController();
+    solveJob.current = job;
     setSolving(true);
+    setSolveError(null);
     setRatioMarkerPreview(null);
     try {
-      const { options: nextOptions } = await solveCuttingPlan(ds, cons, useRemoteApi);
+      const { options: nextOptions } = await solveCuttingPlan(ds, cons, useRemoteApi, job.signal);
+      if (job.signal.aborted) return;
+      cancelPack();
+      setRatioMarkerPreview(null);
+      setSolvedConstraints(cons);
       setOptions(nextOptions);
       if (nextOptions.length > 0) {
         setSelectedOptionId(nextOptions[0].id);
         setSelectedMarkerId(nextOptions[0].markers[0]?.marker_id ?? 1);
       }
+    } catch (err) {
+      if (!job.signal.aborted) {
+        setSolveError(err instanceof Error ? err.message : String(err));
+      }
     } finally {
-      setSolving(false);
+      if (solveJob.current === job) {
+        solveJob.current = null;
+        setSolving(false);
+      }
     }
+  };
+
+  // Plans belong to one order: drop the old ones as soon as another order is loaded
+  const openDataset = async (raw: unknown, name: string, autoSolve: boolean) => {
+    const json = parseAndValidateJson(raw);
+    cancelSolve();
+    cancelPack();
+    setOptions([]);
+    setRatioMarkerPreview(null);
+    // Per-piece rotations refer to the previous order's pieces
+    const cons = { ...constraints, pieceRotOverrides: {} };
+    setConstraints(cons);
+    setDataset(json);
+    setDatasetName(name);
+    if (autoSolve) await runSolveFor(json, cons);
   };
 
   const loadSample = async (sample: SampleItem, autoSolve = true) => {
     setUploadError(null);
+    const request = ++loadRequest.current;
     try {
       const res = await fetch(sample.file);
       if (!res.ok) throw new Error(`Không tải được ${sample.label}`);
-      const json = parseAndValidateJson(await res.json());
-      setDataset(json);
-      setDatasetName(sample.label);
-      if (autoSolve) {
-        await runSolveFor(json, constraints);
-      }
+      const raw = await res.json();
+      if (request !== loadRequest.current) return;
+      await openDataset(raw, sample.label, autoSolve);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Lỗi đọc bộ dữ liệu mẫu.');
     }
@@ -123,56 +171,78 @@ export const App: React.FC = () => {
 
   const handleUploadFile = async (file: File) => {
     setUploadError(null);
+    const request = ++loadRequest.current;
     try {
       const text = await file.text();
-      const json = parseAndValidateJson(JSON.parse(text));
-      setDataset(json);
-      setDatasetName(file.name);
-      await runSolveFor(json, constraints);
+      if (request !== loadRequest.current) return;
+      let raw: unknown;
+      try {
+        raw = JSON.parse(text.replace(/^\uFEFF/, ''));
+      } catch {
+        throw new Error('File không phải JSON hợp lệ.');
+      }
+      await openDataset(raw, file.name, true);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'File JSON không đúng định dạng BTC.');
     }
   };
 
-  const handleUpdatePlacements = (markerId: number, nextPlacements: UIPlacement[]) => {
-    if (!dataset || !selectedOption) return;
-    const t0 = performance.now();
-    const updatedMarkers = selectedOption.markers.map((mk) =>
-      mk.marker_id === markerId
-        ? buildMarkerSummary(mk.marker_id, mk.sizeRatio, mk.spreads, nextPlacements, dataset.W)
-        : mk
-    );
-    const outputJson = markersToOutputJson(updatedMarkers);
-    const verification = verifyOutput(dataset, outputJson, constraints);
-    const metrics = computeEightMetrics(dataset, updatedMarkers, Math.max(5, performance.now() - t0));
-
+  const applyMarker = (next: MarkerSummary) => {
+    if (!dataset) return;
+    if (ratioMarkerPreview?.marker_id === next.marker_id) {
+      setRatioMarkerPreview(next);
+      return;
+    }
+    if (!selectedOption) return;
+    const optionId = selectedOption.id;
     setOptions((prev) =>
-      prev.map((opt) =>
-        opt.id === selectedOption.id
-          ? { ...opt, markers: updatedMarkers, outputJson, verification, metrics }
-          : opt
-      )
+      prev.map((opt) => {
+        if (opt.id !== optionId) return opt;
+        const markers = opt.markers.map((mk) => (mk.marker_id === next.marker_id ? next : mk));
+        const outputJson = markersToOutputJson(markers);
+        return {
+          ...opt,
+          markers,
+          outputJson,
+          verification: verifyOutput(dataset, outputJson, solvedConstraints),
+          // Editing by hand does not change how long the plan took to compute
+          metrics: computeEightMetrics(dataset, markers, opt.metrics.processingTimeMin * 60000),
+        };
+      })
     );
   };
 
-  const handleRelayoutRemaining = async (markerId: number, lockedPlacements: UIPlacement[]) => {
-    if (!dataset || !selectedOption) return;
-    const updated = await relayoutMarker(
-      dataset,
-      selectedOption,
-      markerId,
-      lockedPlacements,
-      constraints
-    );
-    setOptions((prev) => prev.map((opt) => (opt.id === selectedOption.id ? updated : opt)));
+  const handleUpdatePlacements = (markerId: number, nextPlacements: UIPlacement[]) => {
+    const mk = cadMarkers.find((m) => m.marker_id === markerId);
+    if (!dataset || !mk) return;
+    applyMarker(buildMarkerSummary(markerId, mk.sizeRatio, mk.spreads, nextPlacements, dataset.W));
   };
 
-  const handleResetMarker = (markerId: number) => {
-    if (!dataset || !selectedOption) return;
-    const target = selectedOption.markers.find((m) => m.marker_id === markerId);
-    if (!target) return;
-    const repacked = packMarker(dataset, markerId, target.sizeRatio, target.spreads, constraints, []);
-    handleUpdatePlacements(markerId, repacked.placements);
+  const repackMarker = async (markerId: number, lockedPlacements: UIPlacement[]) => {
+    const mk = cadMarkers.find((m) => m.marker_id === markerId);
+    if (!dataset || !mk) return;
+    cancelPack();
+    const job = new AbortController();
+    packJob.current = job;
+    setPacking(true);
+    setSolveError(null);
+    try {
+      const next = await packMarkerInWorker(
+        dataset,
+        cadConstraints,
+        mk,
+        lockedPlacements,
+        job.signal
+      );
+      if (!job.signal.aborted) applyMarker(next);
+    } catch (err) {
+      if (!job.signal.aborted) setSolveError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (packJob.current === job) {
+        packJob.current = null;
+        setPacking(false);
+      }
+    }
   };
 
   const handleDownloadJson = () => {
@@ -213,6 +283,23 @@ export const App: React.FC = () => {
     ? [ratioMarkerPreview, ...(selectedOption?.markers ?? [])]
     : selectedOption?.markers ?? [];
 
+  const activeCadMarker = cadMarkers.find((m) => m.marker_id === selectedMarkerId) ?? cadMarkers[0];
+  const isPreview = !!ratioMarkerPreview && activeCadMarker === ratioMarkerPreview;
+  const cadConstraints = isPreview ? constraints : solvedConstraints;
+
+  // A trial marker is not part of the plan, so it is checked against its own size ratio
+  const previewVerification = useMemo(
+    () =>
+      dataset && ratioMarkerPreview
+        ? verifyOutput(
+            { ...dataset, order: ratioMarkerPreview.sizeRatio },
+            markersToOutputJson([ratioMarkerPreview]),
+            constraints
+          )
+        : null,
+    [dataset, ratioMarkerPreview, constraints]
+  );
+
   return (
     <div className="app-shell">
       <FabricPhysicsBg />
@@ -249,10 +336,10 @@ export const App: React.FC = () => {
           {selectedOption && (
             <div className="studio-topbar">
               <div>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--red)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
-                  TESSERAX · {datasetName}
+                <div style={{ fontSize: 'var(--fs-caption)', fontWeight: 700, color: 'var(--red)' }}>
+                  {datasetName}
                 </div>
-                <div style={{ fontFamily: 'var(--display)', fontWeight: 800, fontSize: 18, color: 'var(--navy)' }}>
+                <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 'var(--fs-title)', color: 'var(--navy)' }}>
                   {selectedOption.name}
                 </div>
               </div>
@@ -270,6 +357,12 @@ export const App: React.FC = () => {
             </div>
           )}
 
+          {solveError && (
+            <div className="card" role="alert" style={{ color: 'var(--fail)' }}>
+              {lang === 'vi' ? 'Không tính được' : 'Calculation failed'}: {solveError}
+            </div>
+          )}
+
           {activeTab === 'plan' && (
             <>
               <OrderInputPanel
@@ -283,6 +376,7 @@ export const App: React.FC = () => {
                 onLoadSample={(s) => loadSample(s, true)}
                 onChangeConstraints={setConstraints}
                 onRunSolve={() => dataset && runSolveFor(dataset, constraints)}
+                onCancelSolve={cancelSolve}
               />
               <PlanComparison
                 lang={lang}
@@ -309,12 +403,13 @@ export const App: React.FC = () => {
               dataset={dataset}
               markers={cadMarkers}
               activeMarkerId={selectedMarkerId}
-              constraints={constraints}
-              verification={selectedOption?.verification ?? null}
+              constraints={cadConstraints}
+              verification={isPreview ? previewVerification : selectedOption?.verification ?? null}
+              busy={packing}
               onSelectMarker={setSelectedMarkerId}
               onUpdatePlacements={handleUpdatePlacements}
-              onRelayoutRemaining={handleRelayoutRemaining}
-              onResetMarker={handleResetMarker}
+              onRelayoutRemaining={repackMarker}
+              onResetMarker={(id) => repackMarker(id, [])}
               onDownloadSvg={handleDownloadSvg}
             />
           )}
@@ -344,6 +439,10 @@ export const App: React.FC = () => {
             />
           )}
         </main>
+      )}
+
+      {activeTab === 'export' && dataset && selectedOption && (
+        <PrintReport dataset={dataset} datasetName={datasetName} option={selectedOption} />
       )}
 
       <ChatSlot

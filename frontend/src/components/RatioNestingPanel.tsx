@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { InputDataset, Lang, MarkerSummary, PlanConstraints } from '../types/cutting';
 import { DICT } from '../i18n/translations';
-import { packMarker, suggestSizeRatio } from '../engine/cuttingPlan';
+import { suggestSizeRatio } from '../engine/cuttingPlan';
+import { packMarkerInWorker } from '../services/engineWorker';
 
 interface RatioNestingPanelProps {
   lang: Lang;
@@ -19,6 +20,11 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
   const t = DICT[lang];
   const [ratio, setRatio] = useState<Record<string, number>>({ S: 2, M: 1, L: 1, XL: 1 });
   const [result, setResult] = useState<MarkerSummary | null>(null);
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const jobRef = useRef<AbortController | null>(null);
+
+  useEffect(() => () => jobRef.current?.abort(), [dataset]);
 
   useEffect(() => {
     if (!dataset) return;
@@ -42,11 +48,28 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
     setRatio(suggestSizeRatio(dataset, constraints.maxSetsPerMarker ?? 6));
   };
 
-  const handleRun = () => {
+  const handleRun = async () => {
     const total = Object.values(ratio).reduce((a, b) => a + b, 0);
     if (total <= 0) return;
-    const mk = packMarker(dataset, 99, ratio, [1], constraints);
-    setResult(mk);
+    const job = new AbortController();
+    jobRef.current = job;
+    setRunning(true);
+    setError(null);
+    setResult(null);
+    try {
+      const mk = await packMarkerInWorker(
+        dataset,
+        constraints,
+        { marker_id: 99, sizeRatio: ratio, spreads: [1] },
+        [],
+        job.signal
+      );
+      setResult(mk);
+    } catch (err) {
+      if (!job.signal.aborted) setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (jobRef.current === job) setRunning(false);
+    }
   };
 
   return (
@@ -82,10 +105,12 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
         <button type="button" className="btn" onClick={handleSuggest}>
           {t.ratioSuggest}
         </button>
-        <button type="button" className="btn btn-primary" onClick={handleRun}>
-          {t.ratioRun}
+        <button type="button" className="btn btn-primary" disabled={running} onClick={handleRun}>
+          {running ? (lang==='vi'?'Đang giác sơ đồ…':'Nesting…') : t.ratioRun}
         </button>
       </div>
+
+      {error && <p role="alert" style={{ marginTop: 12, color: 'var(--fail)' }}>{error}</p>}
 
       {result && (
         <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--line)' }}>

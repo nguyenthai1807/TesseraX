@@ -66,6 +66,9 @@ export function transformVertices(
   return baseVertices.map(([x, y]) => [round3(tx - x), round3(ty - y)]);
 }
 
+/** Input pieces never change after loading, so each base outline needs its bounding box only once. */
+const baseBBoxCache = new WeakMap<[number, number][], BBox>();
+
 /**
  * Computes tx, ty so that the transformed piece's bounding box starts at (targetMinX, targetMinY).
  */
@@ -75,7 +78,11 @@ export function translationForOrigin(
   targetMinX: number,
   targetMinY: number
 ): { tx: number; ty: number } {
-  const b = computeBBox(baseVertices);
+  let b = baseBBoxCache.get(baseVertices);
+  if (!b) {
+    b = computeBBox(baseVertices);
+    baseBBoxCache.set(baseVertices, b);
+  }
   if (rotation === 0) {
     return { tx: targetMinX - b.minX, ty: targetMinY - b.minY };
   }
@@ -124,13 +131,7 @@ export function pointStrictlyInPolygon(
   eps = TOL_MM
 ): boolean {
   const n = poly.length;
-  for (let i = 0; i < n; i++) {
-    const [ax, ay] = poly[i];
-    const [bx, by] = poly[(i + 1) % n];
-    if (pointOnSegment(px, py, ax, ay, bx, by, eps)) {
-      return false;
-    }
-  }
+  // Parity test first: it is far cheaper than the distance-to-edge test and rejects most points
   let inside = false;
   for (let i = 0, j = n - 1; i < n; j = i++) {
     const [xi, yi] = poly[i];
@@ -139,7 +140,20 @@ export function pointStrictlyInPolygon(
       yi > py !== yj > py && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi;
     if (intersect) inside = !inside;
   }
-  return inside;
+  if (!inside) return false;
+  for (let i = 0; i < n; i++) {
+    const [ax, ay] = poly[i];
+    const [bx, by] = poly[(i + 1) % n];
+    if (pointOnSegment(px, py, ax, ay, bx, by, eps)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Cheap reject: a point outside a polygon's bounding box cannot be strictly inside it. */
+function inBBox(x: number, y: number, b: BBox): boolean {
+  return x >= b.minX && x <= b.maxX && y >= b.minY && y <= b.maxY;
 }
 
 function segmentsProperlyIntersect(
@@ -161,6 +175,7 @@ function segmentsProperlyIntersect(
   if (Math.abs(denom) < 1e-9) return false;
   const t = ((cx - ax) * sY - (cy - ay) * sX) / denom;
   const u = ((cx - ax) * rY - (cy - ay) * rX) / denom;
+  if (t <= 0 || t >= 1 || u <= 0 || u >= 1) return false;
   const rLen = Math.hypot(rX, rY);
   const sLen = Math.hypot(sX, sY);
   const tEps = rLen > 1e-6 ? eps / rLen : 0.01;
@@ -199,6 +214,14 @@ export function polygonsOverlap(
     for (let j = 0; j < nB; j++) {
       const [cx, cy] = polyB[j];
       const [dx, dy] = polyB[(j + 1) % nB];
+      if (
+        (cx < eMinX && dx < eMinX) ||
+        (cx > eMaxX && dx > eMaxX) ||
+        (cy < eMinY && dy < eMinY) ||
+        (cy > eMaxY && dy > eMaxY)
+      ) {
+        continue;
+      }
       if (segmentsProperlyIntersect(ax, ay, bx, by, cx, cy, dx, dy, eps)) {
         return true;
       }
@@ -211,11 +234,11 @@ export function polygonsOverlap(
   const nudge = Math.max(eps * 4, 0.05);
   for (let i = 0; i < nA; i++) {
     const [x, y] = polyA[i];
-    if (pointStrictlyInPolygon(x, y, polyB, eps)) return true;
+    if (inBBox(x, y, bboxB) && pointStrictlyInPolygon(x, y, polyB, eps)) return true;
     const [nx, ny] = polyA[(i + 1) % nA];
     const mx = (x + nx) * 0.5;
     const my = (y + ny) * 0.5;
-    if (pointStrictlyInPolygon(mx, my, polyB, eps)) return true;
+    if (inBBox(mx, my, bboxB) && pointStrictlyInPolygon(mx, my, polyB, eps)) return true;
     const ex = nx - x;
     const ey = ny - y;
     const len = Math.hypot(ex, ey);
@@ -223,7 +246,7 @@ export function polygonsOverlap(
       // Inward normal for CCW polygon (signA = +1) is (-ey, ex) / len
       const ix = mx + (-ey * signA / len) * nudge;
       const iy = my + (ex * signA / len) * nudge;
-      if (pointStrictlyInPolygon(ix, iy, polyA, eps * 0.25) && pointStrictlyInPolygon(ix, iy, polyB, eps)) {
+      if (inBBox(ix, iy, bboxB) && pointStrictlyInPolygon(ix, iy, polyB, eps) && pointStrictlyInPolygon(ix, iy, polyA, eps * 0.25)) {
         return true;
       }
     }
@@ -233,18 +256,18 @@ export function polygonsOverlap(
   const signB = signedArea(polyB) >= 0 ? 1 : -1;
   for (let j = 0; j < nB; j++) {
     const [x, y] = polyB[j];
-    if (pointStrictlyInPolygon(x, y, polyA, eps)) return true;
+    if (inBBox(x, y, bboxA) && pointStrictlyInPolygon(x, y, polyA, eps)) return true;
     const [nx, ny] = polyB[(j + 1) % nB];
     const mx = (x + nx) * 0.5;
     const my = (y + ny) * 0.5;
-    if (pointStrictlyInPolygon(mx, my, polyA, eps)) return true;
+    if (inBBox(mx, my, bboxA) && pointStrictlyInPolygon(mx, my, polyA, eps)) return true;
     const ex = nx - x;
     const ey = ny - y;
     const len = Math.hypot(ex, ey);
     if (len > 1e-6) {
       const ix = mx + (-ey * signB / len) * nudge;
       const iy = my + (ex * signB / len) * nudge;
-      if (pointStrictlyInPolygon(ix, iy, polyB, eps * 0.25) && pointStrictlyInPolygon(ix, iy, polyA, eps)) {
+      if (inBBox(ix, iy, bboxA) && pointStrictlyInPolygon(ix, iy, polyA, eps) && pointStrictlyInPolygon(ix, iy, polyB, eps * 0.25)) {
         return true;
       }
     }

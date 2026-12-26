@@ -206,7 +206,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="reveal-block">
           <div className="section-kicker">{t.strengthsKicker}</div>
           <h2 className="section-heading">{t.strengthsTitle}</h2>
-          <p style={{ color: 'var(--ink-2)', maxWidth: 740, fontSize: 15 }}>{t.strengthsSub}</p>
+          <p style={{ color: 'var(--ink-2)', maxWidth: 740, fontSize: 'var(--fs-body)' }}>{t.strengthsSub}</p>
         </div>
 
         <div className="bento-grid">
@@ -288,7 +288,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="impact-stat highlight">
               <span>Tiết kiệm trực tiếp & ESG</span>
               <strong style={{ color: 'var(--pass)' }}>+{savedFabricM.toLocaleString('vi-VN')} m vải</strong>
-              <small style={{ color: 'var(--ink-2)', fontSize: 12 }}>Giảm ước tính ~{savedCo2Kg.toLocaleString('vi-VN')} kg CO₂ phế liệu dệt</small>
+              <small style={{ color: 'var(--ink-2)', fontSize: 'var(--fs-small)' }}>Giảm ước tính ~{savedCo2Kg.toLocaleString('vi-VN')} kg CO₂ phế liệu dệt</small>
             </div>
           </div>
         </div>
@@ -301,29 +301,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <h2 className="section-heading" style={{ marginBottom: 22 }}>{t.workflowTitle}</h2>
           <div className="grid-3">
             <div className="metric-tile" style={{ padding: 18 }}>
-              <div style={{ fontWeight: 800, color: 'var(--red)', fontSize: 12, marginBottom: 6 }}>BƯỚC 1</div>
-              <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 16, color: 'var(--navy)', marginBottom: 6 }}>
+              <div style={{ fontWeight: 800, color: 'var(--red)', fontSize: 'var(--fs-small)', marginBottom: 6 }}>BƯỚC 1</div>
+              <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 'var(--fs-lead)', color: 'var(--navy)', marginBottom: 6 }}>
                 Tải file JSON đơn hàng & rập
               </div>
-              <p style={{ fontSize: 13, color: 'var(--ink-2)' }}>
+              <p style={{ fontSize: 'var(--fs-ui)', color: 'var(--ink-2)' }}>
                 Khổ vải W cố định tự động nhận diện. Nhập giới hạn bàn cắt/số lớp nếu cần hoặc để trống để phần mềm tự đề xuất tối ưu.
               </p>
             </div>
             <div className="metric-tile" style={{ padding: 18 }}>
-              <div style={{ fontWeight: 800, color: 'var(--red)', fontSize: 12, marginBottom: 6 }}>BƯỚC 2</div>
-              <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 16, color: 'var(--navy)', marginBottom: 6 }}>
+              <div style={{ fontWeight: 800, color: 'var(--red)', fontSize: 'var(--fs-small)', marginBottom: 6 }}>BƯỚC 2</div>
+              <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 'var(--fs-lead)', color: 'var(--navy)', marginBottom: 6 }}>
                 So sánh ≥ 03 phương án & 8 chỉ tiêu
               </div>
-              <p style={{ fontSize: 13, color: 'var(--ink-2)' }}>
+              <p style={{ fontSize: 'var(--fs-ui)', color: 'var(--ink-2)' }}>
                 Đối chiếu hiệu suất %, tổng mét vải, định mức từng cỡ, vải thừa và kiểm định hợp lệ tức thời trước khi cắt.
               </p>
             </div>
             <div className="metric-tile" style={{ padding: 18 }}>
-              <div style={{ fontWeight: 800, color: 'var(--red)', fontSize: 12, marginBottom: 6 }}>BƯỚC 3</div>
-              <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 16, color: 'var(--navy)', marginBottom: 6 }}>
+              <div style={{ fontWeight: 800, color: 'var(--red)', fontSize: 'var(--fs-small)', marginBottom: 6 }}>BƯỚC 3</div>
+              <div style={{ fontFamily: 'var(--display)', fontWeight: 700, fontSize: 'var(--fs-lead)', color: 'var(--navy)', marginBottom: 6 }}>
                 Chỉnh tay CAD & Xuất JSON chuẩn
               </div>
-              <p style={{ fontSize: 13, color: 'var(--ink-2)' }}>
+              <p style={{ fontSize: 'var(--fs-ui)', color: 'var(--ink-2)' }}>
                 Tinh chỉnh trực tiếp trên bản vẽ SVG, xuất file JSON <code>{'{ markers, placements }'}</code>, SVG và in báo cáo cho xưởng cắt.
               </p>
             </div>
