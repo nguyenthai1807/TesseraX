@@ -1,0 +1,173 @@
+{
+  "dataset_file": "dev3-105-pcs.json",
+  "dataset_path": "dataset\\dev3-105-pcs.json",
+  "rotation_mode": "ALL_ONE_WAY",
+  "solver_version": "iter7_0_all_one_way",
+  "total_order_pcs": 105,
+  "pcs_per_set": 4,
+  "best_plan_index": 2,
+  "proposed_constraints": {
+    "max_plies": 100,
+    "max_sets_per_marker": 35,
+    "max_table_length": 13500.0
+  },
+  "total_elapsed_sec": 5.847,
+  "plans": [
+    {
+      "plan_id": "Plan_A_ExactDiv_Full",
+      "strategy_name": "Exact Divisor (35 sets × 3 plies)",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "M": 35
+          },
+          "plies": 3,
+          "spreads": [
+            3
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 1,
+        "num_spreads": 1,
+        "marker_lengths_m": [
+          13.495239
+        ],
+        "marker_efficiencies_pct": [
+          92.619
+        ],
+        "overall_efficiency_pct": 92.619,
+        "total_fabric_m": 40.485717,
+        "theoretical_100pct_fabric_m": 37.497483,
+        "avg_consumption_m_per_pc": 0.385578,
+        "size_consumption_m_per_pc": {
+          "M": 0.385578
+        },
+        "waste_fabric_m": 2.988234,
+        "min_gap_mm": 0.004,
+        "processing_time_min": 0.0967,
+        "processing_time_sec": 5.8
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "plan_id": "Plan_B_ExactDiv_Large",
+      "strategy_name": "Exact Divisor (21 sets × 5 plies)",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "M": 21
+          },
+          "plies": 5,
+          "spreads": [
+            5
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 1,
+        "num_spreads": 1,
+        "marker_lengths_m": [
+          8.501539
+        ],
+        "marker_efficiencies_pct": [
+          88.2134
+        ],
+        "overall_efficiency_pct": 88.2134,
+        "total_fabric_m": 42.507695,
+        "theoretical_100pct_fabric_m": 37.497483,
+        "avg_consumption_m_per_pc": 0.404835,
+        "size_consumption_m_per_pc": {
+          "M": 0.404835
+        },
+        "waste_fabric_m": 5.010212,
+        "min_gap_mm": 0.004,
+        "processing_time_min": 0.097,
+        "processing_time_sec": 5.817
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "plan_id": "Plan_C_ExactDiv_Medium",
+      "strategy_name": "Exact Divisor (15 sets × 7 plies)",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "M": 15
+          },
+          "plies": 7,
+          "spreads": [
+            7
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 1,
+        "num_spreads": 1,
+        "marker_lengths_m": [
+          5.735049
+        ],
+        "marker_efficiencies_pct": [
+          93.4043
+        ],
+        "overall_efficiency_pct": 93.4043,
+        "total_fabric_m": 40.145343,
+        "theoretical_100pct_fabric_m": 37.497483,
+        "avg_consumption_m_per_pc": 0.382337,
+        "size_consumption_m_per_pc": {
+          "M": 0.382337
+        },
+        "waste_fabric_m": 2.64786,
+        "min_gap_mm": 0.0041,
+        "processing_time_min": 0.0971,
+        "processing_time_sec": 5.826
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "plan_id": "Plan_D_ExactDiv_Compact",
+      "strategy_name": "Exact Divisor (7 sets × 15 plies)",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "M": 7
+          },
+          "plies": 15,
+          "spreads": [
+            15
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 1,
+        "num_spreads": 1,
+        "marker_lengths_m": [
+          2.920044
+        ],
+        "marker_efficiencies_pct": [
+          85.6094
+        ],
+        "overall_efficiency_pct": 85.6094,
+        "total_fabric_m": 43.800661,
+        "theoretical_100pct_fabric_m": 37.497483,
+        "avg_consumption_m_per_pc": 0.417149,
+        "size_consumption_m_per_pc": {
+          "M": 0.417149
+        },
+        "waste_fabric_m": 6.303178,
+        "min_gap_mm": 0.004,
+        "processing_time_min": 0.0974,
+        "processing_time_sec": 5.844
+      },
+      "valid": true,
+      "errors": []
+    }
+  ]
+}

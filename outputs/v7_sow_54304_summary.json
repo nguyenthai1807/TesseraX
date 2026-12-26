@@ -1,0 +1,209 @@
+{
+  "dataset_file": "54304.json",
+  "dataset_path": "dataset\\54304.json",
+  "rotation_mode": "SET_ONE_WAY",
+  "solver_version": "iter7_0_set_one_way",
+  "total_order_pcs": 1005,
+  "pcs_per_set": 21,
+  "best_plan_index": 1,
+  "proposed_constraints": {
+    "max_plies": 100,
+    "max_sets_per_marker": 16,
+    "max_table_length": 12300.0
+  },
+  "total_elapsed_sec": 6.108,
+  "plans": [
+    {
+      "plan_id": "Plan_A_EvenPair_Bulk",
+      "strategy_name": "Even-Pair 2-Marker Bulk (≤13 sets/marker)",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "S": 6,
+            "M": 2,
+            "L": 4,
+            "XL": 1
+          },
+          "plies": 45,
+          "spreads": [
+            45
+          ]
+        },
+        {
+          "marker_id": 2,
+          "ratio": {
+            "S": 2,
+            "M": 6,
+            "L": 1,
+            "XL": 3
+          },
+          "plies": 35,
+          "spreads": [
+            35
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 2,
+        "num_spreads": 2,
+        "marker_lengths_m": [
+          9.503644,
+          8.76139
+        ],
+        "marker_efficiencies_pct": [
+          80.6236,
+          82.5218
+        ],
+        "overall_efficiency_pct": 81.4163,
+        "total_fabric_m": 734.312631,
+        "theoretical_100pct_fabric_m": 597.849983,
+        "avg_consumption_m_per_pc": 0.730659,
+        "size_consumption_m_per_pc": {
+          "S": 0.687433,
+          "M": 0.714908,
+          "L": 0.769108,
+          "XL": 0.805031
+        },
+        "waste_fabric_m": 136.462648,
+        "min_gap_mm": 0.004,
+        "processing_time_min": 0.0991,
+        "processing_time_sec": 5.944
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "plan_id": "Plan_B_EvenPair_Balanced",
+      "strategy_name": "Even-Pair 2-Marker Balanced (≤11 sets/marker)",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "S": 4,
+            "M": 4,
+            "L": 1,
+            "XL": 2
+          },
+          "plies": 55,
+          "spreads": [
+            55
+          ]
+        },
+        {
+          "marker_id": 2,
+          "ratio": {
+            "S": 3,
+            "M": 2,
+            "L": 4,
+            "XL": 1
+          },
+          "plies": 40,
+          "spreads": [
+            40
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 2,
+        "num_spreads": 2,
+        "marker_lengths_m": [
+          7.8875,
+          7.442318
+        ],
+        "marker_efficiencies_pct": [
+          82.5673,
+          80.5067
+        ],
+        "overall_efficiency_pct": 81.7287,
+        "total_fabric_m": 731.505231,
+        "theoretical_100pct_fabric_m": 597.849983,
+        "avg_consumption_m_per_pc": 0.727866,
+        "size_consumption_m_per_pc": {
+          "S": 0.680537,
+          "M": 0.714345,
+          "L": 0.768184,
+          "XL": 0.804397
+        },
+        "waste_fabric_m": 133.655247,
+        "min_gap_mm": 0.004,
+        "processing_time_min": 0.0999,
+        "processing_time_sec": 5.993
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "plan_id": "Plan_C_HighDensity_Bulk",
+      "strategy_name": "Bulk Multi-Size (≤16 sets/marker)",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "S": 6,
+            "M": 5,
+            "L": 3,
+            "XL": 2
+          },
+          "plies": 55,
+          "spreads": [
+            55
+          ]
+        },
+        {
+          "marker_id": 2,
+          "ratio": {
+            "L": 10,
+            "XL": 6
+          },
+          "plies": 5,
+          "spreads": [
+            5
+          ]
+        },
+        {
+          "marker_id": 3,
+          "ratio": {
+            "S": 2,
+            "M": 5,
+            "XL": 2
+          },
+          "plies": 5,
+          "spreads": [
+            5
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 3,
+        "num_spreads": 3,
+        "marker_lengths_m": [
+          11.766883,
+          12.213974,
+          6.569859
+        ],
+        "marker_efficiencies_pct": [
+          80.3686,
+          83.3646,
+          81.6176
+        ],
+        "overall_efficiency_pct": 80.6709,
+        "total_fabric_m": 741.097718,
+        "theoretical_100pct_fabric_m": 597.849983,
+        "avg_consumption_m_per_pc": 0.737411,
+        "size_consumption_m_per_pc": {
+          "S": 0.692584,
+          "M": 0.727983,
+          "L": 0.767976,
+          "XL": 0.814064
+        },
+        "waste_fabric_m": 143.247735,
+        "min_gap_mm": 0.004,
+        "processing_time_min": 0.1004,
+        "processing_time_sec": 6.026
+      },
+      "valid": true,
+      "errors": []
+    }
+  ]
+}

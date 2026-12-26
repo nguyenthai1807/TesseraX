@@ -1,5 +1,6 @@
-﻿# Compiled C++ binaries & build artifacts
+# Compiled C++ binaries & build artifacts
 *.exe
+!marker_solver.exe
 *.out
 *.o
 *.obj

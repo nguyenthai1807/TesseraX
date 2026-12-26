@@ -39,10 +39,10 @@ def run_streamed(cmd):
 def main():
     parser = argparse.ArgumentParser(description="Run all 11 datasets and log live to Google Sheet")
     parser.add_argument("--mode", default="FREE_180", choices=["ALL_ONE_WAY", "SET_ONE_WAY", "FREE_180"])
-    parser.add_argument("--time", type=float, default=255.0)
-    parser.add_argument("--version", default="iter6_0_innerbit_sdf_sparrow_evenplan")
-    parser.add_argument("--note", default="v6.0: InnerBit+SDF_Sparrow+BitPocket+Chevron+Even2Marker")
-    parser.add_argument("--prefix", default="v6_full")
+    parser.add_argument("--time", type=float, default=6.8)
+    parser.add_argument("--version", default="iter6_1_turbo_sub10s")
+    parser.add_argument("--note", default="v6.1-turbo: Sub-10s FastDeadline+ParallelCold+STRtreeBox+WarmPolish")
+    parser.add_argument("--prefix", default="v6_fast")
     args = parser.parse_args()
 
     os.makedirs("outputs", exist_ok=True)
