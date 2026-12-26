@@ -2119,9 +2119,31 @@ main.main-content {
   pointer-events: none;
 }
 
-.app-shell > *:not(.fabric-physics-bg) {
+.app-shell > main,
+.app-shell > .landing-wrap {
   position: relative;
   z-index: 1;
+}
+
+.mascot-walker-gpu {
+  position: fixed !important;
+  left: 0;
+  bottom: 12px;
+  z-index: 84 !important;
+}
+
+.chat-orb-fab {
+  position: fixed !important;
+  right: 22px;
+  bottom: 20px;
+  z-index: 88 !important;
+}
+
+.mascot-welcome-floating {
+  position: fixed !important;
+  right: 22px;
+  bottom: 106px;
+  z-index: 86 !important;
 }
 
 .apple-nav-wrap {
