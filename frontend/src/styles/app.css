@@ -2388,3 +2388,192 @@ main.main-content {
   0%, 100% { opacity: 0.7; transform: scale(0.96); }
   50% { opacity: 1; transform: scale(1.08); }
 }
+
+
+/* =========================================================
+   INFINITE CUT-AROUND "TesseraX" & RESTORE HERO ANIMATION
+   + BALANCED 3-COL BENTO GRID WITH WIDE ILLUSTRATED CARD
+   ========================================================= */
+.cutout-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 28px;
+}
+
+/* 4 surrounding denim-tinted fabric trim panels framing TesseraX */
+.offcut-panel {
+  position: absolute;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(53, 95, 143, 0.14) 0px,
+      rgba(53, 95, 143, 0.14) 2px,
+      rgba(255, 255, 255, 0.22) 2px,
+      rgba(255, 255, 255, 0.22) 7px
+    );
+  backdrop-filter: blur(2.5px);
+  -webkit-backdrop-filter: blur(2.5px);
+  will-change: transform, opacity;
+}
+
+.offcut-top {
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 26.4%;
+  border-bottom: 1.5px dashed rgba(53, 95, 143, 0.35);
+  animation: peelTopLoop 10.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.offcut-bottom {
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 26.4%;
+  border-top: 1.5px dashed rgba(53, 95, 143, 0.35);
+  animation: peelBottomLoop 10.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.offcut-left {
+  top: 26.4%;
+  bottom: 26.4%;
+  left: 0;
+  width: 11%;
+  border-right: 1.5px dashed rgba(53, 95, 143, 0.35);
+  animation: peelLeftLoop 10.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.offcut-right {
+  top: 26.4%;
+  bottom: 26.4%;
+  right: 0;
+  width: 11%;
+  border-left: 1.5px dashed rgba(53, 95, 143, 0.35);
+  animation: peelRightLoop 10.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes peelTopLoop {
+  0%, 34% { transform: translate3d(0, 0, 0); opacity: 0.72; }
+  54%, 72% { transform: translate3d(0, -110%, 0) rotate(-1.5deg); opacity: 0; }
+  90%, 100% { transform: translate3d(0, 0, 0); opacity: 0.72; }
+}
+
+@keyframes peelBottomLoop {
+  0%, 34% { transform: translate3d(0, 0, 0); opacity: 0.72; }
+  54%, 72% { transform: translate3d(0, 110%, 0) rotate(1.5deg); opacity: 0; }
+  90%, 100% { transform: translate3d(0, 0, 0); opacity: 0.72; }
+}
+
+@keyframes peelLeftLoop {
+  0%, 34% { transform: translate3d(0, 0, 0); opacity: 0.72; }
+  54%, 72% { transform: translate3d(-120%, 0, 0) rotate(-3deg); opacity: 0; }
+  90%, 100% { transform: translate3d(0, 0, 0); opacity: 0.72; }
+}
+
+@keyframes peelRightLoop {
+  0%, 34% { transform: translate3d(0, 0, 0); opacity: 0.72; }
+  54%, 72% { transform: translate3d(120%, 0, 0) rotate(3deg); opacity: 0; }
+  90%, 100% { transform: translate3d(0, 0, 0); opacity: 0.72; }
+}
+
+.cutout-path-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cutout-trace-guide {
+  stroke: rgba(7, 29, 60, 0.16);
+  stroke-width: 1.8;
+  stroke-dasharray: 8 8;
+  animation: guideFadeLoop 10.5s ease-in-out infinite;
+}
+
+@keyframes guideFadeLoop {
+  0%, 38% { opacity: 0.85; }
+  54%, 74% { opacity: 0.12; }
+  92%, 100% { opacity: 0.85; }
+}
+
+/* Glowing crimson laser cut tracing all 4 edges around TesseraX (perimeter ~ 2040) */
+.cutout-trace-laser {
+  stroke: #da241c;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-dasharray: 2060;
+  stroke-dashoffset: 2060;
+  filter: drop-shadow(0 0 8px rgba(218, 36, 28, 0.6));
+  animation: laserPerimeterLoop 10.5s cubic-bezier(0.25, 1, 0.5, 1) infinite;
+}
+
+@keyframes laserPerimeterLoop {
+  0% { stroke-dashoffset: 2060; opacity: 0; }
+  5% { opacity: 0.95; }
+  34% { stroke-dashoffset: 0; opacity: 0.95; }
+  46% { stroke-dashoffset: 0; opacity: 0; }
+  100% { stroke-dashoffset: 2060; opacity: 0; }
+}
+
+/* Precision cutter spark gliding around the rectangular cut path */
+.cutter-head-dot {
+  offset-path: path("M 138 148 H 862 A 28 28 0 0 1 890 176 V 384 A 28 28 0 0 1 862 412 H 138 A 28 28 0 0 1 110 384 V 176 A 28 28 0 0 1 138 148 Z");
+  offset-distance: 0%;
+  animation: cutterDotLoop 10.5s cubic-bezier(0.25, 1, 0.5, 1) infinite;
+}
+
+@keyframes cutterDotLoop {
+  0% { offset-distance: 0%; opacity: 0; }
+  4% { opacity: 1; }
+  34% { offset-distance: 100%; opacity: 1; }
+  38% { offset-distance: 100%; opacity: 0; }
+  100% { offset-distance: 0%; opacity: 0; }
+}
+
+/* Balanced 3-column Bento Grid with Wide Illustrated Card next to 04 */
+@media (min-width: 960px) {
+  .bento-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .bento-visual-wide {
+    grid-column: span 2;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 22px;
+    align-items: center;
+    padding: 20px 24px;
+  }
+}
+
+.bento-visual-wide {
+  padding: 20px;
+}
+
+.bento-visual-media {
+  border-radius: 18px;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  background: #e6ecf4;
+  border: 1px solid rgba(7, 29, 60, 0.08);
+}
+
+.bento-visual-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 900ms cubic-bezier(0.19, 1, 0.22, 1);
+}
+
+.bento-visual-wide:hover .bento-visual-media img {
+  transform: scale(1.045);
+}
+
+.bento-visual-caption {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}

@@ -83,14 +83,47 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         <div className="hero-content">
           <span className="hero-eyebrow">{t.heroEyebrow}</span>
 
-          {/* Seamless Frameless 3D Fabric-Sculpted "TesseraX" Hero (blended directly into background!) */}
+          {/* Seamless Frameless 3D Fabric-Sculpted "TesseraX" Hero with Infinite Cut-Around & Restore Loop */}
           <div className="fabric-hero-seamless">
             <img
               src="/tesserax_fabric_hero.jpg"
               alt="TesseraX — chữ được tạo hình từ những tấm vải dệt may"
               className="fabric-hero-img-seamless"
             />
-            <div className="laser-cut-beam" aria-hidden="true" />
+
+            {/* Infinite Cut-Out Overlay: 4 denim offcut panels frame TesseraX -> cutter traces perimeter -> offcuts peel away -> restore smoothly */}
+            <div className="cutout-stage" aria-hidden="true">
+              <div className="offcut-panel offcut-top" />
+              <div className="offcut-panel offcut-bottom" />
+              <div className="offcut-panel offcut-left" />
+              <div className="offcut-panel offcut-right" />
+
+              <svg className="cutout-path-svg" viewBox="0 0 1000 560" fill="none" preserveAspectRatio="none">
+                {/* Dashed perimeter cut path framing TesseraX */}
+                <rect
+                  x="110"
+                  y="148"
+                  width="780"
+                  height="264"
+                  rx="28"
+                  className="cutout-trace-guide"
+                />
+                <rect
+                  x="110"
+                  y="148"
+                  width="780"
+                  height="264"
+                  rx="28"
+                  className="cutout-trace-laser"
+                />
+                {/* Moving glowing precision cutter head following the perimeter */}
+                <g className="cutter-head-dot">
+                  <circle r="7" fill="#da241c" />
+                  <circle r="15" fill="rgba(218, 36, 28, 0.24)" />
+                  <circle r="3" fill="#ffffff" />
+                </g>
+              </svg>
+            </div>
           </div>
 
           <h1 className="hero-headline">
@@ -237,13 +270,42 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="bento-metric">Kết hợp thuật toán & kinh nghiệm thực chiến</div>
           </article>
 
-          <article className="bento-card reveal-block" style={{ transitionDelay: '360ms' }}>
+          <article className="bento-card reveal-block" style={{ transitionDelay: '300ms' }}>
             <span className="bento-num">04</span>
             <h3 className="bento-title">Đa nền tảng Rust/Tauri & Bảo mật doanh nghiệp</h3>
             <p className="bento-desc">
               Hoạt động mượt trên Web (Desktop & Mobile), sẵn sàng đóng gói ứng dụng Desktop/Mobile bằng Tauri v2 (Rust) tối ưu CPU/RAM. Dữ liệu rập cô lập tuyệt đối cùng trợ lý AI Tessy an toàn.
             </p>
             <div className="bento-metric">Sẵn sàng mở rộng đa nhà máy · Minh bạch AI</div>
+          </article>
+
+          {/* Wide 2-column Illustrated Feature Card filling the space beside Card 04 */}
+          <article className="bento-card bento-visual-wide reveal-block" style={{ transitionDelay: '380ms' }}>
+            <div className="bento-visual-media">
+              <img
+                src="/illustrations/bento-ecosystem.jpg"
+                alt="Hệ sinh thái giác sơ đồ đa nền tảng cho doanh nghiệp dệt may"
+              />
+            </div>
+            <div className="bento-visual-caption">
+              <div>
+                <span className="badge badge-navy" style={{ marginBottom: 8 }}>Web · Desktop · Mobile · Phòng cắt</span>
+                <h3 className="bento-title" style={{ marginBottom: 6 }}>
+                  Đồng bộ mượt từ phòng kỹ thuật rập đến bàn trải vải
+                </h3>
+                <p className="bento-desc">
+                  Kỹ sư rập thiết lập trên máy tính, quản đốc xưởng kiểm tra sơ đồ trên máy tính bảng hoặc điện thoại với cùng một file JSON chuẩn — tiết kiệm thời gian chuyển giao giữa các chuyền may.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-navy btn-sm"
+                style={{ alignSelf: 'flex-start', marginTop: 10 }}
+                onClick={() => onStartStudio('cad')}
+              >
+                Xem trực tiếp trên CAD →
+              </button>
+            </div>
           </article>
         </div>
       </section>
