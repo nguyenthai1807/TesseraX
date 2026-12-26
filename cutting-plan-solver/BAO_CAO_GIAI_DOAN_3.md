@@ -1,6 +1,6 @@
 # Báo cáo Giai đoạn 3: tối ưu hiệu suất
 
-Ngày 27/12/2026. Bản solver chốt: commit `dd59194`, nhánh `fe2-chatbot`, thư mục `cutting-plan-solver/solver`.
+Ngày 27/12/2026. Thuật toán: **TesseraX Sparrow-NFP v2**, commit `dd59194`, nhánh `fe2-chatbot`, thư mục `cutting-plan-solver/solver`.
 
 ## 1. Tóm tắt
 

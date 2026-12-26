@@ -35,7 +35,7 @@ for i, n in enumerate(OLD_SHEET):
     rows.append((s["util"], n + ("" if src == "chốt" else " (cũ)"), old["util"], good, sum(not r["ok"] for r in runs.values()), s, k, plan, len(runs)))
     j = i + 2
     sheet.append([i, n + ".json", "FREE_180", sum(rep_o for rep_o in json.load(open(data))["order"].values()), None, f"{k['n_markers']} / {k['n_spreads']}", round(s["fabric_m"], 3), round(s["ideal_m"], 3), f"=G{j}-H{j}", f"=ROUND(H{j}/G{j}*100;2)",
-                  round(min(s["min_gap"], s["min_edge"]), 5), rep["runtime_s"], "✅", p["name"], "chot_dd59194" if src == "chốt" else "cpp_sparrow_nfp_v1", f"{plan} | " + (f"tốt nhất trong {len(good)} lần chạy 300 giây" if src == "chốt" else "lần chạy 300 giây trước vẫn tốt nhất"), OLD_SHEET[n], f"=J{j}-Q{j}"])
+                  round(min(s["min_gap"], s["min_edge"]), 5), rep["runtime_s"], "✅", p["name"], "TesseraX Sparrow-NFP v2" if src == "chốt" else "TesseraX Sparrow-NFP v1", f"{plan} | " + (f"tốt nhất trong {len(good)} lần chạy 300 giây" if src == "chốt" else "lần chạy 300 giây trước vẫn tốt nhất"), OLD_SHEET[n], f"=J{j}-Q{j}"])
 rows.sort(reverse=True)
 T = "\n".join(f"| {n} | {vn(OLD_SHEET[n.split(" ")[0]])} | {vn(o)} | **{vn(u)}** | {vn(st.mean(g)) if cnt else '–'} | {vn(min(g)) + '–' + vn(max(g)) if cnt else '–'} | {cnt} | {'Đạt' if u >= 90 else 'Chưa'} | {vn(s['fabric_m'])} |" for u, n, o, g, b, s, k, plan, cnt in rows)
 avg = I / sum(i / (u / 100) for i, u in one) * 100

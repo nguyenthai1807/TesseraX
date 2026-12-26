@@ -1,10 +1,12 @@
-# Cutting Plan Solver (giác sơ đồ + kế hoạch cắt)
+# TesseraX Sparrow-NFP v2 (giác sơ đồ + kế hoạch cắt)
+
+Giải thích thuật toán để thuyết trình: `THUYET_MINH_THUAT_TOAN.md`.
 
 Lõi C++20 kiểu Sparrow, lập kế hoạch bằng OR-Tools, validator độc lập bằng Shapely.
 
 | Thư mục | Trạng thái |
 |---|---|
-| `solver/` | **BẢN CHỐT** (27/12, 02:58): Giai đoạn 2 kèm bản vá đóng tiến trình; 42/42 ca stress, 15/15 test API. Web app gọi `solver/api.py` |
+| `solver/` | **Bản dùng cho web (v2)**; 42/42 ca stress, 15/15 test API. Web app gọi `solver/api.py` |
 | `phase3_wip/` | Các thử nghiệm Giai đoạn 3 (toán tử, mô hình đảo, Major-First). **Không biến thể nào tăng rõ hơn sai số đo, nên không gộp** |
 | `scripts/`, `data_stress/` | bộ test, benchmark, ablation |
 | `BAO_CAO_GIAI_DOAN_1.md`, `BAO_CAO_GIAI_DOAN_2.md`, `DATASET_AUDIT_REPORT.md` | báo cáo |
