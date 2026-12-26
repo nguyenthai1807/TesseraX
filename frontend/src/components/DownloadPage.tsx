@@ -20,8 +20,8 @@ function detectPlatform(): PlatformKey {
 
 // shortcut: macOS (.dmg) and Linux (.AppImage) binaries require macOS/Linux build hosts; Windows .exe is built and served locally from /downloads/
 const RELEASES_URL = 'https://github.com/nguyenthai1807/TesseraX/releases';
-const WIN_DOWNLOAD_URL = '/downloads/TesseraX-Desktop-2.0.0-win-x64.exe';
-const WIN_FILE_NAME = 'TesseraX-Desktop-2.0.0-win-x64.exe';
+const WIN_DOWNLOAD_URL = '/downloads/TesseraX-2.0.0-win-x64.exe';
+const WIN_FILE_NAME = 'TesseraX-2.0.0-win-x64.exe';
 
 export const DownloadPage: React.FC<DownloadPageProps> = ({ lang, onNavigate }) => {
   const L = pick(lang);
@@ -97,8 +97,8 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ lang, onNavigate }) 
       a.remove();
       setNotice(
         L(
-          `Đang tải xuống ${plat.fileName} (${plat.size}). Sau khi tải xong, bạn chỉ cần nhấp đúp để mở ứng dụng TesseraX Desktop.`,
-          `Downloading ${plat.fileName} (${plat.size}). Once finished, double-click the file to launch TesseraX Desktop.`
+          `Đang tải xuống ${plat.fileName} (${plat.size}). Sau khi tải xong, bạn chỉ cần nhấp đúp để mở ứng dụng TesseraX.`,
+          `Downloading ${plat.fileName} (${plat.size}). Once finished, double-click the file to launch TesseraX.`
         )
       );
       return;
@@ -140,18 +140,18 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ lang, onNavigate }) 
       <section className="download-hero">
         <div className="download-eyebrow">
           <TesseraXLogo size={20} />
-          <span>{L('TESSERAX DESKTOP · PHIÊN BẢN 2.0', 'TESSERAX DESKTOP · VERSION 2.0')}</span>
+          <span>{L('TESSERAX · PHIÊN BẢN 2.0', 'TESSERAX · VERSION 2.0')}</span>
         </div>
 
         <h1 className="download-title">
           {L('Tải TesseraX cho ', 'Download TesseraX for ')}
-          <span className="download-title-accent">{L('máy tính xưởng may.', 'your desktop.')}</span>
+          <span className="download-title-accent">{L('máy tính xưởng may.', 'your computer.')}</span>
         </h1>
 
         <p className="download-lead">
           {L(
-            'Ứng dụng Desktop nhẹ, hoạt động hoàn toàn ngoại tuyến với bộ giải giác sơ đồ chính xác 0,01 mm và giao diện đồng nhất trên Windows, macOS và Linux.',
-            'A fast, offline-ready desktop application powered by our 0.01 mm nesting engine across Windows, macOS, and Linux.'
+            'Ứng dụng nhẹ, hoạt động hoàn toàn ngoại tuyến với bộ giải giác sơ đồ chính xác 0,01 mm và giao diện đồng nhất trên Windows, macOS và Linux.',
+            'A fast, offline-ready application powered by our 0.01 mm nesting engine across Windows, macOS, and Linux.'
           )}
         </p>
 
@@ -259,7 +259,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ lang, onNavigate }) 
         })}
       </section>
 
-      <section className="download-highlights" aria-label={L('Ưu điểm phiên bản Desktop', 'Desktop highlights')}>
+      <section className="download-highlights" aria-label={L('Ưu điểm ứng dụng cài máy', 'App highlights')}>
         {highlights.map((item, i) => (
           <div key={i} className="download-highlight-card">
             <h3>{item.title}</h3>

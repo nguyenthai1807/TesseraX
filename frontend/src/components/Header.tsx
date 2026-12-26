@@ -191,9 +191,9 @@ export const Header: React.FC<HeaderProps> = ({
       },
       {
         group: L('Chức năng chính', 'Main Features'),
-        title: L('Tải ứng dụng TesseraX Desktop', 'Download TesseraX Desktop App'),
-        desc: L('Cài đặt bản máy tính chạy ngoại tuyến cho Windows, macOS và Linux.', 'Install the offline desktop app for Windows, macOS, and Linux.'),
-        keywords: 'tai ve download desktop app windows macos linux cai dat',
+        title: L('Tải ứng dụng TesseraX', 'Download TesseraX App'),
+        desc: L('Cài đặt bản máy tính chạy ngoại tuyến cho Windows, macOS và Linux.', 'Install the offline app for Windows, macOS, and Linux.'),
+        keywords: 'tai ve download app windows macos linux cai dat',
         action: () => go(() => onTabChange('download')),
       },
     ];
@@ -608,7 +608,7 @@ export const Header: React.FC<HeaderProps> = ({
             {[
               ...menus.map((m) => ({ tab: m.targetTab, label: t[m.labelKey] })),
               { tab: 'demo' as ActiveTab, label: L('Xem thử cắt vải', 'Interactive Demo') },
-              { tab: 'download' as ActiveTab, label: L('Tải ứng dụng Desktop', 'Download Desktop') },
+              { tab: 'download' as ActiveTab, label: L('Tải ứng dụng', 'Download App') },
             ].map((item) => (
               <button
                 key={item.tab}

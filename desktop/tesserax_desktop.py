@@ -70,14 +70,14 @@ def main() -> int:
 
     if sys.platform == "win32":
         try:
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("TesseraX.Desktop.2.0")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("TesseraX.App.2.0")
         except Exception:
             pass
 
     icon_path = resolve_icon_path()
     try:
         webview.create_window(
-            "TesseraX Desktop",
+            "TesseraX",
             url,
             width=1360,
             height=860,
