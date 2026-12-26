@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { DirectionMode, InputDataset, Lang, PlanConstraints, RotationDeg } from '../types/cutting';
 import type { QualifyingRecord } from '../services/apiClient';
 import { DICT } from '../i18n/translations';
-import { num, pick, say, type LocalText } from '../i18n/text';
+import { pick, type LocalText } from '../i18n/text';
 import { IconUpload } from './Icons';
 
 export interface SampleItem {
@@ -53,12 +53,8 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
   constraints,
   solving,
   uploadError,
-  qualifyingList,
-  qualifyingLoading = false,
   onAskUploadError,
   onLoadFile,
-  onLoadSample,
-  onLoadQualifyingSet,
   onChangeConstraints,
   onRunSolve,
   onCancelSolve,
@@ -67,11 +63,11 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
   const t = DICT[lang];
   const L = pick(lang);
   const fileRef = useRef<HTMLInputElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const [dragOver, setDragOver] = useState(false);
   const [elapsed, setElapsed] = useState(0);
-  const [libraryTab, setLibraryTab] = useState<'final' | 'qualifying'>('final');
-  const [qSearch, setQSearch] = useState('');
-  const [qCluster, setQCluster] = useState<string>('all');
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
+  const [focusedModeIdx, setFocusedModeIdx] = useState(0);
 
   useEffect(() => {
     if (!solving) return;
@@ -81,14 +77,16 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
     return () => window.clearInterval(timer);
   }, [solving, dataset]);
 
-  const filteredQualifying = useMemo(() => {
-    const needle = qSearch.trim().toLowerCase();
-    return qualifyingList.filter((r) => {
-      if (qCluster !== 'all' && r.cluster !== qCluster) return false;
-      if (!needle) return true;
-      return String(r.id).includes(needle) || r.file.toLowerCase().includes(needle);
-    });
-  }, [qualifyingList, qSearch, qCluster]);
+  useEffect(() => {
+    if (!modeMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setModeMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [modeMenuOpen]);
 
   const handleNumber = (raw: string): number | null => {
     const trimmed = raw.trim();
@@ -97,15 +95,50 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
     return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
   };
 
-  const modes: { id: DirectionMode; title: string; desc: string }[] = [
-    { id: 'one_way_all', title: t.modeAll, desc: t.modeAllDesc },
-    { id: 'one_way_per_set', title: t.modeSet, desc: t.modeSetDesc },
-    { id: 'free_180', title: t.modeFree, desc: t.modeFreeDesc },
+  const modes: { id: DirectionMode; badge: string; title: string; desc: string }[] = [
+    { id: 'one_way_all', badge: '0°', title: t.modeAll, desc: t.modeAllDesc },
+    { id: 'one_way_per_set', badge: '0° / 180°', title: t.modeSet, desc: t.modeSetDesc },
+    { id: 'free_180', badge: '180°', title: t.modeFree, desc: t.modeFreeDesc },
   ];
 
-  const totalOrder = dataset
-    ? Object.values(dataset.order).reduce((a, b) => a + b, 0)
-    : 0;
+  const activeModeIdx = Math.max(0, modes.findIndex((m) => m.id === constraints.directionMode));
+  const activeMode = modes[activeModeIdx] ?? modes[2];
+
+  const selectMode = (id: DirectionMode) => {
+    onChangeConstraints({ ...constraints, directionMode: id });
+    setModeMenuOpen(false);
+  };
+
+  const handleDropdownKeyDown = (e: React.KeyboardEvent) => {
+    if (!modeMenuOpen) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setFocusedModeIdx(activeModeIdx);
+        setModeMenuOpen(true);
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      setModeMenuOpen(false);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setFocusedModeIdx((i) => (i + 1) % modes.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setFocusedModeIdx((i) => (i - 1 + modes.length) % modes.length);
+    } else if (e.key === 'Home') {
+      e.preventDefault();
+      setFocusedModeIdx(0);
+    } else if (e.key === 'End') {
+      e.preventDefault();
+      setFocusedModeIdx(modes.length - 1);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const target = modes[focusedModeIdx];
+      if (target) selectMode(target.id);
+    }
+  };
 
   const setPieceOverride = (key: string, val: string) => {
     const next = { ...constraints.pieceRotOverrides };
@@ -117,19 +150,12 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
     onChangeConstraints({ ...constraints, pieceRotOverrides: next });
   };
 
-  const pickRandomQualifying = () => {
-    const pool = filteredQualifying.length > 0 ? filteredQualifying : qualifyingList;
-    if (pool.length === 0) return;
-    const item = pool[Math.floor(Math.random() * pool.length)];
-    onLoadQualifyingSet(item.id);
-  };
-
   return (
-    <section className="card">
+    <section className="card order-input-card">
       <div className="card-header">
         <h2 className="section-title">
           <IconUpload size={18} />
-          {lang === 'vi' ? 'Đơn hàng & Kho 1.011 bộ dữ liệu' : 'Order & 1,011 Dataset Library'}
+          {L('Tải hồ sơ rập & Thiết lập cắt', 'Upload Patterns & Cutting Setup')}
         </h2>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {dataset && (
@@ -146,13 +172,13 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
       </div>
 
       <div className="grid-2">
-        {/* Upload & 11 Final + 1,000 Qualifying Library Column */}
-        <div>
+        {/* Clean Pattern Upload Column */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div
             role="button"
             tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter') fileRef.current?.click(); }}
-            className={`dropzone ${dragOver ? 'dragover' : ''}`}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileRef.current?.click(); } }}
+            className={`dropzone dropzone-tall ${dragOver ? 'dragover' : ''}`}
             onClick={() => fileRef.current?.click()}
             onDragOver={(e) => {
               e.preventDefault();
@@ -177,7 +203,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
                 e.target.value = '';
               }}
             />
-            <div style={{ fontWeight: 700, color: 'var(--navy)', marginBottom: 4 }}>
+            <div style={{ fontWeight: 700, color: 'var(--navy)', marginBottom: 6 }}>
               {t.uploadDrop}
             </div>
             <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ink-3)' }}>
@@ -193,118 +219,6 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               <button type="button" className="btn btn-sm" onClick={onAskUploadError}>
                 {lang === 'vi' ? 'Hỏi Tessy cách sửa JSON' : 'Ask Tessy about JSON'}
               </button>
-            </div>
-          )}
-
-          {/* Switch between 11 Final Round datasets (BE v6.0 84.43%) and 1,000 Qualifying JSONs */}
-          <div className="dataset-lib-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={libraryTab === 'final'}
-              className={`dataset-lib-tab ${libraryTab === 'final' ? 'active' : ''}`}
-              onClick={() => setLibraryTab('final')}
-            >
-              {lang === 'vi' ? '11 đơn hàng doanh nghiệp (84,43%)' : '11 Factory Orders (84.43%)'}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={libraryTab === 'qualifying'}
-              className={`dataset-lib-tab ${libraryTab === 'qualifying' ? 'active' : ''}`}
-              onClick={() => setLibraryTab('qualifying')}
-            >
-              {lang === 'vi' ? `Kho 1.000 mẫu rập (${qualifyingList.length || 1000})` : `1,000 Pattern Library (${qualifyingList.length || 1000})`}
-            </button>
-          </div>
-
-          {libraryTab === 'final' ? (
-            <div className="sample-chips" style={{ marginTop: 10 }}>
-              {OFFICIAL_SAMPLES.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className={`sample-chip ${datasetName === s.label ? 'active' : ''}`}
-                  onClick={() => onLoadSample(s)}
-                  title={`${s.label} · ${say(lang, s.meta)}${s.v6EffPct ? ` · BE v6.0: ${s.v6EffPct}%` : ''}`}
-                >
-                  <span>{s.id}</span>
-                  {s.v6EffPct && <span className="sample-chip-eff">{num(lang, s.v6EffPct, 1)}%</span>}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="qualifying-browser">
-              <div className="qualifying-toolbar">
-                <input
-                  type="search"
-                  className="field-input qualifying-search"
-                  placeholder={lang === 'vi' ? 'Tìm số hiệu 0–999 (vd: 252, 00042)…' : 'Search set 0–999…'}
-                  value={qSearch}
-                  onChange={(e) => setQSearch(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-sm btn-navy"
-                  onClick={pickRandomQualifying}
-                  disabled={qualifyingLoading || qualifyingList.length === 0}
-                >
-                  🎲 {lang === 'vi' ? 'Ngẫu nhiên' : 'Random'}
-                </button>
-              </div>
-              <div className="qualifying-clusters">
-                {['all', '000-250', '251-500', '501-750', '751-999'].map((cl) => (
-                  <button
-                    key={cl}
-                    type="button"
-                    className={`sample-chip ${qCluster === cl ? 'active' : ''}`}
-                    onClick={() => setQCluster(cl)}
-                  >
-                    {cl === 'all' ? (lang === 'vi' ? 'Tất cả (1.000)' : 'All (1,000)') : cl}
-                  </button>
-                ))}
-              </div>
-              <div className="qualifying-grid">
-                {filteredQualifying.slice(0, 60).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`qualifying-item ${datasetName === item.file ? 'active' : ''}`}
-                    onClick={() => onLoadQualifyingSet(item.id)}
-                    disabled={qualifyingLoading}
-                  >
-                    <span className="q-id">#{String(item.id).padStart(3, '0')}</span>
-                    <span className="q-util">{num(lang, item.util, 1)}%</span>
-                    <span className="q-meta">{item.n}/{item.n_upper} {L('bộ', 'sets')}</span>
-                  </button>
-                ))}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 6 }}>
-                {lang === 'vi'
-                  ? `Hiển thị ${Math.min(60, filteredQualifying.length)} / ${filteredQualifying.length} bộ khớp (gõ số 0–999 để nhảy thẳng tới bất kỳ bộ nào).`
-                  : `Showing ${Math.min(60, filteredQualifying.length)} / ${filteredQualifying.length} matching sets (type 0–999 to jump).`}
-              </div>
-            </div>
-          )}
-
-          {dataset && (
-            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 'var(--fs-small)', fontWeight: 600, color: 'var(--ink-2)' }}>
-                  {t.fixedWidth}: <strong style={{ color: 'var(--navy)' }}>{dataset.W} mm</strong>
-                </span>
-                <span className="badge badge-navy">
-                  {lang === 'vi' ? 'Tổng đơn' : 'Total'}: {totalOrder}
-                </span>
-              </div>
-              <div className="size-pill-row" aria-label={t.orderSummary}>
-                {Object.entries(dataset.order).map(([sz, qty]) => (
-                  <span key={sz} className={`size-pill sz-${sz}`}>
-                    <span>{sz}</span>
-                    <span>{qty}</span>
-                  </span>
-                ))}
-              </div>
             </div>
           )}
         </div>
@@ -379,18 +293,75 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
             {lang === 'vi' ? 'Chiều giác · 0° / 180°' : 'Orientation · 0° / 180°'}
           </div>
 
-          <div className="mode-grid">
-            {modes.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                className={`mode-card ${constraints.directionMode === m.id ? 'active' : ''}`}
-                onClick={() => onChangeConstraints({ ...constraints, directionMode: m.id })}
+          <div
+            ref={dropdownRef}
+            className={`direction-dropdown ${modeMenuOpen ? 'is-open' : ''}`}
+            onKeyDown={handleDropdownKeyDown}
+          >
+            <button
+              type="button"
+              className="direction-dropdown-trigger"
+              aria-haspopup="listbox"
+              aria-expanded={modeMenuOpen}
+              aria-label={L('Chọn chiều giác 0° / 180°', 'Choose grain orientation 0° / 180°')}
+              onClick={() => {
+                setFocusedModeIdx(activeModeIdx);
+                setModeMenuOpen((o) => !o);
+              }}
+            >
+              <span className="direction-dropdown-badge">{activeMode.badge}</span>
+              <span className="direction-dropdown-copy">
+                <strong className="direction-dropdown-title">{activeMode.title}</strong>
+                <span className="direction-dropdown-desc">{activeMode.desc}</span>
+              </span>
+              <svg
+                className="direction-dropdown-chevron"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
               >
-                <div title={m.desc} className="mode-card-title">{m.title}</div>
-                <div className="mode-card-desc">{m.desc}</div>
-              </button>
-            ))}
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+
+            {modeMenuOpen && (
+              <div
+                className="direction-dropdown-menu"
+                role="listbox"
+                aria-label={L('Danh sách chế độ chiều giác', 'Orientation modes')}
+              >
+                {modes.map((m, idx) => {
+                  const isSelected = constraints.directionMode === m.id;
+                  const isFocused = focusedModeIdx === idx;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      className={`direction-dropdown-option ${isSelected ? 'selected' : ''} ${isFocused ? 'focused' : ''}`}
+                      onMouseEnter={() => setFocusedModeIdx(idx)}
+                      onClick={() => selectMode(m.id)}
+                    >
+                      <span className="direction-dropdown-badge">{m.badge}</span>
+                      <span className="direction-dropdown-copy">
+                        <strong className="direction-dropdown-title">{m.title}</strong>
+                        <span className="direction-dropdown-desc">{m.desc}</span>
+                      </span>
+                      <span className="direction-dropdown-check" aria-hidden="true">
+                        {isSelected ? '✓' : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {constraints.directionMode === 'free_180' && dataset && (

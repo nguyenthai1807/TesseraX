@@ -17,7 +17,7 @@ interface HeaderProps {
   onToggleTheme: () => void;
 }
 
-type NavKey = 'home' | 'plan' | 'cad' | 'ratio' | 'export';
+type NavKey = 'home' | 'plan' | 'ratio' | 'export';
 
 interface MegaItem {
   label: string;
@@ -264,7 +264,7 @@ export const Header: React.FC<HeaderProps> = ({
       primaryHeading: L('Tính vải & Lập kế hoạch', 'Fabric & Cutting Plans'),
       primaryItems: [
         { label: L('Tải hồ sơ rập & đơn hàng mới', 'Upload order & pattern file'), action: () => go(() => onTabChange('plan')) },
-        { label: L('So sánh phương án tiết kiệm vải', 'Compare fabric-saving plans'), action: () => go(() => onTabChange('plan')) },
+        { label: L('Bản vẽ sơ đồ & Chỉnh tay CAD', 'Visual Marker Layout & CAD'), action: () => go(() => onTabChange('cad')) },
         { label: L('Xem bảng 8 chỉ tiêu định mức', 'View 8 factory metrics'), action: () => go(() => onTabChange('plan')) },
       ],
       secondaryHeading: L('Thử nhanh đơn hàng mẫu', 'Try Ready-Made Orders'),
@@ -278,28 +278,6 @@ export const Header: React.FC<HeaderProps> = ({
         { label: L('Vải in / kẻ sọc (giữ 1 chiều)', 'Printed / striped (one-way)'), action: () => go(() => onTabChange('plan')) },
         { label: L('Vải nhung / ánh tuyết (theo bộ)', 'Velvet / napped (per garment)'), action: () => go(() => onTabChange('plan')) },
         { label: L('Vải trơn (xoay tối ưu 180°)', 'Plain cloth (flexible 180°)'), action: () => go(() => onTabChange('plan')) },
-      ],
-    },
-    {
-      key: 'cad',
-      labelKey: 'navCad',
-      targetTab: 'cad',
-      primaryHeading: L('Bản vẽ sơ đồ trực quan', 'Visual Marker Layout'),
-      primaryItems: [
-        { label: L('Phóng to & kiểm tra từng chi tiết', 'Zoom & inspect every piece'), action: () => go(() => onTabChange('cad')) },
-        { label: L('Kéo chỉnh vị trí & khóa mảnh ưu tiên', 'Drag pieces & lock key panels'), action: () => go(() => onTabChange('cad')) },
-        { label: L('Tự động xếp lại phần còn lại', 'Auto-pack remaining pieces'), action: () => go(() => onTabChange('cad')) },
-      ],
-      secondaryHeading: L('Công cụ hỗ trợ kỹ thuật viên', 'Technician Tools'),
-      secondaryItems: [
-        { label: L('Chế độ nền xanh bản vẽ (Blueprint)', 'High-contrast Blueprint view'), action: () => go(() => onTabChange('cad')) },
-        { label: L('Chấm đỏ đánh dấu đầu canh sợi', 'Red grain-origin indicator'), action: () => go(() => onTabChange('cad')) },
-        { label: L('Chạy lại mô phỏng đường dao cắt', 'Replay cutting simulation'), action: () => go(() => onTabChange('cad')) },
-      ],
-      tertiaryHeading: L('Kiểm soát chất lượng', 'Quality Control'),
-      tertiaryItems: [
-        { label: L('Kiểm tra chồng lấn chuẩn 0,01 mm', '0.01 mm overlap verification'), action: () => go(() => onTabChange('cad')) },
-        { label: L('Lọc xem riêng từng bộ áo', 'Inspect one garment set at a time'), action: () => go(() => onTabChange('cad')) },
       ],
     },
     {

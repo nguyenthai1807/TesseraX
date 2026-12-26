@@ -91,30 +91,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             {t.heroBold}
           </h1>
           <p className="hero-lead">{t.heroLead}</p>
-
-          <div className="hero-cta-row">
-            <button
-              type="button"
-              className="btn btn-primary btn-lg"
-              onClick={() => onStartStudio('plan')}
-            >
-              {t.ctaStart} →
-            </button>
-            <button
-              type="button"
-              className="btn btn-emerald btn-lg"
-              onClick={() => onStartStudio('demo')}
-            >
-              ▶ {L('Xem thử cắt vải (1 phút)', 'Watch cutting demo (1 min)')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-lg"
-              onClick={() => onStartStudio('cad')}
-            >
-              {t.ctaCad}
-            </button>
-          </div>
         </div>
       </section>
 

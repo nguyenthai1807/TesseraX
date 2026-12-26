@@ -1,8 +1,7 @@
 import React from 'react';
 import type { CuttingPlanOption, Lang } from '../types/cutting';
 import { DICT } from '../i18n/translations';
-import { num, pick, say } from '../i18n/text';
-import { IconAlert, IconCheck } from './Icons';
+import { num, say } from '../i18n/text';
 
 interface PlanComparisonProps {
   lang: Lang;
@@ -18,93 +17,17 @@ export const PlanComparison: React.FC<PlanComparisonProps> = ({
   options,
   selectedOptionId,
   selectedMarkerId,
-  onSelectOption,
   onOpenMarkerInCad,
 }) => {
   const t = DICT[lang];
-  const L = pick(lang);
   if (options.length === 0) return null;
 
   const selected = options.find((o) => o.id === selectedOptionId) ?? options[0];
   const m = selected.metrics;
-  const pc = selected.proposedConstraints;
   const sizes = Object.keys(m.perSizeConsumptionMPerPc);
-  const worstFabricM = Math.max(...options.map((o) => o.metrics.totalFabricUsedM));
 
   return (
     <>
-      {/* >= 3 Feasible Plan Cards */}
-      <section className="card">
-        <div className="card-header">
-          <h2 className="section-title">{t.plansTitle} · {options.length}</h2>
-          <span className={`badge ${selected.verification.valid ? 'badge-pass' : 'badge-fail'}`}>
-            {selected.verification.valid ? <IconCheck size={14} /> : <IconAlert size={14} />}
-            {selected.verification.valid ? t.validBadge : `${t.invalidBadge} (${selected.verification.errors.length})`}
-          </span>
-        </div>
-
-        <div className="grid-3 strategies">
-          {options.map((opt) => (
-            <div
-              key={opt.id}
-              className={`plan-card ${opt.id === selected.id ? 'selected' : ''}`}
-              onClick={() => onSelectOption(opt.id)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') onSelectOption(opt.id);
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                <strong style={{ color: 'var(--navy)', fontFamily: 'var(--display)' }}>{say(lang, opt.name).split(' · ').pop()}</strong>
-                {opt.isBest && opt.verification.valid && <span className="badge badge-best">{t.bestBadge}</span>}
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-                <span className="plan-eff">{num(lang, opt.metrics.overallEfficiencyPct, 2)}%</span>
-                <span style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>
-                  {num(lang, opt.metrics.totalFabricUsedM, 2)} m
-                </span>
-              </div>
-
-              <div className="meters">
-                <progress aria-label={t.m4} max={100} value={opt.metrics.overallEfficiencyPct}/>
-                <progress aria-label={t.m5} max={Math.max(1,...options.map(o=>o.metrics.totalFabricUsedM))} value={opt.metrics.totalFabricUsedM}/>
-              </div>
-              <p style={{ fontSize: 'var(--fs-small)', color: 'var(--ink-2)' }}>{say(lang, opt.description)}</p>
-
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <span className={`badge ${opt.verification.valid ? 'badge-pass' : 'badge-fail'}`}>
-                  {opt.verification.valid ? (lang==='vi'?'Đúng 100% đơn hàng':'Exact order') : `${opt.verification.errors.length} ${lang==='vi'?'lỗi':'errors'}`}
-                </span>
-                {worstFabricM - opt.metrics.totalFabricUsedM > 0.05 && (
-                  <span className="badge badge-pass">
-                    {lang === 'vi' ? 'Tiết kiệm' : 'Saves'} +{num(lang, worstFabricM - opt.metrics.totalFabricUsedM, 2)} m
-                  </span>
-                )}
-                <span className="badge badge-navy">
-                  {lang==='vi'?'Vải thừa':'Waste'}: {num(lang, opt.metrics.totalWasteM, 2)} m
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Auto-proposed vs user-entered constraints */}
-        <details><summary>{lang==='vi'?'Giới hạn áp dụng':'Applied limits'}</summary><div style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', fontSize: 'var(--fs-small)' }}>
-          <strong style={{ color: 'var(--navy)' }}>{lang==='vi'?'Giá trị giới hạn đang áp dụng':'Applied constraints'}:</strong>
-          <span className="badge badge-navy">
-            {lang==='vi'?'Số lớp tối đa/bàn':'Max layers'}: {pc.maxLayers} ({pc.userProvided.maxLayers ? (lang==='vi'?'Nhập tay':'Manual') : L('Tự động', 'Auto')})
-          </span>
-          <span className="badge badge-navy">
-            {lang==='vi'?'Số bộ tối đa/sơ đồ':'Max sets'}: {pc.maxSetsPerMarker} ({pc.userProvided.maxSetsPerMarker ? (lang==='vi'?'Nhập tay':'Manual') : L('Tự động', 'Auto')})
-          </span>
-          <span className="badge badge-navy">
-            {lang==='vi'?'Chiều dài bàn cắt':'Table length'}: {num(lang, pc.maxMarkerLengthMm / 1000, 3)} m ({pc.userProvided.maxMarkerLengthMm ? (lang==='vi'?'Nhập tay':'Manual') : L('Tự động', 'Auto')})
-          </span>
-        </div>
-      </details></section>
-
       {/* 8 Mandatory Metrics */}
       <section className="card">
         <div className="card-header">
