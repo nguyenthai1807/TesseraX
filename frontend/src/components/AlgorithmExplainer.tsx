@@ -101,7 +101,7 @@ const STAGE_METRICS = [
   { lengthM: 3.4, effPct: 68.2, cutLineX: 584 },
   { lengthM: 3.12, effPct: 74.5, cutLineX: 544 },
   { lengthM: 2.84, effPct: 81.9, cutLineX: 500 },
-  { lengthM: 2.68, effPct: 86.8, cutLineX: 482 },
+  { lengthM: 2.66, effPct: 87.4, cutLineX: 482 },
 ];
 
 export const AlgorithmExplainer: React.FC<AlgorithmExplainerProps> = ({ lang }) => {

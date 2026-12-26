@@ -231,8 +231,8 @@ export const LiveNestingSimulator: React.FC<LiveNestingSimulatorProps> = ({
       setPlacedCount(0);
       setActionCaption(
         lang === 'vi'
-          ? 'Thử góc xoay 0°/180° & khớp khe BitPocket từ gốc x = 0…'
-          : 'Evaluating 0°/180° orientation & BitPocket snapping from x = 0…'
+          ? 'Thử góc xoay 0°/180° & khớp biên Exact-NFP từ gốc x = 0…'
+          : 'Evaluating 0°/180° orientation & Exact-NFP packing from x = 0…'
       );
     } else if (stage === 'cut') {
       st.placedIdx = totalPieces;
@@ -504,8 +504,8 @@ export const LiveNestingSimulator: React.FC<LiveNestingSimulatorProps> = ({
             if (leadPiece) {
               setActionCaption(
                 lang === 'vi'
-                  ? `Khớp chi tiết ${leadPiece.id} (${leadPiece.size})${leadPiece.shouldDemoRotate ? ' · thử xoay 180°' : ' · giữ 0°'} → khóa khe BitPocket`
-                  : `Nesting ${leadPiece.id} (${leadPiece.size})${leadPiece.shouldDemoRotate ? ' · testing 180° flip' : ' · 0° grain'} → BitPocket lock`
+                  ? `Khớp chi tiết ${leadPiece.id} (${leadPiece.size})${leadPiece.shouldDemoRotate ? ' · thử xoay 180°' : ' · giữ 0°'} → đẩy sát biên Exact-NFP`
+                  : `Nesting ${leadPiece.id} (${leadPiece.size})${leadPiece.shouldDemoRotate ? ' · testing 180° flip' : ' · 0° grain'} → Exact-NFP fit`
               );
             }
           }

@@ -93,12 +93,12 @@ const SCENARIOS: DemoScenario[] = [
         cardTitle: { vi: 'HOẠT ĐỘNG ĐỘNG CƠ GIÁC SƠ ĐỒ', en: 'LAYOUT ENGINE AT WORK' },
         cardFootnote: { vi: 'Góc xoay chỉ giới hạn 0° và 180° đúng canh sợi dệt dọc — tuyệt đối không xoay chéo làm biến dạng áo.', en: 'Only 0° and 180° are allowed, along the lengthwise grain. Pieces are never turned at a slant, which would distort the garment.' },
         metrics: [
-          { label: { vi: 'Thuật toán lõi', en: 'Core algorithm' }, value: 'InnerBit + SDF' },
+          { label: { vi: 'Thuật toán lõi', en: 'Core algorithm' }, value: 'Exact-NFP Sparrow' },
           { label: { vi: 'Góc xoay hợp lệ', en: 'Allowed angles' }, value: { vi: '0° hoặc 180°', en: '0° or 180°' } },
-          { label: { vi: 'Khớp khe hẹp', en: 'Narrow gap fitting' }, value: 'BitPocket Teleport' },
-          { label: { vi: 'Ghép cặp đối xứng', en: 'Symmetric pairing' }, value: 'Chevron Pairs' },
-          { label: { vi: 'Khe hở an toàn', en: 'Safety gap' }, value: { vi: '0,004 mm', en: '0.004 mm' } },
-          { label: { vi: 'Tốc độ xử lý', en: 'Processing' }, value: { vi: 'Đa luồng C++', en: 'Multithreaded C++' } },
+          { label: { vi: 'Tối ưu lồng ghép', en: 'Overlap solver' }, value: 'Guided Local Search' },
+          { label: { vi: 'Phối cỡ & bàn trải', en: 'Cut order planner' }, value: 'OR-Tools CP-SAT' },
+          { label: { vi: 'Khe hở an toàn', en: 'Safety gap' }, value: { vi: '0,0025 mm', en: '0.0025 mm' } },
+          { label: { vi: 'Tốc độ xử lý', en: 'Processing' }, value: { vi: 'Đa luồng C++20', en: 'Multithreaded C++20' } },
         ],
       },
       {
@@ -214,8 +214,8 @@ const SCENARIOS: DemoScenario[] = [
         metrics: [
           { label: { vi: 'Góc thực tế', en: 'Actual angle' }, value: { vi: '100% ở 0°', en: '100% at 0°' } },
           { label: { vi: 'Số mảnh sai hướng', en: 'Wrong-way pieces' }, value: { vi: '0 mảnh', en: '0 pieces' } },
-          { label: { vi: 'Khớp khe hẹp', en: 'Narrow gap fitting' }, value: 'Bottom-Left + SDF' },
-          { label: { vi: 'Khe hở nhỏ nhất', en: 'Smallest gap' }, value: { vi: '≥ 0,004 mm', en: '≥ 0.004 mm' } },
+          { label: { vi: 'Khớp khe hẹp', en: 'Narrow gap fitting' }, value: 'Exact-NFP + GLS' },
+          { label: { vi: 'Khe hở nhỏ nhất', en: 'Smallest gap' }, value: { vi: '≥ 0,0025 mm', en: '≥ 0.0025 mm' } },
           { label: { vi: 'Trải vải tối ưu', en: 'Spreading' }, value: { vi: '3 bàn trải chính', en: '3 main spreads' } },
           { label: { vi: 'Cân bằng khổ', en: 'Width use' }, value: { vi: 'Sát biên 1.500 mm', en: 'Up to the 1,500 mm edge' } },
         ],
@@ -350,7 +350,7 @@ const SCENARIOS: DemoScenario[] = [
         cardFootnote: { vi: 'Tiết kiệm thời gian chạy thử trên máy cắt thật tại phân xưởng.', en: 'Saves trial time on the real cutter in the workshop.' },
         metrics: [
           { label: { vi: 'Độ chính xác', en: 'Precision' }, value: { vi: '0,01 mm', en: '0.01 mm' } },
-          { label: { vi: 'Khe hở thực tế', en: 'Actual gap' }, value: { vi: '0,0041 mm', en: '0.0041 mm' } },
+          { label: { vi: 'Khe hở thực tế', en: 'Actual gap' }, value: { vi: '0,0025 mm', en: '0.0025 mm' } },
           { label: { vi: 'Đường cắt gọn', en: 'Cut line' }, value: { vi: 'Sát biên rập', en: 'Along the pattern edge' } },
           { label: { vi: 'Trạng thái', en: 'Status' }, value: { vi: 'Không va chạm', en: 'No collisions' } },
           { label: { vi: 'Xuất SVG', en: 'SVG export' }, value: { vi: '1 chạm tải ngay', en: 'One tap to download' } },
