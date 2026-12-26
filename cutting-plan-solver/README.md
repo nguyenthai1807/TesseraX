@@ -20,6 +20,12 @@ git clone https://github.com/miqua2308/dataset-FinalHackathon dataset/dataset-Fi
 python solver/run.py dataset/dataset-FinalHackathon-main/228.json --preset fast
 ```
 
+Không có Visual Studio thì dùng MinGW g++ trong `solver/core`. **Bắt buộc có cờ `-Wa,-muse-unaligned-vector-move`**, thiếu nó `nest.exe` có thể văng với mã `0xC0000005` (lỗi căn chỉnh stack của GCC trên Windows, PR54412). Không dùng `-ffast-math`.
+
+```powershell
+g++ -std=c++20 -O3 -mavx2 -mbmi -mbmi2 -mfma -Wa,-muse-unaligned-vector-move -DNOMINMAX -pthread nest.cpp -o nest.exe
+```
+
 ## Chạy ablation trên hai máy
 
 Hai máy khác CPU thì hiệu suất khác nhau, nên **mỗi máy phải đo mốc của chính nó** và chỉ so các biến thể trong cùng một máy. Không gộp số thô của hai máy.
