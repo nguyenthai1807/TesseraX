@@ -750,40 +750,103 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleDownloadJson = () => {
+  const saveBlobWithConfirmation = async (
+    blob: Blob,
+    suggestedName: string,
+    description: string,
+    mime: string,
+    ext: string
+  ): Promise<'saved' | 'cancelled' | 'fallback'> => {
+    const picker = (window as unknown as {
+      showSaveFilePicker?: (opts: {
+        suggestedName: string;
+        types: { description: string; accept: Record<string, string[]> }[];
+      }) => Promise<{
+        createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
+      }>;
+    }).showSaveFilePicker;
+
+    if (typeof picker === 'function') {
+      try {
+        const handle = await picker({
+          suggestedName,
+          types: [{ description, accept: { [mime]: [ext] } }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        return 'saved';
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return 'cancelled';
+        }
+        // If blocked by browser context, fall through to anchor download
+      }
+    }
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = suggestedName;
+    a.click();
+    URL.revokeObjectURL(url);
+    return 'fallback';
+  };
+
+  const handleDownloadJson = async () => {
     if (!selectedOption) return;
     const blob = new Blob([JSON.stringify(selectedOption.outputJson, null, 2)], {
       type: 'application/json',
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
     const cleanName = (datasetName || 'result').replace(/\.json$/i, '');
-    a.href = url;
-    a.download = `output_${cleanName}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    pushTessyStatus(
-      'success',
-      { vi: 'Đã xuất tệp kết quả JSON', en: 'Result JSON exported' },
-      { vi: `Đã tải về output_${cleanName}.json thành công.`, en: `Downloaded output_${cleanName}.json successfully.` }
+    const fileName = `output_${cleanName}.json`;
+    const outcome = await saveBlobWithConfirmation(
+      blob,
+      fileName,
+      'JSON File',
+      'application/json',
+      '.json'
     );
+    if (outcome === 'saved') {
+      pushTessyStatus(
+        'success',
+        { vi: 'Đã lưu tệp kết quả JSON', en: 'Result JSON saved' },
+        { vi: `Đã lưu tệp ${fileName} thành công.`, en: `Saved ${fileName} successfully.` }
+      );
+    } else if (outcome === 'fallback') {
+      pushTessyStatus(
+        'info',
+        { vi: 'Đang mở hộp thoại lưu tệp', en: 'Opening save dialog' },
+        { vi: `Chọn vị trí lưu cho ${fileName} trong trình duyệt.`, en: `Choose a destination for ${fileName} in your browser.` }
+      );
+    }
   };
 
-  const handleDownloadSvg = (svgEl: SVGSVGElement | null, markerId: number) => {
+  const handleDownloadSvg = async (svgEl: SVGSVGElement | null, markerId: number) => {
     if (!svgEl) return;
     const serialized = new XMLSerializer().serializeToString(svgEl);
     const blob = new Blob([serialized], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `marker_${markerId}.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
-    pushTessyStatus(
-      'success',
-      { vi: `Đã xuất bản vẽ sơ đồ #${markerId}`, en: `Marker #${markerId} SVG exported` },
-      { vi: `Tệp marker_${markerId}.svg đã được tải về máy.`, en: `marker_${markerId}.svg has been downloaded.` }
+    const fileName = `marker_${markerId}.svg`;
+    const outcome = await saveBlobWithConfirmation(
+      blob,
+      fileName,
+      'SVG Vector Drawing',
+      'image/svg+xml',
+      '.svg'
     );
+    if (outcome === 'saved') {
+      pushTessyStatus(
+        'success',
+        { vi: `Đã lưu bản vẽ sơ đồ #${markerId}`, en: `Marker #${markerId} SVG saved` },
+        { vi: `Đã lưu tệp ${fileName} thành công.`, en: `Saved ${fileName} successfully.` }
+      );
+    } else if (outcome === 'fallback') {
+      pushTessyStatus(
+        'info',
+        { vi: `Đang mở hộp thoại lưu sơ đồ #${markerId}`, en: `Opening save dialog for marker #${markerId}` },
+        { vi: `Chọn vị trí lưu cho ${fileName} trong trình duyệt.`, en: `Choose a destination for ${fileName} in your browser.` }
+      );
+    }
   };
 
   const handleOpenScenarioInStudio = (sampleId: string, mode: DirectionMode) => {
