@@ -132,7 +132,7 @@ export interface TeamMember {
   role: string;
 }
 
-export type ActiveTab = 'home' | 'demo' | 'plan' | 'cad' | 'ratio' | 'export';
+export type ActiveTab = 'home' | 'demo' | 'download' | 'plan' | 'cad' | 'ratio' | 'export';
 
 export type ThemeMode = 'light' | 'dark';
 

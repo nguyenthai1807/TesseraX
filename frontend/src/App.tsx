@@ -16,6 +16,7 @@ import { Header } from './components/Header';
 import { FabricPhysicsBg } from './components/FabricPhysicsBg';
 import { LandingPage } from './components/LandingPage';
 import { DemoPage } from './demo/DemoPage';
+import { DownloadPage } from './components/DownloadPage';
 import { OFFICIAL_SAMPLES, OrderInputPanel, type SampleItem } from './components/OrderInputPanel';
 import { PlanComparison } from './components/PlanComparison';
 import { CadViewer } from './components/CadViewer';
@@ -89,7 +90,11 @@ export const App: React.FC = () => {
   const L = pick(lang);
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => soundEngine.isEnabled());
-  const [activeTab, setActiveTab] = useState<ActiveTab>(() => (window.location.hash.startsWith('#demo') ? 'demo' : 'home'));
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
+    if (window.location.hash.startsWith('#demo')) return 'demo';
+    if (window.location.hash.startsWith('#download')) return 'download';
+    return 'home';
+  });
   const [visitedCad, setVisitedCad] = useState(false);
   const [downloadedResult, setDownloadedResult] = useState(false);
   const [dataset, setDataset] = useState<InputDataset | null>(null);
@@ -621,6 +626,7 @@ export const App: React.FC = () => {
         activeTab={activeTab}
         onTabChange={(tab) => {
           if (tab === 'demo') window.location.hash = 'demo';
+          else if (tab === 'download') window.location.hash = 'download';
           setActiveTab(tab);
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
@@ -668,6 +674,15 @@ export const App: React.FC = () => {
               }}
             />
           }
+        />
+      ) : activeTab === 'download' ? (
+        <DownloadPage
+          lang={lang}
+          onNavigate={(tab) => {
+            if (tab === 'demo') window.location.hash = 'demo';
+            setActiveTab(tab);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
         />
       ) : (
         <main className="main-content">
