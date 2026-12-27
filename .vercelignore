@@ -1,9 +1,9 @@
-outputs/000_999
-desktop
-docs
-engine
-solver.cpp
+/outputs/000_999
+/desktop
+/docs
+/engine
+/solver.cpp
 /marker_solver.exe
-tesserax-chatbot
-cutting-plan-solver/data_stress
-cutting-plan-solver/results
+/tesserax-chatbot
+/cutting-plan-solver/data_stress
+/cutting-plan-solver/results

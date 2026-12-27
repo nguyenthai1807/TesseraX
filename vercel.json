@@ -9,7 +9,7 @@
     "api/index.py": {
       "maxDuration": 300,
       "includeFiles": "{src/**,cutting-plan-solver/solver/**,results/*.csv,outputs/*.json,frontend/public/samples/**}",
-      "excludeFiles": "{frontend/node_modules/**,frontend/dist/**,frontend/src/**,frontend/src-tauri/**,frontend/public/downloads/**,frontend/public/illustrations/**,desktop/**,docs/**,engine/**,tesserax-chatbot/**,web/**,cutting-plan-solver/data_stress/**,cutting-plan-solver/results/**}"
+      "excludeFiles": "{frontend/node_modules/**,frontend/dist/**,frontend/src/**,frontend/src-tauri/**,frontend/public/downloads/**,frontend/public/illustrations/**,web/**}"
     }
   },
   "rewrites": [
