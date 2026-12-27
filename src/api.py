@@ -102,7 +102,15 @@ def _refusal(res: Dict[str, Any]) -> Dict[str, Any]:
             "validation": {"valid": False, "errors": res.get("reasons", [])}}
 
 
-CPS_ENGINE = "TesseraX Sparrow-NFP v2 (C++20 + OR-Tools CP-SAT)"
+CPS_ENGINE = "TesseraX Sparrow-NFP v8 (C++20 + OR-Tools CP-SAT)"
+HARD_SOLVE_CAP_SEC = 300.0
+VERCEL_SOLVE_CAP_SEC = 285.0
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
+
+
+def _clamp_time_budget(requested: Optional[float], default_sec: float) -> float:
+    cap = VERCEL_SOLVE_CAP_SEC if IS_VERCEL else HARD_SOLVE_CAP_SEC
+    return max(6.0, min(float(requested or default_sec), cap))
 
 app = FastAPI(title="TesseraX Cutting-Plan Solver API", version="2.0.0")
 
@@ -469,10 +477,12 @@ def _security_refusal(findings: List[str]) -> Dict[str, Any]:
 
 
 def _run_plan(req: PlanRequest) -> Dict[str, Any]:
+    t0 = time.time()
     sec_findings = _scan_payload_security(req.dataset)
     if sec_findings:
         log.warning("SECURITY_BLOCKED /api/plan: %s", sec_findings)
         return _security_refusal(sec_findings)
+    budget = _clamp_time_budget(req.time_limit_sec, 45.0)
     if _cps_ready():
         try:
             mode = _map_mode_to_cps(req.rotation_mode)
@@ -483,7 +493,8 @@ def _run_plan(req: PlanRequest) -> Dict[str, Any]:
                 max_sets=req.constraints.max_sets_per_marker,
                 max_length=req.constraints.max_table_length,
                 angle_locks=_angle_locks(req.piece_rotations, req.dataset, mode),
-                seconds=max(8.0, min(float(req.time_limit_sec or 45.0), 300.0)),
+                seconds=budget,
+                started=t0,
             )
             if res["status"] != "OK":
                 return _refusal(res)
@@ -492,6 +503,15 @@ def _run_plan(req: PlanRequest) -> Dict[str, Any]:
                 "valid": bool(p.get("valid")), "errors": p.get("errors", []), "kpis": p.get("kpis", {}), "proposed": p.get("proposed", {}),
                 "metrics": _metrics(p), "validation": _validation(p), "result_json": p.get("result"),
             } for i, p in enumerate(res["plans"]) if p.get("valid")]
+            if not plans:
+                return _refusal({
+                    "status": "FAILED",
+                    "runtime_s": round(time.time() - t0, 2),
+                    "reasons": res.get("reasons") or [
+                        f"Đã ngắt sau {time.time() - t0:.1f}s (giới hạn tối đa 300s): không có phương án nào vượt qua kiểm định hình học chính xác 0,01 mm."
+                    ],
+                    "alerts": res.get("alerts", []),
+                })
             best = res["plans"][0].get("proposed", {})
             return {
                 "status": "OK", "engine": CPS_ENGINE, "total_elapsed_sec": res.get("runtime_s", 0.0), "best_plan_index": 0,
@@ -499,8 +519,17 @@ def _run_plan(req: PlanRequest) -> Dict[str, Any]:
                                          "max_table_length": best.get("max_table_length_mm")},
                 "reasons": res.get("reasons", []), "alerts": res.get("alerts", []), "plans": plans,
             }
-        except Exception:
-            log.exception("cutting-plan-solver failed on /api/plan, using the old solver")
+        except Exception as exc:
+            elapsed = round(time.time() - t0, 2)
+            log.exception("cutting-plan-solver failed on /api/plan after %.2fs", elapsed)
+            return _refusal({
+                "status": "TIMEOUT" if elapsed >= budget - 2.0 else "FAILED",
+                "runtime_s": elapsed,
+                "reasons": [
+                    f"Đã ngắt tiến trình xếp rập tại {elapsed:.1f}s (trần giới hạn 300s): {exc}"
+                ],
+                "alerts": [],
+            })
     return solve_cutting_plan(
         dataset=req.dataset,
         rotation_mode=req.rotation_mode,
@@ -508,7 +537,7 @@ def _run_plan(req: PlanRequest) -> Dict[str, Any]:
         max_sets_per_marker=req.constraints.max_sets_per_marker,
         max_table_length=req.constraints.max_table_length,
         piece_rotations=req.piece_rotations,
-        time_limit_sec=req.time_limit_sec,
+        time_limit_sec=budget,
         solver_bin=SOLVER_BIN,
         stream_output=False,
     )
@@ -535,7 +564,7 @@ def api_plan_job(req: PlanRequest):
             del _JOBS[k]
         if sum(j["status"] in ("queued", "running") for j in _JOBS.values()) >= 5:
             raise HTTPException(status_code=429, detail="Too many jobs waiting")
-        job = _JOBS[job_id] = {"status": "queued", "created": now, "limit_sec": max(8.0, min(float(req.time_limit_sec or 300.0), 300.0))}
+        job = _JOBS[job_id] = {"status": "queued", "created": now, "limit_sec": _clamp_time_budget(req.time_limit_sec, 300.0)}
 
     def work():
         job.update(status="running", started=time.time())
@@ -566,10 +595,12 @@ def api_plan_job_status(job_id: str):
 
 @app.post("/api/nest-marker")
 def api_nest_marker(req: NestMarkerRequest):
+    t0 = time.time()
     sec_findings = _scan_payload_security(req.dataset)
     if sec_findings:
         log.warning("SECURITY_BLOCKED /api/nest-marker: %s", sec_findings)
         return _security_refusal(sec_findings)
+    budget = _clamp_time_budget(req.time_limit_sec, 20.0)
     if _cps_ready():
         try:
             mode = _map_mode_to_cps(req.rotation_mode)
@@ -579,7 +610,7 @@ def api_nest_marker(req: NestMarkerRequest):
                 mode=mode,
                 max_length=req.max_table_length,
                 angle_locks=_angle_locks(req.piece_rotations, req.dataset, mode),
-                seconds=max(6.0, min(float(req.time_limit_sec or 20.0), 300.0)),
+                seconds=budget,
             )
             if res["status"] != "OK":
                 return _refusal(res)
@@ -591,15 +622,22 @@ def api_nest_marker(req: NestMarkerRequest):
                 "kpis": best["kpis"], "placements": best["result"]["placements"], "result_json": best["result"],
                 "validation": _validation(best), "alerts": res.get("alerts", []), "plans": res["plans"],
             }
-        except Exception:
-            log.exception("cutting-plan-solver failed on /api/nest-marker, using the old solver")
+        except Exception as exc:
+            elapsed = round(time.time() - t0, 2)
+            log.exception("cutting-plan-solver failed on /api/nest-marker after %.2fs", elapsed)
+            return _refusal({
+                "status": "TIMEOUT" if elapsed >= budget - 2.0 else "FAILED",
+                "runtime_s": elapsed,
+                "reasons": [f"Đã ngắt xếp sơ đồ phối cỡ tại {elapsed:.1f}s (giới hạn 300s): {exc}"],
+                "alerts": [],
+            })
     return nest_single_marker(
         dataset=req.dataset,
         ratio=req.ratio,
         rotation_mode=req.rotation_mode,
         max_table_length=req.max_table_length,
         piece_rotations=req.piece_rotations,
-        time_limit_sec=req.time_limit_sec,
+        time_limit_sec=budget,
         solver_bin=SOLVER_BIN,
     )
 
@@ -645,6 +683,7 @@ def api_renest_locked(req: RenestLockedRequest):
                 "markers": [{"marker_id": 1, "spreads": [1]}],
                 "placements": seed_placements,
             }
+            budget = _clamp_time_budget(req.time_limit_sec, 15.0)
             res = _CPS_API.repack(
                 req.dataset,
                 seed_result,
@@ -653,7 +692,7 @@ def api_renest_locked(req: RenestLockedRequest):
                 mode=mode,
                 max_length=req.max_table_length,
                 angle_locks=_angle_locks(req.piece_rotations, req.dataset, mode),
-                seconds=max(6.0, min(float(req.time_limit_sec or 15.0), 300.0)),
+                seconds=budget,
             )
             if res["status"] != "OK":
                 return _refusal(res)
@@ -663,8 +702,14 @@ def api_renest_locked(req: RenestLockedRequest):
                 "status": "OK", "engine": CPS_ENGINE, "length_mm": round(m["length_m"] * 1000, 3), "efficiency_pct": m["util"],
                 "placements": best["result"]["placements"], "kpis": best["kpis"], "validation": _validation(best),
             }
-        except Exception:
-            log.exception("cutting-plan-solver failed on /api/renest-locked, using the old solver")
+        except Exception as exc:
+            log.exception("cutting-plan-solver failed on /api/renest-locked")
+            return _refusal({
+                "status": "FAILED",
+                "runtime_s": 0.0,
+                "reasons": [f"Không xếp lại được các mảnh quanh chi tiết đã khóa trong giới hạn thời gian: {exc}"],
+                "alerts": [],
+            })
     return renest_locked_marker(
         dataset=req.dataset,
         ratio=req.ratio,

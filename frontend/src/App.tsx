@@ -106,7 +106,7 @@ export const App: React.FC = () => {
   const [solving, setSolving] = useState(false);
   const [deepProgress, setDeepProgress] = useState<{ elapsedSec: number; limitSec: number; status: string } | null>(null);
   const [solveError, setSolveError] = useState(false);
-  const [refusalError, setRefusalError] = useState<{ status: string; reasons: string[] } | null>(null);
+  const [refusalError, setRefusalError] = useState<{ status: string; reasons: (LocalText | string)[] } | null>(null);
   const [securityAlert, setSecurityAlert] = useState<SecurityScanReport | null>(null);
   const [solveSource, setSolveSource] = useState<'remote' | 'local' | 'solver_cache' | null>(null);
   const [batchQueue, setBatchQueue] = useState<BatchQueueItem[]>([]);
@@ -596,6 +596,7 @@ export const App: React.FC = () => {
       }
     } catch (err) {
       if (!job.signal.aborted) {
+        setShowLiveSim(false);
         if (err instanceof SolverRefusalError) {
           setOptions([]);
           setRefusalError({ status: err.status, reasons: err.reasons });
@@ -603,8 +604,20 @@ export const App: React.FC = () => {
           if (notifyStatus) {
             pushTessyStatus(
               'error',
-              { vi: `Không khả thi (${err.status})`, en: `Solver refused (${err.status})` },
-              { vi: err.reasons.join(' · '), en: err.reasons.join(' · ') }
+              {
+                vi:
+                  err.status === 'TIMEOUT_300S' || err.status === 'TIMEOUT'
+                    ? 'Đã ngắt tại giới hạn 300s'
+                    : `Chưa xếp được (${err.status})`,
+                en:
+                  err.status === 'TIMEOUT_300S' || err.status === 'TIMEOUT'
+                    ? 'Stopped at 300s limit'
+                    : `Solver refused (${err.status})`,
+              },
+              {
+                vi: err.reasons.map((r) => (typeof r === 'string' ? r : say('vi', r))).join(' · '),
+                en: err.reasons.map((r) => (typeof r === 'string' ? r : say('en', r))).join(' · '),
+              }
             );
           }
         } else {
@@ -824,8 +837,11 @@ export const App: React.FC = () => {
     setBatchQueue(initialItems);
     const cons = { ...constraints, pieceRotOverrides: {} };
 
+    const batchAbort = new AbortController();
+    solveJob.current = batchAbort;
+
     for (let i = 0; i < files.length; i++) {
-      if (request !== loadRequest.current) break;
+      if (request !== loadRequest.current || batchAbort.signal.aborted) break;
       const file = files[i];
       const itemId = initialItems[i].id;
       setBatchQueue((prev) => prev.map((it) => (it.id === itemId ? { ...it, status: 'running' } : it)));
@@ -851,7 +867,8 @@ export const App: React.FC = () => {
         const { options: nextOptions, source } = await solveCuttingPlan(
           parsed.dataset,
           cons,
-          useRemoteApi && backend.connected
+          useRemoteApi && backend.connected,
+          batchAbort.signal
         );
         if (request !== loadRequest.current) break;
         setSolveSource(source);
@@ -882,12 +899,25 @@ export const App: React.FC = () => {
           );
         }
       } catch (err) {
+        if (batchAbort.signal.aborted) {
+          setBatchQueue((prev) =>
+            prev.map((it) =>
+              it.status === 'running' || it.status === 'queued'
+                ? { ...it, status: 'error', reason: L('Đã dừng theo yêu cầu', 'Cancelled by user') }
+                : it
+            )
+          );
+          break;
+        }
         const isRefusal = err instanceof SolverRefusalError;
         const reason = isRefusal
-          ? `${err.status}: ${err.reasons.join('; ')}`
+          ? `${err.status}: ${err.reasons.map((r) => (typeof r === 'string' ? r : say(lang, r))).join('; ')}`
           : err instanceof Error
             ? err.message
             : 'Invalid JSON';
+        if (isRefusal) {
+          setRefusalError({ status: err.status, reasons: err.reasons });
+        }
         setBatchQueue((prev) =>
           prev.map((it) =>
             it.id === itemId ? { ...it, status: isRefusal ? 'refused' : 'error', reason } : it
@@ -896,6 +926,9 @@ export const App: React.FC = () => {
       } finally {
         setSolving(false);
       }
+    }
+    if (solveJob.current === batchAbort) {
+      solveJob.current = null;
     }
   };
 
@@ -1013,7 +1046,10 @@ export const App: React.FC = () => {
           pushTessyStatus(
             'error',
             { vi: `Không thể xếp lại (${err.status})`, en: `Cannot re-nest (${err.status})` },
-            { vi: err.reasons.join(' · '), en: err.reasons.join(' · ') }
+            {
+              vi: err.reasons.map((r) => (typeof r === 'string' ? r : say('vi', r))).join(' · '),
+              en: err.reasons.map((r) => (typeof r === 'string' ? r : say('en', r))).join(' · '),
+            }
           );
         } else {
           console.error(err);

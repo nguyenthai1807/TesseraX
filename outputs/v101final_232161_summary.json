@@ -2,538 +2,18 @@
   "dataset_file": "232161.json",
   "dataset_path": "dataset/232161.json",
   "rotation_mode": "FREE_180",
-  "solver_version": "v101final",
-  "total_order_pcs": 1330,
-  "pcs_per_set": 18,
-  "best_plan_index": 8,
+  "solver_version": "sparrow_nfp_v8",
+  "best_plan_index": 0,
   "proposed_constraints": {
-    "max_plies": 100,
-    "max_sets_per_marker": 32,
-    "max_table_length": 16600.0
+    "max_plies": 195,
+    "max_sets_per_marker": 5,
+    "max_table_length": 2429
   },
-  "total_elapsed_sec": 9.821,
+  "total_elapsed_sec": 247.79,
   "plans": [
     {
-      "plan_id": "Plan_S3_SuperEven_2xBulk",
-      "strategy_name": "Super-Even 2x Bulk (8 sets × 95 plies)",
-      "marker_plan": [
-        {
-          "marker_id": 1,
-          "ratio": {
-            "S": 2,
-            "M": 2,
-            "L": 2,
-            "XL": 2
-          },
-          "plies": 95,
-          "spreads": [
-            95
-          ]
-        },
-        {
-          "marker_id": 2,
-          "ratio": {
-            "S": 2,
-            "M": 1
-          },
-          "plies": 145,
-          "spreads": [
-            100,
-            45
-          ]
-        },
-        {
-          "marker_id": 3,
-          "ratio": {
-            "M": 1,
-            "L": 2
-          },
-          "plies": 35,
-          "spreads": [
-            35
-          ]
-        },
-        {
-          "marker_id": 4,
-          "ratio": {
-            "S": 1,
-            "M": 1,
-            "L": 1,
-            "XL": 1
-          },
-          "plies": 5,
-          "spreads": [
-            5
-          ]
-        },
-        {
-          "marker_id": 5,
-          "ratio": {
-            "M": 2
-          },
-          "plies": 5,
-          "spreads": [
-            5
-          ]
-        }
-      ],
-      "metrics": {
-        "num_markers": 5,
-        "num_spreads": 6,
-        "marker_lengths_m": [
-          4.335835,
-          1.529264,
-          1.746769,
-          2.167907,
-          1.077951
-        ],
-        "marker_efficiencies_pct": [
-          86.0413,
-          81.9565,
-          80.4457,
-          86.0417,
-          81.5207
-        ],
-        "overall_efficiency_pct": 84.252,
-        "total_fabric_m": 711.013865,
-        "theoretical_100pct_fabric_m": 599.043126,
-        "avg_consumption_m_per_pc": 0.534597,
-        "size_consumption_m_per_pc": {
-          "S": 0.487099,
-          "M": 0.524208,
-          "L": 0.571569,
-          "XL": 0.623001
-        },
-        "waste_fabric_m": 111.970739,
-        "min_gap_mm": 0.004,
-        "processing_time_min": 0.1476,
-        "processing_time_sec": 8.855
-      },
-      "valid": true,
-      "errors": []
-    },
-    {
-      "plan_id": "Plan_S2_SuperEven_3xBulk",
-      "strategy_name": "Super-Even 3x Bulk (27 sets × 40 plies)",
-      "marker_plan": [
-        {
-          "marker_id": 1,
-          "ratio": {
-            "S": 9,
-            "M": 9,
-            "L": 6,
-            "XL": 3
-          },
-          "plies": 40,
-          "spreads": [
-            40
-          ]
-        },
-        {
-          "marker_id": 2,
-          "ratio": {
-            "S": 5,
-            "M": 1,
-            "L": 1,
-            "XL": 3
-          },
-          "plies": 25,
-          "spreads": [
-            25
-          ]
-        }
-      ],
-      "metrics": {
-        "num_markers": 2,
-        "num_spreads": 2,
-        "marker_lengths_m": [
-          14.323009,
-          5.43237
-        ],
-        "marker_efficiencies_pct": [
-          84.6385,
-          84.0386
-        ],
-        "overall_efficiency_pct": 84.5235,
-        "total_fabric_m": 708.729588,
-        "theoretical_100pct_fabric_m": 599.043126,
-        "avg_consumption_m_per_pc": 0.532879,
-        "size_consumption_m_per_pc": {
-          "S": 0.481727,
-          "M": 0.519363,
-          "L": 0.570943,
-          "XL": 0.635065
-        },
-        "waste_fabric_m": 109.686463,
-        "min_gap_mm": 0.004,
-        "processing_time_min": 0.1481,
-        "processing_time_sec": 8.889
-      },
-      "valid": true,
-      "errors": []
-    },
-    {
-      "plan_id": "Plan_S1_SuperEven_2xBulk",
-      "strategy_name": "Super-Even 2x Bulk (32 sets × 35 plies)",
-      "marker_plan": [
-        {
-          "marker_id": 1,
-          "ratio": {
-            "S": 12,
-            "M": 10,
-            "L": 6,
-            "XL": 4
-          },
-          "plies": 35,
-          "spreads": [
-            35
-          ]
-        },
-        {
-          "marker_id": 2,
-          "ratio": {
-            "S": 4,
-            "M": 1,
-            "L": 5,
-            "XL": 5
-          },
-          "plies": 8,
-          "spreads": [
-            8
-          ]
-        },
-        {
-          "marker_id": 3,
-          "ratio": {
-            "S": 6,
-            "M": 5,
-            "L": 3,
-            "XL": 2
-          },
-          "plies": 5,
-          "spreads": [
-            5
-          ]
-        },
-        {
-          "marker_id": 4,
-          "ratio": {
-            "S": 3,
-            "M": 2,
-            "XL": 5
-          },
-          "plies": 1,
-          "spreads": [
-            1
-          ]
-        }
-      ],
-      "metrics": {
-        "num_markers": 4,
-        "num_spreads": 4,
-        "marker_lengths_m": [
-          16.412813,
-          8.416247,
-          8.212838,
-          5.695881
-        ],
-        "marker_efficiencies_pct": [
-          87.2435,
-          85.0977,
-          87.1752,
-          83.9181
-        ],
-        "overall_efficiency_pct": 87.0021,
-        "total_fabric_m": 688.538485,
-        "theoretical_100pct_fabric_m": 599.043126,
-        "avg_consumption_m_per_pc": 0.517698,
-        "size_consumption_m_per_pc": {
-          "S": 0.467397,
-          "M": 0.504014,
-          "L": 0.555653,
-          "XL": 0.618243
-        },
-        "waste_fabric_m": 89.495359,
-        "min_gap_mm": 0.0037,
-        "processing_time_min": 0.1492,
-        "processing_time_sec": 8.954
-      },
-      "valid": true,
-      "errors": []
-    },
-    {
-      "plan_id": "Plan_M1_EqualPlyMerged",
-      "strategy_name": "Equal-Ply Remnant Merged (≤32 sets/marker)",
-      "marker_plan": [
-        {
-          "marker_id": 1,
-          "ratio": {
-            "S": 12,
-            "M": 10,
-            "L": 6,
-            "XL": 4
-          },
-          "plies": 37,
-          "spreads": [
-            37
-          ]
-        },
-        {
-          "marker_id": 2,
-          "ratio": {
-            "S": 4,
-            "M": 1,
-            "L": 5,
-            "XL": 5
-          },
-          "plies": 8,
-          "spreads": [
-            8
-          ]
-        },
-        {
-          "marker_id": 3,
-          "ratio": {
-            "S": 9,
-            "M": 7,
-            "L": 3,
-            "XL": 7
-          },
-          "plies": 1,
-          "spreads": [
-            1
-          ]
-        }
-      ],
-      "metrics": {
-        "num_markers": 3,
-        "num_spreads": 3,
-        "marker_lengths_m": [
-          16.412813,
-          8.416247,
-          13.908739
-        ],
-        "marker_efficiencies_pct": [
-          87.2435,
-          85.0977,
-          85.8412
-        ],
-        "overall_efficiency_pct": 87.0054,
-        "total_fabric_m": 688.512776,
-        "theoretical_100pct_fabric_m": 599.043126,
-        "avg_consumption_m_per_pc": 0.517679,
-        "size_consumption_m_per_pc": {
-          "S": 0.467402,
-          "M": 0.504034,
-          "L": 0.555731,
-          "XL": 0.617954
-        },
-        "waste_fabric_m": 89.46965,
-        "min_gap_mm": 0.0037,
-        "processing_time_min": 0.1513,
-        "processing_time_sec": 9.077
-      },
-      "valid": true,
-      "errors": []
-    },
-    {
-      "plan_id": "Plan_A_EvenPair_Bulk",
-      "strategy_name": "Even-Pair 2-Marker Bulk (≤18 sets/marker)",
-      "marker_plan": [
-        {
-          "marker_id": 1,
-          "ratio": {
-            "S": 6,
-            "M": 6,
-            "L": 4,
-            "XL": 2
-          },
-          "plies": 60,
-          "spreads": [
-            60
-          ]
-        },
-        {
-          "marker_id": 2,
-          "ratio": {
-            "S": 5,
-            "M": 1,
-            "L": 1,
-            "XL": 3
-          },
-          "plies": 25,
-          "spreads": [
-            25
-          ]
-        }
-      ],
-      "metrics": {
-        "num_markers": 2,
-        "num_spreads": 2,
-        "marker_lengths_m": [
-          9.611846,
-          5.43237
-        ],
-        "marker_efficiencies_pct": [
-          84.0822,
-          84.0386
-        ],
-        "overall_efficiency_pct": 84.0739,
-        "total_fabric_m": 712.519987,
-        "theoretical_100pct_fabric_m": 599.043126,
-        "avg_consumption_m_per_pc": 0.535729,
-        "size_consumption_m_per_pc": {
-          "S": 0.484088,
-          "M": 0.522574,
-          "L": 0.574362,
-          "XL": 0.637644
-        },
-        "waste_fabric_m": 113.476861,
-        "min_gap_mm": 0.004,
-        "processing_time_min": 0.1534,
-        "processing_time_sec": 9.202
-      },
-      "valid": true,
-      "errors": []
-    },
-    {
-      "plan_id": "Plan_B_EvenPair_Balanced",
-      "strategy_name": "Even-Pair 2-Marker Balanced (≤10 sets/marker)",
-      "marker_plan": [
-        {
-          "marker_id": 1,
-          "ratio": {
-            "S": 3,
-            "M": 3,
-            "L": 2,
-            "XL": 1
-          },
-          "plies": 120,
-          "spreads": [
-            100,
-            20
-          ]
-        },
-        {
-          "marker_id": 2,
-          "ratio": {
-            "S": 5,
-            "M": 1,
-            "L": 1,
-            "XL": 3
-          },
-          "plies": 25,
-          "spreads": [
-            25
-          ]
-        }
-      ],
-      "metrics": {
-        "num_markers": 2,
-        "num_spreads": 3,
-        "marker_lengths_m": [
-          4.911053,
-          5.43237
-        ],
-        "marker_efficiencies_pct": [
-          82.2822,
-          84.0386
-        ],
-        "overall_efficiency_pct": 82.6112,
-        "total_fabric_m": 725.135592,
-        "theoretical_100pct_fabric_m": 599.043126,
-        "avg_consumption_m_per_pc": 0.545215,
-        "size_consumption_m_per_pc": {
-          "S": 0.491947,
-          "M": 0.533263,
-          "L": 0.58574,
-          "XL": 0.646226
-        },
-        "waste_fabric_m": 126.092466,
-        "min_gap_mm": 0.004,
-        "processing_time_min": 0.1543,
-        "processing_time_sec": 9.257
-      },
-      "valid": true,
-      "errors": []
-    },
-    {
-      "plan_id": "Plan_C_HighDensity_Bulk",
-      "strategy_name": "Bulk Multi-Size (≤16 sets/marker)",
-      "marker_plan": [
-        {
-          "marker_id": 1,
-          "ratio": {
-            "S": 6,
-            "M": 5,
-            "L": 3,
-            "XL": 2
-          },
-          "plies": 75,
-          "spreads": [
-            75
-          ]
-        },
-        {
-          "marker_id": 2,
-          "ratio": {
-            "S": 4,
-            "M": 1,
-            "L": 5,
-            "XL": 5
-          },
-          "plies": 8,
-          "spreads": [
-            8
-          ]
-        },
-        {
-          "marker_id": 3,
-          "ratio": {
-            "S": 3,
-            "M": 2,
-            "XL": 5
-          },
-          "plies": 1,
-          "spreads": [
-            1
-          ]
-        }
-      ],
-      "metrics": {
-        "num_markers": 3,
-        "num_spreads": 3,
-        "marker_lengths_m": [
-          8.212838,
-          8.416247,
-          5.695881
-        ],
-        "marker_efficiencies_pct": [
-          87.1752,
-          85.0977,
-          83.9181
-        ],
-        "overall_efficiency_pct": 86.9453,
-        "total_fabric_m": 688.988733,
-        "theoretical_100pct_fabric_m": 599.043126,
-        "avg_consumption_m_per_pc": 0.518037,
-        "size_consumption_m_per_pc": {
-          "S": 0.467714,
-          "M": 0.504373,
-          "L": 0.555997,
-          "XL": 0.618588
-        },
-        "waste_fabric_m": 89.945607,
-        "min_gap_mm": 0.004,
-        "processing_time_min": 0.1552,
-        "processing_time_sec": 9.314
-      },
-      "valid": true,
-      "errors": []
-    },
-    {
-      "plan_id": "Plan_D_Compact_Table",
-      "strategy_name": "Compact Table (≤4 sets/marker)",
+      "plan_id": "Balanced-5sets-alt",
+      "strategy_name": "TesseraX Sparrow-NFP v8 · Balanced-5sets-alt",
       "marker_plan": [
         {
           "marker_id": 1,
@@ -545,27 +25,91 @@
           },
           "plies": 195,
           "spreads": [
-            100,
-            95
+            195
           ]
         },
         {
           "marker_id": 2,
           "ratio": {
-            "S": 2,
-            "M": 1
+            "S": 3,
+            "M": 1,
+            "L": 1,
+            "XL": 0
           },
-          "plies": 145,
+          "plies": 70,
           "spreads": [
-            100,
-            45
+            70
           ]
         },
         {
           "marker_id": 3,
           "ratio": {
-            "M": 1,
-            "L": 2
+            "S": 2,
+            "M": 3,
+            "L": 0,
+            "XL": 0
+          },
+          "plies": 40,
+          "spreads": [
+            40
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 3,
+        "num_spreads": 3,
+        "marker_lengths_m": [
+          2.0896,
+          2.421,
+          2.4281
+        ],
+        "marker_efficiencies_pct": [
+          89.265,
+          88.525,
+          87.809
+        ],
+        "overall_efficiency_pct": 88.869,
+        "total_fabric_m": 674.0752,
+        "theoretical_100pct_fabric_m": 599.0431,
+        "avg_consumption_m_per_pc": 0.50682,
+        "size_consumption_m_per_pc": {
+          "S": 0.45882,
+          "M": 0.49551,
+          "L": 0.54218,
+          "XL": 0.6005
+        },
+        "waste_fabric_m": 75.0321,
+        "min_gap_mm": 0.00299,
+        "processing_time_min": 4.129,
+        "processing_time_sec": 247.79
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "plan_id": "High-6sets",
+      "strategy_name": "TesseraX Sparrow-NFP v8 · High-6sets",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "S": 2,
+            "M": 2,
+            "L": 1,
+            "XL": 1
+          },
+          "plies": 190,
+          "spreads": [
+            190
+          ]
+        },
+        {
+          "marker_id": 2,
+          "ratio": {
+            "S": 3,
+            "M": 0,
+            "L": 2,
+            "XL": 0
           },
           "plies": 35,
           "spreads": [
@@ -573,9 +117,12 @@
           ]
         },
         {
-          "marker_id": 4,
+          "marker_id": 3,
           "ratio": {
-            "M": 2
+            "S": 0,
+            "M": 1,
+            "L": 1,
+            "XL": 1
           },
           "plies": 5,
           "spreads": [
@@ -584,91 +131,90 @@
         }
       ],
       "metrics": {
-        "num_markers": 4,
-        "num_spreads": 6,
+        "num_markers": 3,
+        "num_spreads": 3,
         "marker_lengths_m": [
-          2.167907,
-          1.529264,
-          1.746769,
-          1.077951
+          3.1134,
+          2.5271,
+          1.7152
         ],
         "marker_efficiencies_pct": [
-          86.0417,
-          81.9565,
-          80.4457,
-          81.5207
+          87.096,
+          86.531,
+          85.022
         ],
-        "overall_efficiency_pct": 84.2522,
-        "total_fabric_m": 711.011965,
-        "theoretical_100pct_fabric_m": 599.043126,
-        "avg_consumption_m_per_pc": 0.534595,
+        "overall_efficiency_pct": 86.998,
+        "total_fabric_m": 688.5724,
+        "theoretical_100pct_fabric_m": 599.0431,
+        "avg_consumption_m_per_pc": 0.51772,
         "size_consumption_m_per_pc": {
-          "S": 0.487098,
-          "M": 0.524207,
-          "L": 0.571567,
-          "XL": 0.622998
+          "S": 0.46793,
+          "M": 0.50463,
+          "L": 0.55567,
+          "XL": 0.61584
         },
-        "waste_fabric_m": 111.968839,
-        "min_gap_mm": 0.004,
-        "processing_time_min": 0.1569,
-        "processing_time_sec": 9.416
+        "waste_fabric_m": 89.5293,
+        "min_gap_mm": 0.003,
+        "processing_time_min": 4.127,
+        "processing_time_sec": 247.79
       },
       "valid": true,
       "errors": []
     },
     {
-      "plan_id": "Plan_E_HistoricalBest_Ratio",
-      "strategy_name": "Historical Best Ratio (87.01%)",
+      "plan_id": "Balanced-3sets",
+      "strategy_name": "TesseraX Sparrow-NFP v8 · Balanced-3sets",
       "marker_plan": [
         {
           "marker_id": 1,
           "ratio": {
-            "S": 12,
-            "M": 10,
-            "L": 6,
-            "XL": 4
+            "S": 1,
+            "M": 1,
+            "L": 1,
+            "XL": 0
           },
-          "plies": 37,
+          "plies": 265,
           "spreads": [
-            37
+            265
           ]
         },
         {
           "marker_id": 2,
           "ratio": {
-            "S": 4,
+            "S": 2,
             "M": 1,
-            "L": 5,
-            "XL": 5
+            "L": 0,
+            "XL": 0
           },
-          "plies": 8,
+          "plies": 110,
           "spreads": [
-            8
+            110
           ]
         },
         {
           "marker_id": 3,
           "ratio": {
-            "S": 6,
-            "M": 5,
-            "L": 3,
-            "XL": 2
+            "S": 0,
+            "M": 0,
+            "L": 0,
+            "XL": 3
           },
-          "plies": 1,
+          "plies": 65,
           "spreads": [
-            1
+            65
           ]
         },
         {
           "marker_id": 4,
           "ratio": {
-            "S": 3,
+            "S": 0,
             "M": 2,
-            "XL": 5
+            "L": 0,
+            "XL": 0
           },
-          "plies": 1,
+          "plies": 5,
           "spreads": [
-            1
+            5
           ]
         }
       ],
@@ -676,151 +222,271 @@
         "num_markers": 4,
         "num_spreads": 4,
         "marker_lengths_m": [
-          16.412813,
-          8.416247,
-          8.212838,
-          5.695881
+          1.5285,
+          1.4505,
+          1.8408,
+          1.0324
         ],
         "marker_efficiencies_pct": [
-          87.2435,
-          85.0977,
-          87.1752,
-          83.9181
+          86.963,
+          86.404,
+          87.358,
+          85.115
         ],
-        "overall_efficiency_pct": 87.0054,
-        "total_fabric_m": 688.512756,
-        "theoretical_100pct_fabric_m": 599.043126,
-        "avg_consumption_m_per_pc": 0.517679,
+        "overall_efficiency_pct": 86.888,
+        "total_fabric_m": 689.442,
+        "theoretical_100pct_fabric_m": 599.0431,
+        "avg_consumption_m_per_pc": 0.51838,
         "size_consumption_m_per_pc": {
-          "S": 0.467379,
-          "M": 0.503994,
-          "L": 0.555634,
-          "XL": 0.618223
+          "S": 0.46936,
+          "M": 0.50647,
+          "L": 0.55531,
+          "XL": 0.61361
         },
-        "waste_fabric_m": 89.46963,
-        "min_gap_mm": 0.0037,
-        "processing_time_min": 0.1575,
-        "processing_time_sec": 9.447
+        "waste_fabric_m": 90.3989,
+        "min_gap_mm": 0.003,
+        "processing_time_min": 4.128,
+        "processing_time_sec": 247.79
       },
       "valid": true,
       "errors": []
     },
     {
-      "plan_id": "Plan_Dom1_DominantBulk",
-      "strategy_name": "Dominant Bulk 2-Marker (≤21 sets/marker)",
+      "plan_id": "Balanced-5sets",
+      "strategy_name": "TesseraX Sparrow-NFP v8 · Balanced-5sets",
       "marker_plan": [
         {
           "marker_id": 1,
           "ratio": {
-            "S": 8,
-            "M": 6,
-            "L": 4,
+            "S": 1,
+            "M": 2,
+            "L": 1,
+            "XL": 1
+          },
+          "plies": 192,
+          "spreads": [
+            192
+          ]
+        },
+        {
+          "marker_id": 2,
+          "ratio": {
+            "S": 4,
+            "M": 0,
+            "L": 1,
+            "XL": 0
+          },
+          "plies": 73,
+          "spreads": [
+            73
+          ]
+        },
+        {
+          "marker_id": 3,
+          "ratio": {
+            "S": 1,
+            "M": 1,
+            "L": 0,
             "XL": 3
           },
-          "plies": 60,
+          "plies": 1,
           "spreads": [
-            60
+            1
+          ]
+        }
+      ],
+      "metrics": {
+        "num_markers": 3,
+        "num_spreads": 3,
+        "marker_lengths_m": [
+          2.6543,
+          2.428,
+          2.9529
+        ],
+        "marker_efficiencies_pct": [
+          86.829,
+          86.935,
+          83.12
+        ],
+        "overall_efficiency_pct": 86.84,
+        "total_fabric_m": 689.8214,
+        "theoretical_100pct_fabric_m": 599.0431,
+        "avg_consumption_m_per_pc": 0.51866,
+        "size_consumption_m_per_pc": {
+          "S": 0.46841,
+          "M": 0.50609,
+          "L": 0.55598,
+          "XL": 0.61777
+        },
+        "waste_fabric_m": 90.7783,
+        "min_gap_mm": 0.00292,
+        "processing_time_min": 4.127,
+        "processing_time_sec": 247.79
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "plan_id": "Compact-2sets",
+      "strategy_name": "TesseraX Sparrow-NFP v8 · Compact-2sets",
+      "marker_plan": [
+        {
+          "marker_id": 1,
+          "ratio": {
+            "S": 1,
+            "M": 1,
+            "L": 0,
+            "XL": 0
+          },
+          "plies": 385,
+          "spreads": [
+            385
           ]
         },
         {
           "marker_id": 2,
           "ratio": {
             "S": 1,
-            "M": 5,
-            "L": 5,
-            "XL": 3
+            "M": 0,
+            "L": 0,
+            "XL": 1
           },
-          "plies": 5,
+          "plies": 100,
           "spreads": [
-            5
+            100
+          ]
+        },
+        {
+          "marker_id": 3,
+          "ratio": {
+            "S": 0,
+            "M": 0,
+            "L": 1,
+            "XL": 1
+          },
+          "plies": 95,
+          "spreads": [
+            95
+          ]
+        },
+        {
+          "marker_id": 4,
+          "ratio": {
+            "S": 0,
+            "M": 0,
+            "L": 2,
+            "XL": 0
+          },
+          "plies": 85,
+          "spreads": [
+            85
           ]
         }
       ],
       "metrics": {
-        "num_markers": 2,
-        "num_spreads": 2,
+        "num_markers": 4,
+        "num_spreads": 4,
         "marker_lengths_m": [
-          11.188936,
-          7.922076
+          0.9836,
+          1.099,
+          1.193,
+          1.1102
         ],
         "marker_efficiencies_pct": [
-          84.2961,
-          83.6464
+          86.046,
+          85.805,
+          85.413,
+          86.997
         ],
-        "overall_efficiency_pct": 84.2599,
-        "total_fabric_m": 710.94654,
-        "theoretical_100pct_fabric_m": 599.043126,
-        "avg_consumption_m_per_pc": 0.534546,
+        "overall_efficiency_pct": 86.034,
+        "total_fabric_m": 696.2862,
+        "theoretical_100pct_fabric_m": 599.0431,
+        "avg_consumption_m_per_pc": 0.52352,
         "size_consumption_m_per_pc": {
-          "S": 0.482833,
-          "M": 0.521493,
-          "L": 0.573296,
-          "XL": 0.636278
+          "S": 0.47325,
+          "M": 0.51063,
+          "L": 0.55878,
+          "XL": 0.62611
         },
-        "waste_fabric_m": 111.903414,
-        "min_gap_mm": 0.004,
-        "processing_time_min": 0.1605,
-        "processing_time_sec": 9.627
+        "waste_fabric_m": 97.243,
+        "min_gap_mm": 0.00299,
+        "processing_time_min": 4.128,
+        "processing_time_sec": 247.79
       },
       "valid": true,
       "errors": []
     },
     {
-      "plan_id": "Plan_Dom2_DominantBulk",
-      "strategy_name": "Dominant Bulk 2-Marker (≤31 sets/marker)",
+      "plan_id": "High-6sets-alt",
+      "strategy_name": "TesseraX Sparrow-NFP v8 · High-6sets-alt",
       "marker_plan": [
         {
           "marker_id": 1,
           "ratio": {
-            "S": 12,
-            "M": 9,
-            "L": 6,
-            "XL": 4
+            "S": 2,
+            "M": 1,
+            "L": 1,
+            "XL": 1
           },
-          "plies": 40,
+          "plies": 195,
           "spreads": [
-            40
+            195
           ]
         },
         {
           "marker_id": 2,
           "ratio": {
-            "S": 1,
-            "M": 5,
-            "L": 5,
-            "XL": 7
+            "S": 2,
+            "M": 4,
+            "L": 0,
+            "XL": 0
           },
-          "plies": 5,
+          "plies": 30,
           "spreads": [
-            5
+            30
+          ]
+        },
+        {
+          "marker_id": 3,
+          "ratio": {
+            "S": 1,
+            "M": 2,
+            "L": 2,
+            "XL": 0
+          },
+          "plies": 35,
+          "spreads": [
+            35
           ]
         }
       ],
       "metrics": {
-        "num_markers": 2,
-        "num_spreads": 2,
+        "num_markers": 3,
+        "num_spreads": 3,
         "marker_lengths_m": [
-          16.512753,
-          10.382913
+          2.6439,
+          2.9872,
+          2.6357
         ],
         "marker_efficiencies_pct": [
-          84.0547,
-          84.4723
+          85.944,
+          86.084,
+          85.426
         ],
-        "overall_efficiency_pct": 84.0851,
-        "total_fabric_m": 712.424668,
-        "theoretical_100pct_fabric_m": 599.043126,
-        "avg_consumption_m_per_pc": 0.535658,
+        "overall_efficiency_pct": 85.894,
+        "total_fabric_m": 697.4251,
+        "theoretical_100pct_fabric_m": 599.0431,
+        "avg_consumption_m_per_pc": 0.52438,
         "size_consumption_m_per_pc": {
-          "S": 0.484157,
-          "M": 0.522559,
-          "L": 0.574253,
-          "XL": 0.637159
+          "S": 0.47365,
+          "M": 0.51154,
+          "L": 0.56279,
+          "XL": 0.6237
         },
-        "waste_fabric_m": 113.381543,
-        "min_gap_mm": 0.004,
-        "processing_time_min": 0.1618,
-        "processing_time_sec": 9.705
+        "waste_fabric_m": 98.382,
+        "min_gap_mm": 0.00301,
+        "processing_time_min": 4.129,
+        "processing_time_sec": 247.79
       },
       "valid": true,
       "errors": []

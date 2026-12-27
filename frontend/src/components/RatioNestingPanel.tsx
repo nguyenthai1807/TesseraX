@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { InputDataset, Lang, MarkerSummary, PlanConstraints } from '../types/cutting';
 import { DICT } from '../i18n/translations';
-import { num, pick } from '../i18n/text';
+import { num, pick, say } from '../i18n/text';
 import { suggestSizeRatio } from '../engine/cuttingPlan';
 import { nestSingleMarkerRemote, SolverRefusalError } from '../services/apiClient';
 import { packMarkerInWorker } from '../services/engineWorker';
@@ -80,9 +80,22 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
   const runNest = async (ratioToSend: Record<string, number> | null) => {
     const job = new AbortController();
     jobRef.current = job;
+    const hardTimer = window.setTimeout(() => {
+      job.abort(new DOMException('Hard 300s timeout', 'TimeoutError'));
+    }, 300_000);
     setRunning(true);
     setErrorMsg(null);
     setResult(null);
+    let timedOut = false;
+    job.signal.addEventListener(
+      'abort',
+      () => {
+        if (job.signal.reason instanceof DOMException && job.signal.reason.name === 'TimeoutError') {
+          timedOut = true;
+        }
+      },
+      { once: true }
+    );
     try {
       if (useRemoteApi) {
         const res = await nestSingleMarkerRemote(
@@ -113,20 +126,30 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
       );
       if (!job.signal.aborted) setResult(mk);
     } catch (err) {
-      if (!job.signal.aborted) {
+      if (timedOut) {
+        setErrorMsg(
+          L(
+            'Đã ngắt tại giới hạn tối đa 300s: chưa tìm được sơ đồ hợp lệ cho tổ hợp phối cỡ và giới hạn bàn cắt này.',
+            'Stopped at hard 300s limit: could not find a valid marker for this size ratio and table limit.'
+          )
+        );
+      } else if (!job.signal.aborted) {
         if (err instanceof SolverRefusalError) {
-          setErrorMsg(`${err.status}: ${err.reasons.join(' · ')}`);
+          setErrorMsg(
+            `${err.status}: ${err.reasons.map((r) => (typeof r === 'string' ? r : say(lang, r))).join(' · ')}`
+          );
         } else {
           console.error(err);
           setErrorMsg(
             L(
-              'Chưa xếp được với số bộ này. Bạn hãy giảm tổng số bộ trên bàn cắt rồi thử lại.',
-              'Could not fit this many sets. Try lowering the set count and run again.'
+              'Chưa xếp được với số bộ này. Bạn hãy giảm tổng số bộ trên bàn cắt hoặc nới chiều dài bàn cắt rồi thử lại.',
+              'Could not fit this many sets. Try lowering the set count or increasing table length and run again.'
             )
           );
         }
       }
     } finally {
+      window.clearTimeout(hardTimer);
       if (jobRef.current === job) setRunning(false);
     }
   };

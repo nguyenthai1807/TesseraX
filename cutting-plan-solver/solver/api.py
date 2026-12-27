@@ -19,6 +19,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,6 +30,9 @@ from validator import validate
 from visualizer import svg
 
 MODES = ("free_180", "per_set_one_way", "all_one_way")
+HARD_MAX_SECONDS = 300.0                                # absolute hard wall-clock ceiling requested by jury/rules
+VERCEL_MAX_SECONDS = 285.0                              # finish & return JSON cleanly before Vercel's 300s gateway cutoff
+IS_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
 PRESETS = {"fast": 25, "standard": 45, "quality": 300}  # wall-clock seconds per call
 RESERVE = 2.5                                           # seconds kept for validation and export
 DIGITS = 6                                       # decimals of exported coordinates, mm
@@ -41,6 +45,12 @@ class InputError(ValueError):
 
 
 class Infeasible(Exception):
+    def __init__(self, *reasons):
+        super().__init__("; ".join(reasons))
+        self.reasons = list(reasons)
+
+
+class SolverTimeout(Exception):
     def __init__(self, *reasons):
         super().__init__("; ".join(reasons))
         self.reasons = list(reasons)
@@ -147,37 +157,139 @@ class Job:
         out = []
         for p in self.pieces:
             xs, ys = zip(*p["vertices"])
-            if max(ys) - min(ys) > self.W:
-                out.append(f"piece {p['size']}/{p['id']} is wider than the fabric")
-            if self.max_length and max(xs) - min(xs) > self.max_length:
-                out.append(f"piece {p['size']}/{p['id']} is longer than the table")
+            pw, ph = max(xs) - min(xs), max(ys) - min(ys)
+            if ph > self.W:
+                out.append(
+                    f"Chi tiết {p['size']}/{p['id']} rộng {ph:.1f} mm vượt quá khổ vải W = {self.W:.1f} mm "
+                    f"(piece {p['size']}/{p['id']} is wider than fabric W)"
+                )
+            if self.max_length and pw > self.max_length:
+                out.append(
+                    f"Chi tiết {p['size']}/{p['id']} dài {pw:.1f} mm vượt quá chiều dài bàn cắt tối đa {self.max_length:.1f} mm "
+                    f"(piece {p['size']}/{p['id']} is longer than max table length)"
+                )
         for s, a in zip(self.sizes, self.areas):
             if self.max_length and a > self.max_length * self.W:
-                out.append(f"one set of size {s} needs at least {a / self.W:.0f} mm even at 100% fill, table is {self.max_length:.0f} mm")
+                out.append(
+                    f"1 bộ cỡ {s} cần tối thiểu {a / self.W:.0f} mm ngay cả khi lấp đầy 100%, lớn hơn bàn cắt {self.max_length:.0f} mm "
+                    f"(one set of size {s} needs >= {a / self.W:.0f} mm at 100% fill, table is {self.max_length:.0f} mm)"
+                )
         return out
+
+
+def _diagnose_failure(job, stage, limit_s, elapsed_s, core=None, failed_sizes=(), extra=()):
+    """Build actionable Vietnamese + English diagnostic reasons explaining why nesting stopped or could not fit."""
+    reasons = list(extra)
+    cap_label = min(int(HARD_MAX_SECONDS), max(1, round(limit_s)))
+    stderr_txt = core.stderr_tail() if core else ""
+    total_sets = sum(job.order)
+    total_verts = sum(len(p.get("vertices", ())) for p in job.pieces)
+
+    if stage == "nfp_timeout" or (core and core.nfp_timed_out):
+        reasons.insert(
+            0,
+            f"Đã ngắt đúng giới hạn {cap_label}s (đã chạy {elapsed_s:.1f}s, trần tối đa 300s) ở bước tiền xử lý lưới hình học NFP: "
+            f"đơn hàng có {len(job.pieces)} mẫu chi tiết ({total_verts} đỉnh đa giác) vượt quá ngân sách CPU hiện tại.",
+        )
+    elif stage == "timeout" or (core and core.timed_out):
+        reasons.insert(
+            0,
+            f"Đã ngắt cứng tại {elapsed_s:.1f}s (giới hạn tối đa {cap_label}s / 300s): bộ giải chưa hội tụ được phương án hợp lệ trong thời gian cho phép.",
+        )
+
+    if "self_intersecting_piece" in stderr_txt:
+        bad_idxs = []
+        for line in stderr_txt.splitlines():
+            if "self_intersecting_piece" in line:
+                parts = line.strip().split()
+                if parts and parts[-1].isdigit():
+                    idx = int(parts[-1])
+                    if 0 <= idx < len(job.pieces):
+                        bp = job.pieces[idx]
+                        bad_idxs.append(f"{bp['size']}/{bp['id']}")
+        if bad_idxs:
+            reasons.append(
+                f"Phát hiện đa giác rập có cạnh tự cắt nhau (self-intersecting polygon): {', '.join(bad_idxs[:6])}. "
+                f"Biên dạng tự cắt khiến kiểm định hình học chính xác từ chối nghiệm."
+            )
+
+    if failed_sizes and job.max_length:
+        details = []
+        for sz in failed_sizes:
+            idx = job.sizes.index(sz)
+            ideal_mm = job.areas[idx] / job.W
+            est_mm = ideal_mm / 0.85
+            details.append(f"cỡ {sz} (lý thuyết 100% = {ideal_mm:.0f} mm, thực tế cần ~{est_mm:.0f} mm)")
+        reasons.append(
+            f"Chiều dài bàn cắt tối đa ({job.max_length:.0f} mm) quá ngắn: không thể xếp vừa dù chỉ 1 bộ cho {', '.join(details)} trên khổ W = {job.W:.0f} mm."
+        )
+    elif job.max_length:
+        max_ideal = max(a / job.W for a in job.areas)
+        reasons.append(
+            f"Ràng buộc chiều dài bàn cắt ({job.max_length:.0f} mm) kết hợp khổ vải W = {job.W:.0f} mm"
+            + (f", tối đa {job.max_sets} bộ/sơ đồ" if job.max_sets else "")
+            + (f", tối đa {job.max_plies} lớp/bàn" if job.max_plies else "")
+            + f" quá chặt (1 bộ lớn nhất đã chiếm {max_ideal:.0f} mm ở hiệu suất 100%). Hãy tăng chiều dài bàn cắt hoặc để trống để hệ thống tự đề xuất."
+        )
+
+    if not reasons:
+        reasons.append(
+            f"Không tìm được sơ đồ hợp lệ trong {elapsed_s:.1f}s (giới hạn {cap_label}s / tối đa 300s) cho đơn hàng "
+            f"{total_sets} bộ ({len(job.pieces)} mẫu chi tiết, ~{job.pcs} mảnh/bộ, chế độ {job.mode}). "
+            f"Vui lòng kiểm tra biên dạng đa giác rập hoặc nới rộng các giới hạn bàn cắt / góc xoay."
+        )
+    return reasons
 
 
 # ------------------------------------------------------------------ nesting process
 class Core:
     """Persistent C++ nesting process: the NFP tables are built once, layouts survive between calls."""
 
-    def __init__(self, job, threads, seed):
+    def __init__(self, job, threads, seed, hard_deadline=None):
         self.job, self.ids, self.is_ready = job, {}, False
+        self.timed_out = False
+        self.nfp_timed_out = False
+        self.hard_deadline = hard_deadline or (time.time() + (VERCEL_MAX_SECONDS if IS_VERCEL else HARD_MAX_SECONDS))
         self.log = tempfile.TemporaryFile("w+")
         exe = os.environ.get("NEST_CORE") or os.path.join(HERE, "core", "nest.exe" if os.name == "nt" else "nest")
-        self.p = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True)
-        self._send(f"{job.W} {job.mode} {threads} {seed} 0.85 0.1 {job.max_length or 0} {len(job.pieces)}",
+        rem_hard = max(3.0, min(HARD_MAX_SECONDS - 1.5, self.hard_deadline - time.time() - 0.8))
+        env = {**os.environ, "NEST_HARD_LIMIT_S": f"{rem_hard:.2f}"}
+        self.p = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True, env=env)
+        self._watchdog = threading.Timer(rem_hard + 0.8, self._on_watchdog)
+        self._watchdog.daemon = True
+        self._watchdog.start()
+        self._send(f"{job.W} {job.mode} {threads} {seed} 0.78 0.1 {job.max_length or 0} {len(job.pieces)}",
                    *(f"{len(p['vertices'])} " + " ".join(f"{float(x)!r} {float(y)!r}" for x, y in p["vertices"]) for p in job.pieces))
+
+    def _on_watchdog(self):
+        self.timed_out = True
+        try:
+            self.p.kill()
+        except Exception:
+            pass
+
+    def stderr_tail(self, max_chars=2500):
+        try:
+            self.log.flush()
+            self.log.seek(0)
+            return self.log.read()[-max_chars:]
+        except Exception:
+            return ""
 
     def __enter__(self):
         return self
 
     def __exit__(self, *_):
+        self._watchdog.cancel()
         try:
-            self._send("QUIT")
-            self.p.wait(10)
+            if not self.timed_out and self.p.poll() is None:
+                self._send("QUIT")
+                self.p.wait(3)
         except Exception:
-            self.p.kill()
+            try:
+                self.p.kill()
+            except Exception:
+                pass
         for f in (self.p.stdin, self.p.stdout, self.log):
             try:
                 f.close()
@@ -185,19 +297,40 @@ class Core:
                 pass  # the core is already gone; its own error is the one worth reporting
 
     def _send(self, *lines):
-        self.p.stdin.write("\n".join(lines) + "\n")
-        self.p.stdin.flush()
+        if self.timed_out or time.time() >= self.hard_deadline:
+            self.timed_out = True
+            raise SolverTimeout("Đã chạm giới hạn thời gian tối đa (<= 300s), hệ thống chủ động ngắt tiến trình xếp rập.")
+        try:
+            self.p.stdin.write("\n".join(lines) + "\n")
+            self.p.stdin.flush()
+        except OSError as e:
+            if self.timed_out:
+                raise SolverTimeout("Đã chạm giới hạn thời gian tối đa (<= 300s), hệ thống chủ động ngắt tiến trình xếp rập.") from e
+            raise
 
     def _line(self):
         l = self.p.stdout.readline()
         if not l:
-            raise RuntimeError(f"nesting core stopped (exit code {self.p.wait()})")
+            rc = self.p.wait()
+            if self.timed_out or time.time() >= self.hard_deadline - 0.5:
+                self.timed_out = True
+                raise SolverTimeout("Đã chạm giới hạn thời gian tối đa (<= 300s), hệ thống chủ động ngắt tiến trình xếp rập.")
+            if rc in (-9, 137):
+                raise Infeasible(
+                    f"Lõi xếp rập C++ vượt giới hạn bộ nhớ RAM của máy chủ (OOM exit {rc}) do số lượng mẫu chi tiết ({len(self.job.pieces)}) hoặc kích thước lưới NFP quá lớn."
+                )
+            raise RuntimeError(f"nesting core stopped (exit code {rc})")
         return l.split()
 
     def ready(self):
         """Wait for the NFP tables, so that search time is measured from here."""
         if not self.is_ready:
-            self.is_ready = self._line() == ["READY"]
+            tok = self._line()
+            if tok == ["TIMEOUT_NFP"]:
+                self.nfp_timed_out = True
+                self.timed_out = True
+                raise SolverTimeout("Quá thời hạn tối đa khi dựng bảng hình học NFP.")
+            self.is_ready = tok == ["READY"]
 
     def add(self, key, items):
         """items: [(type, set index, rots)] or, for a locked piece, [(type, set index, rots, (angle, tx, ty))]."""
@@ -244,38 +377,50 @@ class Core:
 
 
 # ------------------------------------------------------------------ planning
-def measure_fabric(core, job, limit):
+def measure_fabric(core, job, limit, left=None):
     """Fit the fabric model on quick layouts of 1, 2 and 3 sets of the size that uses most fabric."""
+    core.ready()
+    rem = (lambda: left()) if left else (lambda: limit)
+    total = sum(job.order)
+    avg = sum(o * x for o, x in zip(job.order, job.areas)) / total / job.W
+    most = min(total, job.max_sets or total)
+    if rem() <= 2.0:
+        return cop.Fabric(1.0, max(1.0, 3 * cop.MARGINAL * avg), 1, min(3, most))
     k = max(range(len(job.sizes)), key=lambda i: job.order[i] * job.areas[i])
     probes = [tuple(n * (i == k) for i in range(len(job.sizes))) for n in (1, 2, 3)]
     ms = [core.marker(r) for r in probes]
-    first = core.feasible(ms, limit * cop.FIRST_LAYOUT)
+    probe_sec = min(limit * cop.FIRST_LAYOUT, max(0.2, rem() * 0.15))
+    first = core.feasible(ms, probe_sec)
     ok = [m for m in ms if first[m][0]]
-    total = sum(job.order)
-    got = core.nest(ok, limit * 0.04) if ok else {}
+    nest_sec = min(limit * 0.04, max(0.2, rem() * 0.15))
+    got = core.nest(ok, nest_sec) if (ok and rem() > 2.0) else {m: (1.0 if first[m][0] else None) for m in ok}
     a = job.areas[k] / job.W
-    avg = sum(o * x for o, x in zip(job.order, job.areas)) / total / job.W
-    samples = [(a * (ms.index(m) + 1), got[m], ragged_ends([p["vertices"] for p in core.placements(m)], got[m], job.W)) for m in ok if got[m]]
-    most = min(total, job.max_sets or total)
+    samples = []
+    for m in ok:
+        if got.get(m):
+            pls = [p["vertices"] for p in core.placements(m)]
+            if pls:
+                L_meas = max(x for v in pls for x, _ in v)
+                samples.append((a * (ms.index(m) + 1), L_meas, ragged_ends(pls, L_meas, job.W)))
     if not samples:  # nothing measured (very tight table or very little time): keep the smallest useful range
         return cop.Fabric(1.0, max(1.0, 3 * cop.MARGINAL * avg), 1, min(3, most))
-    f = cop.Fabric.fit(samples, avg, most)
+    f = cop.Fabric.fit(samples, avg, most, n_sizes=len(job.sizes), pcs_per_set=job.pcs)
     # how large a marker can this machine handle in this time? grow until it gets slow instead of assuming
     # a piece count; every layout on the way is one more sample of the ragged ends
     n = min(3, f.hi)
-    while n < f.hi:
+    while n < f.hi and rem() > 4.0:
         k = min(f.hi, math.ceil(n * 1.6))
         r = cop.order_mix(job.order, k)
         m = core.marker(r)
-        if not core.feasible([m], cop.FIRST_LAYOUT * limit)[m][0]:
+        step_sec = min(cop.FIRST_LAYOUT * limit, max(0.2, rem() * 0.08))
+        if not core.feasible([m], step_sec)[m][0]:
             f.hi = n
             break
         polys = [p["vertices"] for p in core.placements(m)]
         length = max(x for v in polys for x, _ in v)
         samples.append((sum(c * x for c, x in zip(r, job.areas)) / job.W, length, ragged_ends(polys, length, job.W)))
-        f, n = cop.Fabric.fit(samples, avg, most), k
+        f, n = cop.Fabric.fit(samples, avg, most, n_sizes=len(job.sizes), pcs_per_set=job.pcs), k
         f.hi = max(f.hi, n)
-    f.lo = max(1, round(f.hi / 4))
     return f
 
 
@@ -293,34 +438,39 @@ def ragged_ends(polys, length, W, lines=200):
     return lost / lines
 
 
-def fit_table(core, job, left, propose, singles, plans):
+def fit_table(core, job, left, propose, singles, plans, failed_sizes=None):
     """COP <-> nesting feedback: probe candidate ratios on the table, ban those that do not fit, plan again.
 
     Fills `plans` with [(name, plan)] whose markers all have a layout. False: some size does not fit even alone.
     """
-    budget, ok, nogoods = left() * 0.45, {}, []
+    avail = max(0.5, left())
+    budget, ok, nogoods = avail * 0.45, {}, []
     end = left() - budget
 
     def probe(ratios, seconds):
         new = [r for r in dict.fromkeys(ratios) if not ok.get(r)]
-        if new:
-            got = core.feasible([core.marker(r) for r in new], seconds)
+        if new and left() > 0.2:
+            sec = max(0.15, min(seconds, left() - 0.1))
+            got = core.feasible([core.marker(r) for r in new], sec)
             for r in new:
                 ok[r] = got[core.marker(r)][0]
 
     probe(singles, budget * 0.6)  # a table that cannot take one set of every size has no plan at all
-    if not all(ok[r] for r in singles):
-        probe(singles, max(1.0, left() - 1))
-        if not all(ok[r] for r in singles):
+    if not all(ok.get(r) for r in singles):
+        if left() > 1.2:
+            probe(singles, max(0.5, min(left() - 1.0, 15.0)))
+        if not all(ok.get(r) for r in singles):
+            if failed_sizes is not None:
+                failed_sizes.extend(job.sizes[idx] for idx, r in enumerate(singles) if not ok.get(r))
             return False
     for density in (0.92, 0.86, 0.80, 0.74):
-        if len(plans) >= 6 or left() < end:
+        if len(plans) >= 6 or left() <= max(1.0, end):
             break
         cand = propose(nogoods=nogoods, density=density, known=[p for _, p in plans])
         rs = [r for _, p in cand for r, _c in p]
-        probe(rs, max(0.5, min(left() - end, budget * 0.3)))
-        nogoods += [r for r in dict.fromkeys(rs) if not ok[r]]
-        plans += [(n, p) for n, p in cand if all(ok[r] for r, _c in p)]
+        probe(rs, max(0.3, min(left() - end, budget * 0.3)))
+        nogoods += [r for r in dict.fromkeys(rs) if not ok.get(r)]
+        plans += [(n, p) for n, p in cand if all(ok.get(r) for r, _c in p)]
     return True
 
 
@@ -380,24 +530,33 @@ def describe(job, name, result, elapsed, order=None, locked=()):
 
 
 def _answer(fn, t0):
-    """Run an entry point; user mistakes and impossible limits become statuses, not exceptions."""
+    """Run an entry point; user mistakes, timeouts and impossible limits become statuses, not exceptions."""
     out = {"status": "OK", "reasons": [], "alerts": [], "limits": {}, "runtime_s": 0, "plans": []}
     try:
         fn(out)
         out["plans"].sort(key=lambda p: (not p["valid"], -p["kpis"]["util"], p["kpis"]["n_spreads"]))
         if not out["plans"] or not out["plans"][0]["valid"]:
-            out.update(status="FAILED", reasons=["no plan passed validation"] + (out["plans"][0]["errors"][:3] if out["plans"] else []))
+            errs = out["plans"][0]["errors"][:3] if out["plans"] else []
+            fallback_reasons = out.get("reasons") or [
+                "Không tìm được phương án đạt chuẩn kiểm định hình học 0,01 mm trong thời gian giới hạn (no plan passed strict validation)."
+            ]
+            out.update(status="FAILED", reasons=list(dict.fromkeys(list(fallback_reasons) + errs)))
     except InputError as e:
         out.update(status="INVALID_INPUT", reasons=e.reasons, plans=[])
     except Infeasible as e:
         out.update(status="INFEASIBLE", reasons=e.reasons, plans=[])
+    except SolverTimeout as e:
+        out.update(status="TIMEOUT", reasons=e.reasons, plans=[])
     out["runtime_s"] = round(time.time() - t0, 2)
     return out
 
 
 def _budget(preset, seconds, t0):
-    limit = seconds or PRESETS[preset]
-    return limit, (lambda: limit - (time.time() - t0) - RESERVE)
+    raw = float(seconds or PRESETS[preset])
+    max_cap = VERCEL_MAX_SECONDS if IS_VERCEL else HARD_MAX_SECONDS
+    limit = max(5.0, min(raw, max_cap))
+    hard_deadline = t0 + limit
+    return limit, (lambda: limit - (time.time() - t0) - RESERVE), hard_deadline
 
 
 # ------------------------------------------------------------------ entry points
@@ -405,8 +564,8 @@ def solve_order(data, mode="free_180", max_plies=None, max_sets=None, max_length
                 preset="standard", seconds=None, threads=None, seed=1, started=None):
     """Main task: cutting plans for the whole order. Limits left at None are chosen by the solver."""
     t0 = started or time.time()
-    limit, left = _budget(preset, seconds, t0)
-    threads = threads or os.cpu_count()
+    limit, left, hard_deadline = _budget(preset, seconds, t0)
+    threads = threads or os.cpu_count() or 2
 
     def go(out):
         job = Job(data, mode, max_plies, max_sets, max_length, angle_locks)
@@ -414,26 +573,48 @@ def solve_order(data, mode="free_180", max_plies=None, max_sets=None, max_length
         why = job.impossible()
         if why:
             raise Infeasible(*why)
-        with Core(job, threads, seed) as core:
-            fabric = measure_fabric(core, job, limit)
-            out["fabric_model"] = {"slope": round(fabric.slope, 4), "end_loss_mm": round(fabric.end_loss, 1), "sets_range": [fabric.lo, fabric.hi]}
+        core_ref = None
+        failed_sizes = []
+        try:
+            with Core(job, threads, seed, hard_deadline=hard_deadline) as core:
+                core_ref = core
+                fabric = measure_fabric(core, job, limit, left=left)
+                out["fabric_model"] = {"slope": round(fabric.slope, 4), "end_loss_mm": round(fabric.end_loss, 1), "sets_range": [fabric.lo, fabric.hi]}
 
-            def propose(**kw):
-                return cop.propose(job.order, job.areas, job.W, fabric, job.max_sets, job.max_length, seconds=min(1.5, limit * 0.02), threads=threads, **kw)
-            plans = []
-            if job.max_length:
-                singles = [tuple(int(i == k) for i in range(len(job.sizes))) for k in range(len(job.sizes))]
-                if not fit_table(core, job, left, propose, singles, plans):
-                    raise Infeasible("no layout found for a single set of every size on this table within the time limit")
-                if not plans:
-                    plans.append(("Single-size markers", list(zip(singles, job.order))))
-            else:
-                plans = propose()
-            jobs = at_least_three(core, plans, job.max_plies)
-            core.race([[(m, c) for _, m, c in j[1]] for j in jobs], max(1.0, left()))
-            placed = {m: core.placements(m) for j in jobs for _, m, _c in j[1]}
+                def propose(**kw):
+                    cp_dl = time.time() + max(0.3, min(12.0, left() * 0.35))
+                    return cop.propose(job.order, job.areas, job.W, fabric, job.max_sets, job.max_length,
+                                       seconds=min(1.5, max(0.2, limit * 0.02)), threads=threads, deadline=cp_dl, **kw)
+                plans = []
+                if job.max_length:
+                    singles = [tuple(int(i == k) for i in range(len(job.sizes))) for k in range(len(job.sizes))]
+                    if not fit_table(core, job, left, propose, singles, plans, failed_sizes=failed_sizes):
+                        raise Infeasible(*_diagnose_failure(job, "fit_table", limit, time.time() - t0, core=core, failed_sizes=failed_sizes))
+                    if not plans:
+                        plans.append(("Single-size markers", list(zip(singles, job.order))))
+                else:
+                    plans = propose()
+                    if not plans:
+                        singles = [tuple(int(i == k) for i in range(len(job.sizes))) for k in range(len(job.sizes))]
+                        plans.append(("Single-size markers", list(zip(singles, job.order))))
+                jobs = at_least_three(core, plans, job.max_plies)
+                rem_race = left()
+                if rem_race > 0.25:
+                    core.race([[(m, c) for _, m, c in j[1]] for j in jobs], rem_race)
+                elif not core.timed_out and time.time() < hard_deadline - 0.8:
+                    core.race([[(m, c) for _, m, c in j[1]] for j in jobs], 0.4)
+                placed = {m: core.placements(m) for j in jobs for _, m, _c in j[1]}
+        except SolverTimeout:
+            raise SolverTimeout(*_diagnose_failure(
+                job,
+                "nfp_timeout" if (core_ref and core_ref.nfp_timed_out) else "timeout",
+                limit,
+                time.time() - t0,
+                core=core_ref,
+                failed_sizes=failed_sizes,
+            ))
         for pname, plan, parts in jobs:
-            if not all(placed[m] for _, m, _c in plan):
+            if not all(placed.get(m) for _, m, _c in plan):
                 continue  # a marker without a layout: this plan does not exist
             big = max(range(len(plan)), key=lambda k: plan[k][2])
             res = {"markers": [], "placements": []}
@@ -441,6 +622,12 @@ def solve_order(data, mode="free_180", max_plies=None, max_sets=None, max_length
                 res["markers"].append({"marker_id": k + 1, "spreads": cop.split_spreads(plies, job.max_plies, parts if k == big else 1)})
                 res["placements"] += [{"marker_id": k + 1, **p} for p in placed[m]]
             out["plans"].append(describe(job, pname, res, time.time() - t0))
+        if not out["plans"]:
+            stage = "timeout" if (time.time() - t0 >= limit - RESERVE - 1.0 or (core_ref and core_ref.timed_out)) else "failed"
+            reasons = _diagnose_failure(job, stage, limit, time.time() - t0, core=core_ref, failed_sizes=failed_sizes)
+            if stage == "timeout":
+                raise SolverTimeout(*reasons)
+            raise Infeasible(*reasons)
     return _answer(go, t0)
 
 
@@ -449,8 +636,8 @@ def solve_fixed_ratio(data, ratio=None, plies=1, mode="free_180", max_length=Non
     """One marker, no cutting plan. ratio = {"S": 1, "M": 2}; None: several ratios close to the order mix
     compete and are returned best first."""
     t0 = time.time()
-    limit, left = _budget(preset, seconds, t0)
-    threads = threads or os.cpu_count()
+    limit, left, hard_deadline = _budget(preset, seconds, t0)
+    threads = threads or os.cpu_count() or 2
 
     def go(out):
         job = Job(data, mode, None, max_sets, max_length, angle_locks, order=ratio)
@@ -458,26 +645,35 @@ def solve_fixed_ratio(data, ratio=None, plies=1, mode="free_180", max_length=Non
         if isinstance(plies, bool) or not isinstance(plies, int) or plies < 1:
             raise InputError("plies must be a positive integer")
         if ratio and job.max_sets and sum(job.order) > job.max_sets:
-            raise InputError(f"the ratio has {sum(job.order)} sets, the limit is {job.max_sets}")
+            raise InputError(f"Tổ hợp phối cỡ có {sum(job.order)} bộ, vượt giới hạn tối đa {job.max_sets} bộ/sơ đồ (ratio exceeds max_sets={job.max_sets}).")
         why = job.impossible()
         if ratio and job.max_length and sum(n * a for n, a in zip(job.order, job.areas)) > job.max_length * job.W:
-            why.append("the ratio does not fit on the table even at 100% fill")
+            min_mm = sum(n * a for n, a in zip(job.order, job.areas)) / job.W
+            why.append(f"Tổ hợp phối cỡ cần tối thiểu {min_mm:.0f} mm ngay cả ở hiệu suất 100%, vượt chiều dài bàn cắt {job.max_length:.0f} mm.")
         if why:
             raise Infeasible(*why)
-        with Core(job, threads, seed) as core:
-            ratios = [tuple(job.order)] if ratio else cop.suggest_ratios(job.order, measure_fabric(core, job, limit), job.max_sets)
-            ms = {r: core.marker(r) for r in ratios}
-            if job.max_length:
-                got = core.feasible(list(ms.values()), max(0.5, left() * (0.9 if ratio else 0.3)))
-                ms = {r: m for r, m in ms.items() if got[m][0]}
-                if not ms:
-                    raise Infeasible("no layout found on this table within the time limit")
-            core.race([[(m, 1)] for m in ms.values()], max(0.5, left()))
-            for r, m in ms.items():
-                pl = core.placements(m)
-                if pl:
-                    res = {"markers": [{"marker_id": 1, "spreads": [plies]}], "placements": [{"marker_id": 1, **p} for p in pl]}
-                    out["plans"].append(describe(job, "Ratio " + "/".join(map(str, r)), res, time.time() - t0, order={z: n * plies for z, n in zip(job.sizes, r)}))
+        core_ref = None
+        try:
+            with Core(job, threads, seed, hard_deadline=hard_deadline) as core:
+                core_ref = core
+                ratios = [tuple(job.order)] if ratio else cop.suggest_ratios(job.order, measure_fabric(core, job, limit, left=left), job.max_sets)
+                ms = {r: core.marker(r) for r in ratios}
+                if job.max_length:
+                    got = core.feasible(list(ms.values()), max(0.3, left() * (0.9 if ratio else 0.3)))
+                    ms = {r: m for r, m in ms.items() if got[m][0]}
+                    if not ms:
+                        raise Infeasible(*_diagnose_failure(job, "fit_table", limit, time.time() - t0, core=core))
+                if left() > 0.25:
+                    core.race([[(m, 1)] for m in ms.values()], left())
+                for r, m in ms.items():
+                    pl = core.placements(m)
+                    if pl:
+                        res = {"markers": [{"marker_id": 1, "spreads": [plies]}], "placements": [{"marker_id": 1, **p} for p in pl]}
+                        out["plans"].append(describe(job, "Ratio " + "/".join(map(str, r)), res, time.time() - t0, order={z: n * plies for z, n in zip(job.sizes, r)}))
+        except SolverTimeout:
+            raise SolverTimeout(*_diagnose_failure(job, "timeout", limit, time.time() - t0, core=core_ref))
+        if not out["plans"]:
+            raise SolverTimeout(*_diagnose_failure(job, "timeout", limit, time.time() - t0, core=core_ref))
     return _answer(go, t0)
 
 
@@ -490,7 +686,7 @@ def repack(data, result, marker_id, locked, mode="free_180", max_plies=None, max
     and the answer is never longer than the marker sent in when that one was valid.
     """
     t0 = time.time()
-    limit, left = _budget(preset, seconds, t0)
+    limit, left, hard_deadline = _budget(preset, seconds, t0)
 
     def go(out):
         old = [p for p in result.get("placements", []) if p.get("marker_id") == marker_id]
@@ -566,12 +762,13 @@ def repack(data, result, marker_id, locked, mode="free_180", max_plies=None, max
         why = job.impossible()
         if why:
             raise Infeasible(*why)
-        with Core(job, threads or os.cpu_count(), seed) as core:
+        with Core(job, threads or os.cpu_count() or 2, seed, hard_deadline=hard_deadline) as core:
             m = core.add("repack", items)
             known = all(start) and all(rots & (2 if s[0] == 180 else 1) for (_, _, rots, *_k), s in zip(items, start))
-            if not (known and core.start_from(m, start)) and not core.feasible([m], max(0.5, left() * 0.9))[m][0]:
-                raise Infeasible("no layout found around the locked pieces within the time limit")
-            core.race([[(m, 1)]], max(0.5, left()))
+            if not (known and core.start_from(m, start)) and not core.feasible([m], max(0.3, left() * 0.9))[m][0]:
+                raise Infeasible("Không xếp được các chi tiết còn lại quanh vị trí đã khóa trong thời gian giới hạn (no layout found around locked pieces within time limit).")
+            if left() > 0.25:
+                core.race([[(m, 1)]], left())
             new = core.placements(m)
         for p, v in zip(new, order_of):
             if v:

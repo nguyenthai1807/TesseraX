@@ -22,9 +22,11 @@ import { LocalError, num, type LocalText } from '../i18n/text';
 
 export class SolverRefusalError extends Error {
   status: string;
-  reasons: string[];
-  constructor(status: string, reasons: string[]) {
-    super(reasons.join('; ') || status);
+  reasons: (LocalText | string)[];
+  constructor(status: string, reasons: (LocalText | string)[]) {
+    super(
+      reasons.map((r) => (typeof r === 'string' ? r : r.vi)).join('; ') || status
+    );
     this.name = 'SolverRefusalError';
     this.status = status;
     this.reasons = reasons;
@@ -98,9 +100,129 @@ const DEFAULT_API_BASE =
 
 const envSeconds = (name: string, fallback: number): number =>
   Number(import.meta.env[name] as string | undefined) || fallback;
-const SOLVE_SECONDS = envSeconds('VITE_SOLVE_SECONDS', 30);
-const MARKER_SECONDS = envSeconds('VITE_MARKER_SECONDS', 0);
-const DEEP_REQUEST_SECONDS = envSeconds('VITE_DEEP_REQUEST_SECONDS', 0);
+export const HARD_SOLVE_TIMEOUT_SEC = 300;
+const BACKEND_EXPECTED = Boolean(import.meta.env.VITE_BACKEND_EXPECTED);
+const SOLVE_SECONDS = Math.min(HARD_SOLVE_TIMEOUT_SEC, envSeconds('VITE_SOLVE_SECONDS', 30));
+const MARKER_SECONDS = Math.min(HARD_SOLVE_TIMEOUT_SEC, envSeconds('VITE_MARKER_SECONDS', 0));
+const DEEP_REQUEST_SECONDS = Math.min(
+  HARD_SOLVE_TIMEOUT_SEC - 15,
+  envSeconds('VITE_DEEP_REQUEST_SECONDS', 0)
+);
+
+/** Combine caller cancellation signal with an unbypassable wall-clock timeout (<= 300s). */
+function createBoundedSignal(
+  parentSignal: AbortSignal | undefined,
+  timeoutMs: number
+): { signal: AbortSignal; didTimeout: () => boolean; cleanup: () => void } {
+  const cappedMs = Math.max(1000, Math.min(HARD_SOLVE_TIMEOUT_SEC * 1000, timeoutMs));
+  const ctrl = new AbortController();
+  let timedOut = false;
+  const onParentAbort = () => ctrl.abort(parentSignal?.reason);
+  if (parentSignal?.aborted) {
+    ctrl.abort(parentSignal.reason);
+  } else {
+    parentSignal?.addEventListener('abort', onParentAbort, { once: true });
+  }
+  const timer = window.setTimeout(() => {
+    if (!parentSignal?.aborted) {
+      timedOut = true;
+      ctrl.abort(new DOMException('Hard solver timeout reached', 'TimeoutError'));
+    }
+  }, cappedMs);
+  const cleanup = () => {
+    window.clearTimeout(timer);
+    parentSignal?.removeEventListener('abort', onParentAbort);
+  };
+  return { signal: ctrl.signal, didTimeout: () => timedOut, cleanup };
+}
+
+/** Build detailed diagnostic reasons when nesting is cut off at the <= 300s limit or fails on server. */
+export function buildUnresolvedReasons(
+  dataset: InputDataset,
+  constraints: PlanConstraints,
+  elapsedSec: number,
+  limitSec: number,
+  extraDetail?: LocalText | string
+): (LocalText | string)[] {
+  const reasons: (LocalText | string)[] = [];
+  const shownElapsed = Math.min(HARD_SOLVE_TIMEOUT_SEC, Math.max(1, Math.round(elapsedSec)));
+  const shownLimit = Math.min(HARD_SOLVE_TIMEOUT_SEC, Math.max(1, Math.round(limitSec)));
+  reasons.push({
+    vi: `Đã chủ động ngắt tại ${shownElapsed}s (giới hạn tối đa ${shownLimit}s / trần cứng 300s): chưa tìm được sơ đồ hợp lệ trong thời gian quy định.`,
+    en: `Stopped at ${shownElapsed}s (limit ${shownLimit}s / hard cap 300s): no valid marker layout converged within the allowed time.`,
+  });
+
+  const W = dataset.W || 0;
+  const maxLen = constraints.maxMarkerLengthMm;
+  const areaBySize = new Map<string, number>();
+  let maxVerts = 0;
+  let pcsPerSetMax = 0;
+  const countBySize = new Map<string, number>();
+
+  for (const p of dataset.pieces || []) {
+    const b = computeBBox(p.vertices);
+    const pw = b.maxX - b.minX;
+    const ph = b.maxY - b.minY;
+    maxVerts = Math.max(maxVerts, p.vertices.length);
+    const a = Math.abs(polygonArea(p.vertices)) * (p.quantity || 1);
+    areaBySize.set(p.size, (areaBySize.get(p.size) ?? 0) + a);
+    countBySize.set(p.size, (countBySize.get(p.size) ?? 0) + (p.quantity || 1));
+    if (W > 0 && ph > W) {
+      reasons.push({
+        vi: `Chi tiết ${p.size}/${p.id} có chiều rộng ${Math.round(ph)} mm vượt quá khổ vải W = ${Math.round(W)} mm.`,
+        en: `Piece ${p.size}/${p.id} has width ${Math.round(ph)} mm exceeding fabric width W = ${Math.round(W)} mm.`,
+      });
+    }
+    if (maxLen && pw > maxLen) {
+      reasons.push({
+        vi: `Chi tiết ${p.size}/${p.id} dài ${Math.round(pw)} mm vượt quá chiều dài bàn cắt tối đa (${Math.round(maxLen)} mm).`,
+        en: `Piece ${p.size}/${p.id} has length ${Math.round(pw)} mm exceeding maximum table length (${Math.round(maxLen)} mm).`,
+      });
+    }
+  }
+  for (const c of countBySize.values()) pcsPerSetMax = Math.max(pcsPerSetMax, c);
+
+  if (maxLen && W > 0) {
+    for (const [sz, area] of areaBySize.entries()) {
+      if ((dataset.order?.[sz] ?? 0) <= 0) continue;
+      const min100 = area / W;
+      const realistic = min100 / 0.85;
+      if (min100 > maxLen) {
+        reasons.push({
+          vi: `Bất khả thi hình học: riêng 1 bộ cỡ ${sz} đã cần tối thiểu ${Math.round(min100)} mm ở mức lấp đầy 100%, lớn hơn chiều dài bàn cắt ${Math.round(maxLen)} mm.`,
+          en: `Geometrically infeasible: 1 set of size ${sz} needs at least ${Math.round(min100)} mm even at 100% fill, exceeding table length ${Math.round(maxLen)} mm.`,
+        });
+      } else if (realistic > maxLen) {
+        reasons.push({
+          vi: `Chiều dài bàn cắt (${Math.round(maxLen)} mm) quá sát ngưỡng khả thi cho cỡ ${sz} (lý thuyết 100% = ${Math.round(min100)} mm, thực tế cần ~${Math.round(realistic)} mm).`,
+          en: `Table length (${Math.round(maxLen)} mm) is too tight for size ${sz} (100% theoretical = ${Math.round(min100)} mm, practical need ~${Math.round(realistic)} mm).`,
+        });
+      }
+    }
+  }
+
+  const totalSets = Object.values(dataset.order || {}).reduce((s, n) => s + (n || 0), 0);
+  if (reasons.length === 1) {
+    reasons.push({
+      vi:
+        `Độ phức tạp đơn hàng (${totalSets} bộ · ${dataset.pieces.length} mẫu chi tiết · ~${pcsPerSetMax} mảnh/bộ · tối đa ${maxVerts} đỉnh/chi tiết` +
+        (maxLen ? ` · bàn cắt <= ${Math.round(maxLen)} mm` : '') +
+        (constraints.maxSetsPerMarker ? ` · <= ${constraints.maxSetsPerMarker} bộ/sơ đồ` : '') +
+        (constraints.maxLayers ? ` · <= ${constraints.maxLayers} lớp/bàn` : '') +
+        `) vượt khả năng hội tụ trong ${shownLimit}s. Hãy nới rộng giới hạn bàn cắt / góc xoay hoặc giảm số bộ trên mỗi sơ đồ.`,
+      en:
+        `Order complexity (${totalSets} sets · ${dataset.pieces.length} piece patterns · ~${pcsPerSetMax} pcs/set · up to ${maxVerts} vertices/piece` +
+        (maxLen ? ` · table <= ${Math.round(maxLen)} mm` : '') +
+        (constraints.maxSetsPerMarker ? ` · <= ${constraints.maxSetsPerMarker} sets/marker` : '') +
+        (constraints.maxLayers ? ` · <= ${constraints.maxLayers} plies/spread` : '') +
+        `) did not converge within ${shownLimit}s. Try relaxing table/rotation limits or lowering max sets per marker.`,
+    });
+  }
+  if (extraDetail) {
+    reasons.push(extraDetail);
+  }
+  return reasons;
+}
 
 export function getApiBase(): string {
   return DEFAULT_API_BASE;
@@ -122,7 +244,7 @@ export async function checkBackendHealth(baseUrl = DEFAULT_API_BASE): Promise<Ba
       if (data.status === 'ok') {
         return {
           connected: true,
-          engineLabel: data.engine || 'TesseraX Sparrow-NFP v2',
+          engineLabel: data.engine || 'TesseraX Sparrow-NFP v8',
           baseUrl,
           solverExists: Boolean(data.solver_exists),
           cpsReady: Boolean(data.cps_ready),
@@ -437,7 +559,7 @@ function adaptRemotePlanPayload(
         idx === 0
           ? { vi: 'Phương án 1 · Tối ưu nhất', en: 'Plan 1 · Best Efficiency' }
           : { vi: `Phương án ${idx + 1}`, en: `Plan ${idx + 1}` },
-        pl.strategy_name || `TesseraX Sparrow-NFP v2 #${idx + 1}`,
+        pl.strategy_name || `TesseraX Sparrow-NFP v8 #${idx + 1}`,
         idx === 0
           ? {
               vi: 'Phương án có hiệu suất dùng vải cao nhất, được tự động chọn.',
@@ -480,6 +602,7 @@ export async function solveCuttingPlan(
   timeLimitSec = SOLVE_SECONDS
 ): Promise<{ options: CuttingPlanOption[]; source: 'remote' | 'local' | 'solver_cache' }> {
   const t0 = performance.now();
+  const cappedLimitSec = Math.max(5, Math.min(HARD_SOLVE_TIMEOUT_SEC, timeLimitSec));
 
   const canUsePrecomputed =
     !useRemoteApi &&
@@ -490,6 +613,9 @@ export async function solveCuttingPlan(
     Object.keys(constraints.pieceRotOverrides).length === 0;
 
   if (useRemoteApi && !canUsePrecomputed) {
+    // Hard client wall-clock cap: never allow any remote solve to exceed 300s!
+    const reqTimeoutMs = Math.min(HARD_SOLVE_TIMEOUT_SEC * 1000, (cappedLimitSec + 18) * 1000);
+    const bounded = createBoundedSignal(signal, reqTimeoutMs);
     let res: Response | null = null;
     try {
       res = await fetch(`${baseUrl}/api/plan`, {
@@ -504,131 +630,234 @@ export async function solveCuttingPlan(
             max_table_length: constraints.maxMarkerLengthMm,
           },
           piece_rotations: buildPieceRotationsPayload(constraints.pieceRotOverrides),
-          time_limit_sec: timeLimitSec,
+          time_limit_sec: cappedLimitSec,
         }),
-        signal: signal ?? AbortSignal.timeout((timeLimitSec + 25) * 1000),
+        signal: bounded.signal,
       });
     } catch (err) {
-      if (signal?.aborted) throw err;
-      // Network unreachable -> fall back to local browser solver below
+      const elapsedSec = (performance.now() - t0) / 1000;
+      const timedOut = bounded.didTimeout();
+      bounded.cleanup();
+      if (signal?.aborted && !timedOut) throw err;
+      if (timedOut || elapsedSec >= 10 || BACKEND_EXPECTED) {
+        throw new SolverRefusalError(
+          'TIMEOUT_300S',
+          buildUnresolvedReasons(
+            dataset,
+            constraints,
+            elapsedSec,
+            cappedLimitSec,
+            timedOut
+              ? undefined
+              : {
+                  vi: 'Kết nối tới máy chủ solver bị ngắt hoặc quá hạn phản hồi serverless (<= 300s).',
+                  en: 'Connection to the solver server was closed or hit the serverless execution timeout (<= 300s).',
+                }
+          )
+        );
+      }
+      // Only fall back to local browser solver if localhost backend was immediately unreachable (< 10s) in offline dev mode
       res = null;
+    } finally {
+      bounded.cleanup();
     }
 
-    if (res && res.ok) {
-      const payload = (await res.json()) as Record<string, unknown>;
-      // Throws SolverRefusalError if status !== 'OK' (NEVER falls back to browser!)
-      const builtOptions = adaptRemotePlanPayload(dataset, constraints, payload, t0);
-      return { options: builtOptions, source: 'remote' };
+    if (res) {
+      if (res.ok) {
+        const payload = (await res.json()) as Record<string, unknown>;
+        // Throws SolverRefusalError if status !== 'OK' (NEVER falls back to browser!)
+        const builtOptions = adaptRemotePlanPayload(dataset, constraints, payload, t0);
+        return { options: builtOptions, source: 'remote' };
+      }
+      const elapsedSec = (performance.now() - t0) / 1000;
+      const errBody = await res.json().catch(() => ({} as Record<string, unknown>));
+      const detail: LocalText | string =
+        typeof errBody.detail === 'string'
+          ? errBody.detail
+          : res.status === 504
+            ? {
+                vi: 'Máy chủ serverless chạm giới hạn thực thi tối đa 300s (HTTP 504 Gateway Timeout) và đã tự động ngắt.',
+                en: 'Serverless function hit the hard 300s execution limit (HTTP 504 Gateway Timeout) and was terminated.',
+              }
+            : {
+                vi: `Máy chủ solver trả mã lỗi HTTP ${res.status}.`,
+                en: `The solver server returned HTTP ${res.status}.`,
+              };
+      throw new SolverRefusalError(
+        res.status === 504 || elapsedSec >= HARD_SOLVE_TIMEOUT_SEC - 20 ? 'TIMEOUT_300S' : `HTTP_${res.status}`,
+        buildUnresolvedReasons(dataset, constraints, elapsedSec, cappedLimitSec, detail)
+      );
     }
   }
 
-  // Fallback when offline: run local solver and return at least 3 ranked feasible plans
-  const localOptions = await Promise.all(
-    Array.from({ length: STRATEGY_COUNT }, (_, i) =>
-      solveStrategyInWorker(dataset, constraints, i, signal)
-    )
-  );
-  const ranked = rankOptions(localOptions, performance.now() - t0);
-  const topLocal = ranked.slice(0, 3).map((opt, idx) => ({
-    ...opt,
-    name:
-      idx === 0
-        ? { vi: 'Phương án 1 · Tối ưu nhất', en: 'Plan 1 · Best Efficiency' }
-        : { vi: `Phương án ${idx + 1}`, en: `Plan ${idx + 1}` },
-    isBest: idx === 0,
-  }));
-  return { options: topLocal, source: 'local' };
+  // Fallback ONLY when running offline locally: still strictly bounded by the remaining <= 300s wall-clock ceiling!
+  const remMs = Math.max(1000, HARD_SOLVE_TIMEOUT_SEC * 1000 - (performance.now() - t0));
+  const localBounded = createBoundedSignal(signal, remMs);
+  try {
+    const localOptions = await Promise.all(
+      Array.from({ length: STRATEGY_COUNT }, (_, i) =>
+        solveStrategyInWorker(dataset, constraints, i, localBounded.signal)
+      )
+    );
+    const ranked = rankOptions(localOptions, performance.now() - t0);
+    const topLocal = ranked.slice(0, 3).map((opt, idx) => ({
+      ...opt,
+      name:
+        idx === 0
+          ? { vi: 'Phương án 1 · Tối ưu nhất', en: 'Plan 1 · Best Efficiency' }
+          : { vi: `Phương án ${idx + 1}`, en: `Plan ${idx + 1}` },
+      isBest: idx === 0,
+    }));
+    return { options: topLocal, source: 'local' };
+  } catch (err) {
+    if (localBounded.didTimeout()) {
+      throw new SolverRefusalError(
+        'TIMEOUT_300S',
+        buildUnresolvedReasons(dataset, constraints, (performance.now() - t0) / 1000, HARD_SOLVE_TIMEOUT_SEC)
+      );
+    }
+    throw err;
+  } finally {
+    localBounded.cleanup();
+  }
 }
 
 /** Deep 5-minute background job via POST /api/plan/jobs + polling GET /api/plan/jobs/{job_id} every 2s */
 export async function solveCuttingPlanDeepJob(
   dataset: InputDataset,
   constraints: PlanConstraints,
-  limitSec = 300,
+  limitSec = HARD_SOLVE_TIMEOUT_SEC,
   onProgress?: (elapsedSec: number, limitSec: number, jobStatus: string) => void,
   signal?: AbortSignal,
   baseUrl = DEFAULT_API_BASE
 ): Promise<{ options: CuttingPlanOption[]; source: 'remote' }> {
   const t0 = performance.now();
+  const cappedLimit = Math.min(HARD_SOLVE_TIMEOUT_SEC, Math.max(10, limitSec));
   if (DEEP_REQUEST_SECONDS) {
-    // Hosted without background jobs: one long request, with the progress counted here
-    const limit = Math.min(limitSec, DEEP_REQUEST_SECONDS);
-    onProgress?.(0, limit, 'running');
+    // Hosted without background jobs: one long request, strictly cut off by <= 300s
+    const limit = Math.min(cappedLimit, DEEP_REQUEST_SECONDS);
+    onProgress?.(0, HARD_SOLVE_TIMEOUT_SEC, 'running');
     const timer = window.setInterval(
-      () => onProgress?.(Math.min(limit, (performance.now() - t0) / 1000), limit, 'running'),
+      () =>
+        onProgress?.(
+          Math.min(HARD_SOLVE_TIMEOUT_SEC, (performance.now() - t0) / 1000),
+          HARD_SOLVE_TIMEOUT_SEC,
+          'running'
+        ),
       1000
     );
     try {
       const { options, source } = await solveCuttingPlan(dataset, constraints, true, signal, baseUrl, null, limit);
-      if (source !== 'remote') throw new SolverRefusalError('FAILED', ['The solver server could not be reached.']);
+      if (source !== 'remote')
+        throw new SolverRefusalError('FAILED', [
+          {
+            vi: 'Không kết nối được tới máy chủ solver.',
+            en: 'The solver server could not be reached.',
+          },
+        ]);
       return { options, source };
     } finally {
       window.clearInterval(timer);
     }
   }
-  const startRes = await fetch(`${baseUrl}/api/plan/jobs`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      dataset,
-      rotation_mode: directionToBeMode(constraints.directionMode),
-      constraints: {
-        max_plies: constraints.maxLayers,
-        max_sets_per_marker: constraints.maxSetsPerMarker,
-        max_table_length: constraints.maxMarkerLengthMm,
-      },
-      piece_rotations: buildPieceRotationsPayload(constraints.pieceRotOverrides),
-      time_limit_sec: limitSec,
-    }),
-    signal,
-  });
-  if (!startRes.ok) {
-    const errBody = await startRes.json().catch(() => ({}));
-    throw new SolverRefusalError(
-      `HTTP_${startRes.status}`,
-      [errBody.detail || `Could not start deep optimization job (HTTP ${startRes.status})`]
-    );
-  }
-  const { job_id, limit_sec } = (await startRes.json()) as { job_id: string; limit_sec: number };
-  const targetLimit = limit_sec || limitSec;
-  onProgress?.(0, targetLimit, 'queued');
-
-  while (true) {
-    if (signal?.aborted) {
-      throw new DOMException('Aborted', 'AbortError');
-    }
-    await new Promise<void>((resolve, reject) => {
-      const timer = window.setTimeout(resolve, 2000);
-      signal?.addEventListener(
-        'abort',
-        () => {
-          window.clearTimeout(timer);
-          reject(new DOMException('Aborted', 'AbortError'));
+  const deepBounded = createBoundedSignal(signal, HARD_SOLVE_TIMEOUT_SEC * 1000);
+  try {
+    const startRes = await fetch(`${baseUrl}/api/plan/jobs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dataset,
+        rotation_mode: directionToBeMode(constraints.directionMode),
+        constraints: {
+          max_plies: constraints.maxLayers,
+          max_sets_per_marker: constraints.maxSetsPerMarker,
+          max_table_length: constraints.maxMarkerLengthMm,
         },
-        { once: true }
-      );
+        piece_rotations: buildPieceRotationsPayload(constraints.pieceRotOverrides),
+        time_limit_sec: cappedLimit,
+      }),
+      signal: deepBounded.signal,
     });
+    if (!startRes.ok) {
+      const errBody = await startRes.json().catch(() => ({}));
+      throw new SolverRefusalError(
+        `HTTP_${startRes.status}`,
+        [errBody.detail || `Could not start deep optimization job (HTTP ${startRes.status})`]
+      );
+    }
+    const { job_id, limit_sec } = (await startRes.json()) as { job_id: string; limit_sec: number };
+    const targetLimit = Math.min(HARD_SOLVE_TIMEOUT_SEC, limit_sec || cappedLimit);
+    onProgress?.(0, targetLimit, 'queued');
 
-    const pollRes = await fetch(`${baseUrl}/api/plan/jobs/${encodeURIComponent(job_id)}`, { signal });
-    if (!pollRes.ok) {
-      throw new SolverRefusalError(`HTTP_${pollRes.status}`, [`Job status poll failed (${pollRes.status})`]);
-    }
-    const statusData = (await pollRes.json()) as {
-      status: string;
-      elapsed_sec?: number;
-      limit_sec?: number;
-      result?: Record<string, unknown>;
-      error?: string;
-    };
-    onProgress?.(statusData.elapsed_sec ?? 0, statusData.limit_sec ?? targetLimit, statusData.status);
+    while (true) {
+      const wallElapsed = (performance.now() - t0) / 1000;
+      if (deepBounded.didTimeout() || wallElapsed >= HARD_SOLVE_TIMEOUT_SEC) {
+        throw new SolverRefusalError(
+          'TIMEOUT_300S',
+          buildUnresolvedReasons(dataset, constraints, wallElapsed, HARD_SOLVE_TIMEOUT_SEC)
+        );
+      }
+      if (signal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
+      }
+      await new Promise<void>((resolve, reject) => {
+        const timer = window.setTimeout(resolve, 2000);
+        deepBounded.signal.addEventListener(
+          'abort',
+          () => {
+            window.clearTimeout(timer);
+            reject(new DOMException('Aborted', 'AbortError'));
+          },
+          { once: true }
+        );
+      });
 
-    if (statusData.status === 'done' && statusData.result) {
-      const builtOptions = adaptRemotePlanPayload(dataset, constraints, statusData.result, t0);
-      return { options: builtOptions, source: 'remote' };
+      const pollRes = await fetch(`${baseUrl}/api/plan/jobs/${encodeURIComponent(job_id)}`, {
+        signal: deepBounded.signal,
+      });
+      if (!pollRes.ok) {
+        throw new SolverRefusalError(`HTTP_${pollRes.status}`, [`Job status poll failed (${pollRes.status})`]);
+      }
+      const statusData = (await pollRes.json()) as {
+        status: string;
+        elapsed_sec?: number;
+        limit_sec?: number;
+        result?: Record<string, unknown>;
+        error?: string;
+      };
+      onProgress?.(
+        Math.min(HARD_SOLVE_TIMEOUT_SEC, statusData.elapsed_sec ?? (performance.now() - t0) / 1000),
+        Math.min(HARD_SOLVE_TIMEOUT_SEC, statusData.limit_sec ?? targetLimit),
+        statusData.status
+      );
+
+      if (statusData.status === 'done' && statusData.result) {
+        const builtOptions = adaptRemotePlanPayload(dataset, constraints, statusData.result, t0);
+        return { options: builtOptions, source: 'remote' };
+      }
+      if (statusData.status === 'error') {
+        throw new SolverRefusalError(
+          'FAILED',
+          buildUnresolvedReasons(
+            dataset,
+            constraints,
+            (performance.now() - t0) / 1000,
+            targetLimit,
+            statusData.error || 'Background optimization job failed.'
+          )
+        );
+      }
     }
-    if (statusData.status === 'error') {
-      throw new SolverRefusalError('FAILED', [statusData.error || 'Background optimization job failed.']);
+  } catch (err) {
+    if (deepBounded.didTimeout()) {
+      throw new SolverRefusalError(
+        'TIMEOUT_300S',
+        buildUnresolvedReasons(dataset, constraints, (performance.now() - t0) / 1000, HARD_SOLVE_TIMEOUT_SEC)
+      );
     }
+    throw err;
+  } finally {
+    deepBounded.cleanup();
   }
 }
 
@@ -643,21 +872,53 @@ export async function nestSingleMarkerRemote(
   signal?: AbortSignal,
   baseUrl = DEFAULT_API_BASE
 ): Promise<{ marker: MarkerSummary; ratioUsed: Record<string, number> }> {
-  const res = await fetch(`${baseUrl}/api/nest-marker`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      dataset,
-      ratio,
-      rotation_mode: directionToBeMode(constraints.directionMode),
-      max_table_length: constraints.maxMarkerLengthMm,
-      piece_rotations: buildPieceRotationsPayload(constraints.pieceRotOverrides),
-      time_limit_sec: timeLimitSec,
-    }),
-    signal: signal ?? AbortSignal.timeout((timeLimitSec + 20) * 1000),
-  });
+  const t0 = performance.now();
+  const cappedLimit = Math.min(HARD_SOLVE_TIMEOUT_SEC, Math.max(5, timeLimitSec));
+  const bounded = createBoundedSignal(signal, Math.min(HARD_SOLVE_TIMEOUT_SEC * 1000, (cappedLimit + 18) * 1000));
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}/api/nest-marker`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dataset,
+        ratio,
+        rotation_mode: directionToBeMode(constraints.directionMode),
+        max_table_length: constraints.maxMarkerLengthMm,
+        piece_rotations: buildPieceRotationsPayload(constraints.pieceRotOverrides),
+        time_limit_sec: cappedLimit,
+      }),
+      signal: bounded.signal,
+    });
+  } catch (err) {
+    const timedOut = bounded.didTimeout();
+    bounded.cleanup();
+    if (timedOut) {
+      throw new SolverRefusalError(
+        'TIMEOUT_300S',
+        buildUnresolvedReasons(dataset, constraints, (performance.now() - t0) / 1000, cappedLimit)
+      );
+    }
+    throw err;
+  } finally {
+    bounded.cleanup();
+  }
   if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+    throw new SolverRefusalError(
+      res.status === 504 ? 'TIMEOUT_300S' : `HTTP_${res.status}`,
+      buildUnresolvedReasons(
+        dataset,
+        constraints,
+        (performance.now() - t0) / 1000,
+        cappedLimit,
+        res.status === 504
+          ? {
+              vi: 'Máy chủ chạm ngưỡng thời gian tối đa 300s (HTTP 504).',
+              en: 'Server reached the 300s hard timeout (HTTP 504).',
+            }
+          : `HTTP ${res.status}`
+      )
+    );
   }
   const data = (await res.json()) as Record<string, unknown>;
   if (typeof data.status === 'string' && data.status !== 'OK') {

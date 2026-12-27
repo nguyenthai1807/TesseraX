@@ -25,17 +25,17 @@ export interface BatchQueueItem {
 }
 
 export const OFFICIAL_SAMPLES: SampleItem[] = [
-  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: { vi: 'Khổ 1500 mm · 965 áo (S–XL)', en: 'W=1500 mm · 965 pcs (S–XL)' }, optimalEffPct: 88.74 },
-  { id: '228', label: '228.json', file: '/samples/228.json', meta: { vi: 'Khổ 1500 mm · 810 áo (S–XL)', en: 'W=1500 mm · 810 pcs (S–XL)' }, optimalEffPct: 87.62 },
-  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: { vi: 'Khổ 1390 mm · 860 áo (S–XL)', en: 'W=1390 mm · 860 pcs (S–XL)' }, optimalEffPct: 85.91 },
+  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: { vi: 'Khổ 1500 mm · 965 áo (S–XL)', en: 'W=1500 mm · 965 pcs (S–XL)' }, optimalEffPct: 89.68 },
+  { id: '228', label: '228.json', file: '/samples/228.json', meta: { vi: 'Khổ 1500 mm · 810 áo (S–XL)', en: 'W=1500 mm · 810 pcs (S–XL)' }, optimalEffPct: 87.76 },
+  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: { vi: 'Khổ 1390 mm · 860 áo (S–XL)', en: 'W=1390 mm · 860 pcs (S–XL)' }, optimalEffPct: 86.33 },
   { id: 'dev3-105-pcs', label: 'dev3-105-pcs.json', file: '/samples/dev3-105-pcs.json', meta: { vi: 'Khổ 1500 mm · 105 áo', en: 'W=1500 mm · 105 pcs' }, optimalEffPct: 95.15 },
-  { id: '282626', label: '282626.json', file: '/samples/282626.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 91.11 },
-  { id: 'Z80252', label: 'Z80252.json', file: '/samples/Z80252.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 91.69 },
-  { id: '44720', label: '44720.json', file: '/samples/44720.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 90.81 },
-  { id: 'IN51', label: 'IN51.json', file: '/samples/IN51.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 91.18 },
-  { id: '232161', label: '232161.json', file: '/samples/232161.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 88.74 },
-  { id: '54304', label: '54304.json', file: '/samples/54304.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 89.89 },
-  { id: 'V3207-BLUE', label: 'V3207-BLUE.json', file: '/samples/V3207-BLUE.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 87.98 },
+  { id: '282626', label: '282626.json', file: '/samples/282626.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 91.35 },
+  { id: 'Z80252', label: 'Z80252.json', file: '/samples/Z80252.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 92.05 },
+  { id: '44720', label: '44720.json', file: '/samples/44720.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 91.16 },
+  { id: 'IN51', label: 'IN51.json', file: '/samples/IN51.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 91.53 },
+  { id: '232161', label: '232161.json', file: '/samples/232161.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 88.87 },
+  { id: '54304', label: '54304.json', file: '/samples/54304.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 90.38 },
+  { id: 'V3207-BLUE', label: 'V3207-BLUE.json', file: '/samples/V3207-BLUE.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 88.70 },
 ];
 
 interface OrderInputPanelProps {
@@ -47,7 +47,7 @@ interface OrderInputPanelProps {
   deepProgress: { elapsedSec: number; limitSec: number; status: string } | null;
   backendConnected: boolean;
   uploadError: string | null;
-  refusalError: { status: string; reasons: string[] } | null;
+  refusalError: { status: string; reasons: (LocalText | string)[] } | null;
   securityAlert: SecurityScanReport | null;
   solveSource: 'remote' | 'local' | 'solver_cache' | null;
   batchQueue: BatchQueueItem[];
@@ -114,7 +114,10 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
     if (!solving) return;
     setElapsed(0);
     const t0 = Date.now();
-    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - t0) / 1000)), 1000);
+    const timer = window.setInterval(
+      () => setElapsed(Math.min(300, Math.floor((Date.now() - t0) / 1000))),
+      1000
+    );
     return () => window.clearInterval(timer);
   }, [solving, dataset]);
 
@@ -294,7 +297,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
             <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div>
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-2)', marginBottom: 6 }}>
-                  {L('11 bộ vòng chung kết (TesseraX Sparrow-NFP v2 · 89,34% chung):', '11 Final-Round Datasets (TesseraX Sparrow-NFP v2 · 89.34% global):')}
+                  {L('11 bộ vòng chung kết (TesseraX Sparrow-NFP v8 · 89,75% chung):', '11 Final-Round Datasets (TesseraX Sparrow-NFP v8 · 89.75% global):')}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                   {OFFICIAL_SAMPLES.map((s) => (
@@ -465,13 +468,21 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
           )}
 
           {refusalError && (
-            <div className="upload-error-help" role="alert" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+            <div className="upload-error-help" role="alert" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
               <strong>
-                {L(`Bộ giải từ chối (${refusalError.status}) — không chạy mô phỏng thay thế:`, `Solver refused (${refusalError.status}):`)}
+                {refusalError.status === 'TIMEOUT_300S' || refusalError.status === 'TIMEOUT'
+                  ? L(
+                      'Đã tự động ngắt ở giới hạn tối đa 300s — Lý do chưa xếp được:',
+                      'Stopped at hard 300s limit — Reasons why nesting did not finish:'
+                    )
+                  : L(
+                      `Chưa thể xếp sơ đồ (${refusalError.status}) — Lý do chi tiết:`,
+                      `Could not nest marker (${refusalError.status}) — Detailed reasons:`
+                    )}
               </strong>
-              <ul style={{ margin: '2px 0 0 18px', padding: 0, fontSize: 12.5 }}>
+              <ul style={{ margin: '2px 0 0 18px', padding: 0, fontSize: 12.5, lineHeight: 1.45 }}>
                 {refusalError.reasons.map((r, i) => (
-                  <li key={i}>{r}</li>
+                  <li key={i}>{typeof r === 'string' ? r : say(lang, r)}</li>
                 ))}
               </ul>
             </div>
@@ -690,12 +701,12 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
                   <span role="status" style={{ fontSize: 'var(--fs-small)', color: 'var(--navy)', fontWeight: 600 }}>
                     {deepProgress
                       ? L(
-                          `Tối ưu sâu 5 phút (${deepProgress.status}) · ${Math.round(deepProgress.elapsedSec)}s / ${Math.round(deepProgress.limitSec)}s`,
-                          `Deep 5-min optimization (${deepProgress.status}) · ${Math.round(deepProgress.elapsedSec)}s / ${Math.round(deepProgress.limitSec)}s`
+                          `Tối ưu sâu ≤ 300s (${deepProgress.status}) · ${Math.min(300, Math.round(deepProgress.elapsedSec))}s / ${Math.min(300, Math.round(deepProgress.limitSec))}s`,
+                          `Deep ≤ 300s optimization (${deepProgress.status}) · ${Math.min(300, Math.round(deepProgress.elapsedSec))}s / ${Math.min(300, Math.round(deepProgress.limitSec))}s`
                         )
                       : elapsed < 2
                         ? (lang === 'vi' ? 'Đang phối cỡ & tách bàn trải…' : 'Generating size ratios…')
-                        : (lang === 'vi' ? 'Đang giác sơ đồ & kiểm định 0,01 mm…' : 'Nesting & verifying 0.01 mm…')} {!deepProgress && `· ${elapsed}s`}
+                        : (lang === 'vi' ? 'Đang giác sơ đồ & kiểm định 0,01 mm (giới hạn ≤ 300s)…' : 'Nesting & verifying 0.01 mm (limit ≤ 300s)…')} {!deepProgress && `· ${Math.min(300, elapsed)}s`}
                   </span>
                   <button type="button" className="btn btn-sm" onClick={onCancelSolve}>
                     {lang === 'vi' ? 'Dừng' : 'Cancel'}
