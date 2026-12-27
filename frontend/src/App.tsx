@@ -130,29 +130,65 @@ export const App: React.FC = () => {
     baseUrl: '',
   });
 
-  // Reveal each story section only as it reaches the viewport. The class is added
-  // before paint so later sections never flash fully visible on first load.
+  // Progressive per-block scroll reveal: sections & cards stay hidden off-screen and
+  // glide up smoothly only when scrolled into view (never breaking sticky containers).
   useLayoutEffect(() => {
-    const targets = Array.from(document.querySelectorAll<HTMLElement>(
+    const selector =
       activeTab === 'demo'
         ? '.cd-choice, .cd-note, .demo-showcase-wrap'
-        : '#sec-how, #sec-how .innate-step-card, #sec-algo, #sec-plan, #sec-ratio, #sec-export, #sec-download, #sec-trust, #sec-trust .trust-card'
-    ));
-    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    targets.forEach((target) => target.classList.add('scroll-enter'));
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('is-visible');
-        observer.unobserve(entry.target);
-      });
-    }, { threshold: 0.01, rootMargin: '0px 0px -8% 0px' });
-    targets.forEach((target) => observer.observe(target));
+        : [
+            '#sec-how .flow-section-head',
+            '#sec-how .innate-step-card',
+            '#sec-how .innate-terminal-card',
+            '#sec-algo .flow-section-head',
+            '#sec-algo .algo-explainer-card',
+            '#sec-plan .flow-section-head',
+            '#sec-plan .card',
+            '#sec-ratio .flow-section-head',
+            '#sec-ratio .card',
+            '#sec-export .flow-section-head',
+            '#sec-export .card',
+            '#sec-download .flow-section-head',
+            '#sec-download .download-card',
+            '#sec-trust .flow-section-head',
+            '#sec-trust .trust-card',
+            '.site-footer',
+          ].join(', ');
+
+    const targets = Array.from(document.querySelectorAll<HTMLElement>(selector));
+    if (!('IntersectionObserver' in window)) return;
+
+    const vh = window.innerHeight || 900;
+    targets.forEach((target) => {
+      if (target.classList.contains('is-visible')) return;
+      const rect = target.getBoundingClientRect();
+      // Only hide elements that are below or near the fold; anything already above fold shows immediately
+      if (rect.top > vh * 0.88) {
+        target.classList.add('scroll-enter');
+      }
+    });
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        });
+      },
+      { threshold: 0.08, rootMargin: '0px 0px -10% 0px' }
+    );
+
+    targets.forEach((target) => {
+      if (target.classList.contains('scroll-enter') && !target.classList.contains('is-visible')) {
+        observer.observe(target);
+      }
+    });
+
     return () => {
       observer.disconnect();
-      targets.forEach((target) => target.classList.remove('scroll-enter', 'is-visible'));
     };
-  }, [activeTab]);
+  }, [activeTab, options.length, dataset !== null]);
 
   // Sync theme attribute on <html> + localStorage
   useEffect(() => {
