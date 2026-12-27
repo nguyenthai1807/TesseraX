@@ -279,7 +279,7 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               onClick={onTestMaliciousDemo}
               title={L('Chạy thử file JSON chứa mã độc giả lập để kiểm tra lá chắn bảo mật', 'Test security firewall with simulated malicious JSON file')}
             >
-              {L('🛡 Thử tệp mã độc mẫu', '🛡 Test Malicious JSON')}
+              {L('Thử tệp mã độc mẫu', 'Test Malicious JSON')}
             </button>
           </div>
 
@@ -429,8 +429,8 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <strong style={{ color: '#dc2626', fontSize: 'var(--fs-ui)' }}>
                   {L(
-                    `🛡 ĐÃ CHẶN TỆP MÃ ĐỘC · ${securityAlert.fileName} (${securityAlert.threats.length} mối đe dọa)`,
-                    `🛡 MALICIOUS JSON BLOCKED · ${securityAlert.fileName} (${securityAlert.threats.length} threats)`
+                    `PHÁT HIỆN MÃ ĐỘC · ${securityAlert.fileName} (${securityAlert.threats.length} mối đe dọa)`,
+                    `MALICIOUS PAYLOAD DETECTED · ${securityAlert.fileName} (${securityAlert.threats.length} threats)`
                   )}
                 </strong>
                 <button type="button" className="btn btn-sm" onClick={onDismissSecurityAlert}>

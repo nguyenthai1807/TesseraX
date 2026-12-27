@@ -160,12 +160,15 @@ export function scanJsonSecurity(rawText: string, fileName: string): SecuritySca
 
   const seenRulePath = new Set<string>();
   const addThreat = (t: SecurityThreat) => {
-    const k = `${t.code}::${t.path}`;
+    const k = t.code === 'PROTOTYPE_POLLUTION' ? t.code : `${t.code}::${t.path}`;
     if (!seenRulePath.has(k) && threats.length < 12) {
       seenRulePath.add(k);
       threats.push(t);
     }
   };
+  for (const existing of threats) {
+    seenRulePath.add(existing.code === 'PROTOTYPE_POLLUTION' ? existing.code : `${existing.code}::${existing.path}`);
+  }
 
   const scanString = (val: string, path: string) => {
     for (const rule of STRING_RULES) {

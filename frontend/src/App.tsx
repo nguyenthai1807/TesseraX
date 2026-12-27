@@ -719,9 +719,9 @@ export const App: React.FC = () => {
       if (!report.safe) {
         pushTessyStatus(
           'error',
-          { vi: '🛡 Đã chặn tệp JSON chứa mã độc!', en: '🛡 Malicious JSON file blocked!' },
+          { vi: 'Phát hiện mã độc trong tệp JSON!', en: 'Malicious JSON payload detected!' },
           {
-            vi: `Phát hiện ${report.threats.length} mối đe dọa (${report.threats.map((t) => t.code).join(', ')}) trong DEMO_MALICIOUS_TEST.json. Tệp đã bị cách ly an toàn.`,
+            vi: `Phát hiện ${report.threats.length} mối đe dọa (${report.threats.map((t) => t.code).join(', ')}) trong DEMO_MALICIOUS_TEST.json. Tệp đã được cách ly an toàn.`,
             en: `Detected ${report.threats.length} threats (${report.threats.map((t) => t.code).join(', ')}) in DEMO_MALICIOUS_TEST.json. File safely quarantined.`,
           }
         );
@@ -747,7 +747,7 @@ export const App: React.FC = () => {
           setSecurityAlert(secReport);
           pushTessyStatus(
             'error',
-            { vi: `🛡 Chặn mã độc trong ${file.name}`, en: `🛡 Blocked malicious payload in ${file.name}` },
+            { vi: `Phát hiện mã độc trong ${file.name}`, en: `Malicious payload detected in ${file.name}` },
             {
               vi: `Phát hiện ${secReport.threats.length} mối đe dọa (${secReport.threats.map((t) => t.code).join(', ')}). Đã cách ly trước khi xử lý.`,
               en: `Detected ${secReport.threats.length} threat(s) (${secReport.threats.map((t) => t.code).join(', ')}). Quarantined before execution.`,
