@@ -8,6 +8,13 @@ interface SiteFooterProps {
   onScrollTop?: () => void;
 }
 
+const TEAM_MEMBERS: ReadonlyArray<{ name: { vi: string; en: string }; mssv: string }> = [
+  { name: { vi: 'Cao Nguyên Thái', en: 'Cao Nguyen Thai' }, mssv: '26521830' },
+  { name: { vi: 'Nguyễn Hoàng Vượng', en: 'Nguyen Hoang Vuong' }, mssv: '26522290' },
+  { name: { vi: 'Nguyễn Đức Tiến', en: 'Nguyen Duc Tien' }, mssv: '26522011' },
+  { name: { vi: 'Nguyễn Anh Quân', en: 'Nguyen Anh Quan' }, mssv: '26521687' },
+];
+
 export const SiteFooter: React.FC<SiteFooterProps> = ({ lang, onScrollTop }) => {
   const L = pick(lang);
 
@@ -35,6 +42,22 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ lang, onScrollTop }) => 
             <strong>{'UIT.CodongCanTinIU'}</strong>
           </a>
         </div>
+      </div>
+
+      <div className="minimal-footer-team" aria-label={L('Thành viên đội thi', 'Team members')}>
+        <span className="minimal-footer-team-label">
+          {L('Thành viên:', 'Team:')}
+        </span>
+        <ul className="minimal-footer-team-list">
+          {TEAM_MEMBERS.map((member) => (
+            <li key={member.mssv} className="minimal-footer-member">
+              <span className="minimal-footer-member-name">{L(member.name.vi, member.name.en)}</span>
+              <span className="minimal-footer-member-id">
+                {L('MSSV:', 'ID:')} {member.mssv}
+              </span>
+            </li>
+          ))}
+        </ul>
       </div>
     </footer>
   );

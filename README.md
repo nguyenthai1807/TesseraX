@@ -224,6 +224,13 @@ TesseraX/
 
 Built with precision by **UIT.CodongCanTinIU** — University of Information Technology, VNU-HCM.
 
+| Full Name | Student ID (MSSV) |
+| :--- | :---: |
+| **Cao Nguyên Thái** | `26521830` |
+| **Nguyễn Hoàng Vượng** | `26522290` |
+| **Nguyễn Đức Tiến** | `26522011` |
+| **Nguyễn Anh Quân** | `26521687` |
+
 ---
 
 ## References
