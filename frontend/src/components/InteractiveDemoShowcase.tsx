@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { DirectionMode, InputDataset, Lang, MarkerSummary, PlanConstraints } from '../types/cutting';
 import { LiveNestingSimulator, type SimStage } from './LiveNestingSimulator';
 import { soundEngine } from '../services/soundEngine';
@@ -34,7 +34,7 @@ const PERSONAS: Record<PersonaId, { name: Text; role: Text }> = {
   director: { name: { vi: 'Nguyễn Minh Quân', en: 'Nguyen Minh Quan' }, role: { vi: 'Giám đốc sản xuất', en: 'Production director' } },
   cad: { name: { vi: 'Trần Thảo Vy', en: 'Tran Thao Vy' }, role: { vi: 'Kỹ sư giác sơ đồ CAD', en: 'CAD marker engineer' } },
   cutter: { name: { vi: 'Lê Hoàng Nam', en: 'Le Hoang Nam' }, role: { vi: 'Tổ trưởng phòng cắt', en: 'Cutting room lead' } },
-  engine: { name: 'TesseraX Cutting-Plan Solver', role: { vi: 'Hệ thống tự động hóa', en: 'Automation system' } },
+  engine: { name: 'TesseraX Sparrow-NFP v2', role: { vi: 'Hệ thống tự động hóa', en: 'Automation system' } },
 };
 
 const SCENARIOS: DemoScenario[] = [
@@ -89,7 +89,7 @@ const SCENARIOS: DemoScenario[] = [
         headline: { vi: 'Thử xoay 0°/180° và lồng ghép chi tiết kín khe hở', en: 'Testing 0°/180° Turns to Fit Tight Fabric Gaps' },
         body: { vi: 'Thay vì xếp thủ công rời rạc, hệ thống TesseraX liên tục thử đảo chiều 180° các chi tiết nhỏ như cổ áo, măng-séc để lồng khít vào các khoảng trống tự nhiên quanh thân áo.', en: 'Instead of manual trial and error, TesseraX continuously evaluates 180° turns of smaller parts like collars and cuffs to fit tightly into natural gaps around body panels.' },
         simStage: 'nest',
-        tag: 'TESSERAX SOLVER',
+        tag: 'SPARROW-NFP V2',
         cardTitle: { vi: 'HOẠT ĐỘNG ĐỘNG CƠ GIÁC SƠ ĐỒ', en: 'LAYOUT ENGINE AT WORK' },
         cardFootnote: { vi: 'Góc xoay chỉ giới hạn 0° và 180° đúng canh sợi dệt dọc — tuyệt đối không xoay chéo làm biến dạng áo.', en: 'Only 0° and 180° are allowed, along the lengthwise grain. Pieces are never turned at a slant, which would distort the garment.' },
         metrics: [
@@ -109,11 +109,11 @@ const SCENARIOS: DemoScenario[] = [
         simStage: 'nest',
         tag: 'MULTI-PLAN',
         cardTitle: { vi: 'SO SÁNH PHƯƠNG ÁN CẮT TỐI ƯU', en: 'CUTTING PLAN COMPARISON' },
-        cardFootnote: { vi: 'Thuật toán TesseraX đạt 86,48% hiệu suất tổng, tiết kiệm hơn 100 m vải so với giác đơn cỡ truyền thống.', en: 'The TesseraX solver reaches 86.48% overall efficiency and saves more than 100 m of fabric compared with traditional single-size markers.' },
+        cardFootnote: { vi: 'TesseraX Sparrow-NFP v2 đạt 87,62% hiệu suất tổng, tiết kiệm hơn 110 m vải so với giác đơn cỡ truyền thống.', en: 'TesseraX Sparrow-NFP v2 reaches 87.62% overall efficiency and saves more than 110 m of fabric compared with traditional single-size markers.' },
         metrics: [
-          { label: { vi: 'PA tối ưu nhất', en: 'Best plan' }, value: { vi: '86,48% hiệu suất', en: '86.48% efficiency' } },
-          { label: { vi: 'Tổng vải tiêu hao', en: 'Total fabric used' }, value: { vi: '693,34 m', en: '693.34 m' } },
-          { label: { vi: 'Định mức TB', en: 'Average consumption' }, value: { vi: '0,856 m / áo', en: '0.856 m / shirt' } },
+          { label: { vi: 'PA tối ưu nhất', en: 'Best plan' }, value: { vi: '87,62% hiệu suất', en: '87.62% efficiency' } },
+          { label: { vi: 'Tổng vải tiêu hao', en: 'Total fabric used' }, value: { vi: '684,39 m', en: '684.39 m' } },
+          { label: { vi: 'Định mức TB', en: 'Average consumption' }, value: { vi: '0,845 m / áo', en: '0.845 m / shirt' } },
           { label: { vi: 'Số sơ đồ cần vẽ', en: 'Markers to draw' }, value: { vi: '3 sơ đồ', en: '3 markers' } },
           { label: { vi: 'Số bàn trải vải', en: 'Fabric spreads' }, value: { vi: '3 bàn trải', en: '3 spreads' } },
           { label: { vi: 'Sai lệch đơn hàng', en: 'Order difference' }, value: { vi: '0 sản phẩm', en: '0 garments' } },
@@ -199,7 +199,7 @@ const SCENARIOS: DemoScenario[] = [
           { label: { vi: 'Cảnh báo sai hướng', en: 'Wrong-way warning' }, value: { vi: 'Kiểm tra tự động', en: 'Automatic check' } },
           { label: { vi: 'Chống lật gương', en: 'No mirroring' }, value: { vi: 'Tuyệt đối', en: 'Always' } },
           { label: { vi: 'Số phương án', en: 'Plans' }, value: { vi: '≥ 3 phương án', en: '≥ 3 plans' } },
-          { label: { vi: 'Hiệu suất tối ưu', en: 'Optimal efficiency' }, value: { vi: '86,74% (Tự do)', en: '86.74% (Free)' } },
+          { label: { vi: 'Hiệu suất tối ưu', en: 'Optimal efficiency' }, value: { vi: '88,74% (Tự do)', en: '88.74% (Free)' } },
         ],
       },
       {
@@ -385,7 +385,7 @@ const SCENARIOS: DemoScenario[] = [
         cardTitle: { vi: 'SẴN SÀNG TRẢI NGHIỆM THẬT', en: 'READY TO TRY FOR REAL' },
         cardFootnote: { vi: 'Ngoài 11 bộ vòng chung kết, bạn còn có thể mở bất kỳ bộ nào trong kho 1.000 bộ dữ liệu vòng loại!', en: 'Besides the 11 final-round datasets, you can open any of the 1,000 qualifying-round datasets.' },
         metrics: [
-          { label: { vi: 'Kho vòng chung kết', en: 'Final-round library' }, value: { vi: '11 bộ (87,35% TB)', en: '11 sets (87.35% avg)' } },
+          { label: { vi: 'Kho vòng chung kết', en: 'Final-round library' }, value: { vi: '11 bộ (89,34% chung)', en: '11 sets (89.34% global)' } },
           { label: { vi: 'Kho vòng loại', en: 'Qualifying library' }, value: { vi: '1.000 bộ (000–999)', en: '1,000 sets (000–999)' } },
           { label: { vi: 'Upload JSON riêng', en: 'Your own JSON' }, value: { vi: 'Hỗ trợ kéo thả', en: 'Drag and drop' } },
           { label: { vi: 'Âm thanh máy cắt', en: 'Cutter sound' }, value: { vi: 'Đồng bộ Web Audio', en: 'Synced Web Audio' } },
@@ -479,9 +479,25 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
   const [stepIdx, setStepIdx] = useState(0);
   const [autoPlay, setAutoPlay] = useState(true);
   const [demoDataset, setDemoDataset] = useState<InputDataset | null>(dataset);
+  const showcaseRef = useRef<HTMLElement>(null);
+  const [inView, setInView] = useState(false);
+  const [pageVisible, setPageVisible] = useState(!document.hidden);
 
   const scenario = SCENARIOS[scenarioIdx];
   const step = scenario.steps[stepIdx];
+
+  useEffect(() => {
+    const section = showcaseRef.current;
+    if (!section) return;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.08 });
+    const onVisibility = () => setPageVisible(!document.hidden);
+    observer.observe(section);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   // Fetch the scenario's real sample JSON so the live canvas renders that scenario's true polygons
   useEffect(() => {
@@ -501,7 +517,7 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
 
   // Auto-advance timer when in "Xem tự động" mode
   useEffect(() => {
-    if (phase !== 'playing' || !autoPlay) return;
+    if (phase !== 'playing' || !autoPlay || !inView || !pageVisible) return;
     const timer = window.setInterval(() => {
       setStepIdx((prev) => {
         if (prev < scenario.steps.length - 1) {
@@ -513,7 +529,7 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
       });
     }, 5200);
     return () => window.clearInterval(timer);
-  }, [phase, autoPlay, scenario.steps.length]);
+  }, [phase, autoPlay, inView, pageVisible, scenario.steps.length]);
 
   const startScenario = (isAuto: boolean) => {
     soundEngine.unlock();
@@ -534,7 +550,7 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
   const speakerInfo = PERSONAS[step.speaker];
 
   return (
-    <section className="demo-showcase-wrap" aria-label={L('Trải nghiệm tình huống thực tế TesseraX', 'TesseraX factory scenarios')}>
+    <section ref={showcaseRef} className="demo-showcase-wrap" aria-label={L('Trải nghiệm tình huống thực tế TesseraX', 'TesseraX factory scenarios')}>
       {/* Scenario Switcher Strip */}
       <div className="demo-scenario-tabs">
         {SCENARIOS.map((sc, i) => (
@@ -557,7 +573,7 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
 
       {phase === 'intro' ? (
         /* === INNATE-STYLE SCENARIO INTRO CARD === */
-        <div className="demo-intro-card">
+        <div className="demo-intro-card" key={scenarioIdx}>
           <div className="demo-intro-top">
             <span className="demo-pill-badge">
               <span className="demo-pill-dot" />
@@ -705,7 +721,7 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
             </div>
 
             {/* Active Speaker + Headline + Plain-language explanation */}
-            <div className="demo-speaker-box">
+            <div className="demo-speaker-box" key={`speaker-${stepIdx}`}>
               <PersonaAvatar id={step.speaker} size={46} />
               <div>
                 <div className="demo-speaker-meta">
@@ -717,7 +733,7 @@ export const InteractiveDemoShowcase: React.FC<InteractiveDemoShowcaseProps> = (
             </div>
 
             {/* Structured Telemetry Card (2x3 grid just like Innate's API payload panel) */}
-            <div className="demo-telemetry-box">
+            <div className="demo-telemetry-box" key={`telemetry-${stepIdx}`}>
               <div className="demo-telemetry-head">
                 <span>{say(lang, step.cardTitle)}</span>
                 <span className="demo-telemetry-tag">{say(lang, step.tag)}</span>

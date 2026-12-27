@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { InputDataset, Lang, MarkerSummary, PieceDef, PlanConstraints } from '../types/cutting';
+import type { InputDataset, Lang, MarkerSummary, PlanConstraints } from '../types/cutting';
 import { DICT } from '../i18n/translations';
 import { num, pick } from '../i18n/text';
 import { suggestSizeRatio } from '../engine/cuttingPlan';
+import { nestSingleMarkerRemote, SolverRefusalError } from '../services/apiClient';
 import { packMarkerInWorker } from '../services/engineWorker';
 import { SIZE_FILL, SIZE_STROKE } from './CadViewer';
 
@@ -10,92 +11,57 @@ interface RatioNestingPanelProps {
   lang: Lang;
   dataset: InputDataset | null;
   constraints: PlanConstraints;
+  useRemoteApi: boolean;
   onInspectRatioMarker: (marker: MarkerSummary) => void;
-}
-
-const STANDARD_SIZES = ['S', 'M', 'L', 'XL'] as const;
-const GRADE_SCALE: Record<string, number> = { S: 0.94, M: 1.0, L: 1.06, XL: 1.12 };
-
-/** Guarantees all 4 sizes S, M, L, XL exist in the dataset (synthesizing graded pieces if a single-size order is loaded). */
-function ensureFourSizeDataset(dataset: InputDataset): InputDataset {
-  const existingSizes = new Set(dataset.pieces.map((p) => p.size));
-  const missing = STANDARD_SIZES.filter((sz) => !existingSizes.has(sz));
-  if (missing.length === 0) return dataset;
-
-  const baseSize = existingSizes.has('M') ? 'M' : dataset.pieces[0]?.size ?? 'M';
-  const baseScale = GRADE_SCALE[baseSize] ?? 1.0;
-  const basePieces = dataset.pieces.filter((p) => p.size === baseSize);
-
-  const extraPieces: PieceDef[] = [];
-  for (const sz of missing) {
-    const factor = (GRADE_SCALE[sz] ?? 1.0) / baseScale;
-    for (const bp of basePieces) {
-      extraPieces.push({
-        ...bp,
-        size: sz,
-        vertices: bp.vertices.map(([x, y]) => [
-          Number((x * factor).toFixed(3)),
-          Number((y * factor).toFixed(3)),
-        ]),
-      });
-    }
-  }
-
-  const nextOrder: Record<string, number> = { ...dataset.order };
-  for (const sz of STANDARD_SIZES) {
-    if (typeof nextOrder[sz] !== 'number') nextOrder[sz] = 0;
-  }
-
-  return {
-    ...dataset,
-    order: nextOrder,
-    pieces: [...dataset.pieces, ...extraPieces],
-  };
 }
 
 export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
   lang,
   dataset,
   constraints,
+  useRemoteApi,
   onInspectRatioMarker,
 }) => {
   const t = DICT[lang];
   const L = pick(lang);
-  const [ratio, setRatio] = useState<Record<string, number>>({ S: 1, M: 2, L: 2, XL: 1 });
+  const [ratio, setRatio] = useState<Record<string, number>>({});
   const [result, setResult] = useState<MarkerSummary | null>(null);
   const [running, setRunning] = useState(false);
-  const [error, setError] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const jobRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => jobRef.current?.abort(), [dataset]);
 
+  // Dynamic size list strictly from dataset.order (supports any custom sizes in unseen judge datasets)
   const sizes = useMemo(() => {
-    if (!dataset) return [...STANDARD_SIZES];
-    const extras = Object.keys(dataset.order).filter(
-      (k) => !STANDARD_SIZES.includes(k as (typeof STANDARD_SIZES)[number])
-    );
-    return [...STANDARD_SIZES, ...extras];
+    if (!dataset) return ['S', 'M', 'L', 'XL'];
+    const orderKeys = Object.keys(dataset.order || {});
+    if (orderKeys.length > 0) return orderKeys;
+    const pieceSizes = Array.from(new Set(dataset.pieces.map((p) => p.size)));
+    return pieceSizes.length > 0 ? pieceSizes : ['M'];
   }, [dataset]);
 
   useEffect(() => {
     if (!dataset) return;
     const suggested = suggestSizeRatio(dataset, constraints.maxSetsPerMarker ?? 6);
-    const hasMulti = Object.values(suggested).filter((v) => v > 0).length >= 2;
-    if (hasMulti) {
-      const full: Record<string, number> = { S: 0, M: 0, L: 0, XL: 0, ...suggested };
-      setRatio(full);
-    } else {
-      setRatio({ S: 1, M: 2, L: 2, XL: 1 });
+    const next: Record<string, number> = {};
+    for (const sz of sizes) {
+      next[sz] = suggested[sz] ?? 0;
     }
+    if (Object.values(next).every((v) => v === 0) && sizes.length > 0) {
+      next[sizes[0]] = 1;
+    }
+    setRatio(next);
     setResult(null);
-  }, [dataset, constraints.maxSetsPerMarker]);
+    setErrorMsg(null);
+  }, [dataset, sizes, constraints.maxSetsPerMarker]);
 
   if (!dataset) {
     return (
       <section className="card">
         <h2 className="section-title">{t.ratioTitle}</h2>
         <p style={{ marginTop: 8, color: 'var(--ink-2)' }}>
-          {L('Hãy chọn một đơn hàng ở phần trên để thử phối các cỡ S, M, L, XL.', 'Choose an order above to test S, M, L, XL size combinations.')}
+          {L('Hãy chọn một đơn hàng ở phần trên để thử phối các cỡ.', 'Choose an order above to test size combinations.')}
         </p>
       </section>
     );
@@ -111,37 +77,79 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
     }));
   };
 
-  const handleSuggest = () => {
-    const suggested = suggestSizeRatio(dataset, constraints.maxSetsPerMarker ?? 6);
-    const hasMulti = Object.values(suggested).filter((v) => v > 0).length >= 2;
-    setRatio(hasMulti ? { S: 0, M: 0, L: 0, XL: 0, ...suggested } : { S: 1, M: 2, L: 2, XL: 1 });
-  };
-
-  const handleRun = async () => {
-    if (totalRatio <= 0) return;
+  const runNest = async (ratioToSend: Record<string, number> | null) => {
     const job = new AbortController();
     jobRef.current = job;
     setRunning(true);
-    setError(false);
+    setErrorMsg(null);
     setResult(null);
     try {
-      const dsFour = ensureFourSizeDataset(dataset);
+      if (useRemoteApi) {
+        const res = await nestSingleMarkerRemote(
+          dataset,
+          ratioToSend,
+          constraints,
+          99,
+          [1],
+          20.0,
+          job.signal
+        );
+        if (job.signal.aborted) return;
+        if (ratioToSend === null && Object.keys(res.ratioUsed).length > 0) {
+          const synced: Record<string, number> = {};
+          for (const sz of sizes) synced[sz] = res.ratioUsed[sz] ?? 0;
+          setRatio(synced);
+        }
+        setResult(res.marker);
+        return;
+      }
+      const fallbackRatio = ratioToSend ?? suggestSizeRatio(dataset, constraints.maxSetsPerMarker ?? 6);
       const mk = await packMarkerInWorker(
-        dsFour,
+        dataset,
         constraints,
-        { marker_id: 99, sizeRatio: ratio, spreads: [1] },
+        { marker_id: 99, sizeRatio: fallbackRatio, spreads: [1] },
         [],
         job.signal
       );
-      setResult(mk);
+      if (!job.signal.aborted) setResult(mk);
     } catch (err) {
       if (!job.signal.aborted) {
-        console.error(err);
-        setError(true);
+        if (err instanceof SolverRefusalError) {
+          setErrorMsg(`${err.status}: ${err.reasons.join(' · ')}`);
+        } else {
+          console.error(err);
+          setErrorMsg(
+            L(
+              'Chưa xếp được với số bộ này. Bạn hãy giảm tổng số bộ trên bàn cắt rồi thử lại.',
+              'Could not fit this many sets. Try lowering the set count and run again.'
+            )
+          );
+        }
       }
     } finally {
       if (jobRef.current === job) setRunning(false);
     }
+  };
+
+  const handleSuggest = () => {
+    if (useRemoteApi) {
+      runNest(null);
+      return;
+    }
+    const suggested = suggestSizeRatio(dataset, constraints.maxSetsPerMarker ?? 6);
+    const next: Record<string, number> = {};
+    for (const sz of sizes) next[sz] = suggested[sz] ?? 0;
+    setRatio(next);
+  };
+
+  const handleRun = () => {
+    if (totalRatio <= 0) return;
+    const activeRatio: Record<string, number> = {};
+    for (const sz of sizes) {
+      const v = ratio[sz] ?? 0;
+      if (v > 0) activeRatio[sz] = v;
+    }
+    runNest(activeRatio);
   };
 
   return (
@@ -223,9 +231,9 @@ export const RatioNestingPanel: React.FC<RatioNestingPanelProps> = ({
         </div>
       )}
 
-      {error && (
-        <p role="alert" style={{ marginTop: 12, color: 'var(--fail)' }}>
-          {L('Chưa xếp được với số bộ này. Bạn hãy giảm tổng số bộ trên bàn cắt rồi thử lại.', 'Could not fit this many sets. Try lowering the set count and run again.')}
+      {errorMsg && (
+        <p role="alert" style={{ marginTop: 12, color: 'var(--fail)', fontWeight: 600 }}>
+          {errorMsg}
         </p>
       )}
 

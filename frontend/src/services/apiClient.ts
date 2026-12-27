@@ -20,11 +20,38 @@ import { computeBBox, polygonArea, round3, verifyOutput } from '../engine/geomet
 import { solveStrategyInWorker } from './engineWorker';
 import { LocalError, num, type LocalText } from '../i18n/text';
 
+export class SolverRefusalError extends Error {
+  status: string;
+  reasons: string[];
+  constructor(status: string, reasons: string[]) {
+    super(reasons.join('; ') || status);
+    this.name = 'SolverRefusalError';
+    this.status = status;
+    this.reasons = reasons;
+  }
+}
+
+function buildPieceRotationsPayload(
+  overrides: Record<string, number>
+): Record<string, number> | null {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(overrides)) {
+    const [size, pid] = k.split('::');
+    if (size && pid) {
+      out[`${size}:${pid}`] = v;
+    } else if (pid) {
+      out[pid] = v;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 export interface BackendHealth {
   connected: boolean;
   engineLabel: string;
   baseUrl: string;
   solverExists?: boolean;
+  cpsReady?: boolean;
   qualifyingCount?: number;
 }
 
@@ -88,9 +115,10 @@ export async function checkBackendHealth(baseUrl = DEFAULT_API_BASE): Promise<Ba
       if (data.status === 'ok') {
         return {
           connected: true,
-          engineLabel: data.engine || 'TesseraX Cutting-Plan Solver',
+          engineLabel: data.engine || 'TesseraX Sparrow-NFP v2',
           baseUrl,
           solverExists: Boolean(data.solver_exists),
+          cpsReady: Boolean(data.cps_ready),
           qualifyingCount: typeof data.qualifying_count === 'number' ? data.qualifying_count : 1000,
         };
       }
@@ -359,10 +387,81 @@ export async function fetchQualifyingSet(
   };
 }
 
+/** Adapt a /api/plan or /api/plan/jobs result payload into ranked CuttingPlanOption[] */
+function adaptRemotePlanPayload(
+  dataset: InputDataset,
+  constraints: PlanConstraints,
+  payload: Record<string, unknown>,
+  fallbackStartMs: number
+): CuttingPlanOption[] {
+  const status = typeof payload.status === 'string' ? payload.status : 'OK';
+  if (status !== 'OK') {
+    const reasons = Array.isArray(payload.reasons)
+      ? (payload.reasons as string[])
+      : [status];
+    throw new SolverRefusalError(status, reasons);
+  }
+  const rawPlans = Array.isArray(payload.plans) ? payload.plans : [];
+  const elapsedMs =
+    (typeof payload.total_elapsed_sec === 'number'
+      ? payload.total_elapsed_sec
+      : (performance.now() - fallbackStartMs) / 1000) * 1000;
+  const validPlans = rawPlans.filter(
+    (pl: { result_json?: OutputJson; valid?: boolean }) =>
+      pl.result_json?.markers?.length && pl.valid !== false
+  );
+  const pool =
+    validPlans.length > 0
+      ? validPlans
+      : rawPlans.filter((pl: { result_json?: OutputJson }) => pl.result_json?.markers?.length);
+
+  if (pool.length === 0) {
+    throw new SolverRefusalError('FAILED', ['No valid cutting plan returned by solver.']);
+  }
+
+  const topPlans = pool.slice(0, Math.max(3, Math.min(pool.length, 6)));
+  const builtOptions: CuttingPlanOption[] = topPlans.map(
+    (pl: { plan_id?: string; strategy_name?: string; result_json: OutputJson }, idx: number) =>
+      buildOptionsFromOutputJson(
+        dataset,
+        constraints,
+        pl.result_json,
+        pl.plan_id || `tesserax_plan_${idx + 1}`,
+        idx === 0
+          ? { vi: 'Phương án 1 · Tối ưu nhất', en: 'Plan 1 · Best Efficiency' }
+          : { vi: `Phương án ${idx + 1}`, en: `Plan ${idx + 1}` },
+        pl.strategy_name || `TesseraX Sparrow-NFP v2 #${idx + 1}`,
+        idx === 0
+          ? {
+              vi: 'Phương án có hiệu suất dùng vải cao nhất, được tự động chọn.',
+              en: 'Highest fabric-efficiency cutting plan, auto-selected.',
+            }
+          : {
+              vi: 'Phương án khả thi thay thế để so sánh số sơ đồ và bàn trải.',
+              en: 'Alternative feasible cutting plan for comparison.',
+            },
+        elapsedMs,
+        idx === 0
+      )
+  );
+  builtOptions.sort((a, b) => {
+    if (a.verification.valid !== b.verification.valid) return a.verification.valid ? -1 : 1;
+    return b.metrics.overallEfficiencyPct - a.metrics.overallEfficiencyPct;
+  });
+  builtOptions.forEach((opt, i) => {
+    opt.isBest = i === 0;
+    opt.name =
+      i === 0
+        ? { vi: 'Phương án 1 · Tối ưu nhất', en: 'Plan 1 · Best Efficiency' }
+        : { vi: `Phương án ${i + 1}`, en: `Plan ${i + 1}` };
+  });
+  return builtOptions;
+}
+
 /**
- * Solves the full Cutting Plan using the latest TesseraX Cutting-Plan Solver API (POST /api/plan)
- * when enabled & connected, adapting its optimal response cleanly into CuttingPlanOption[],
- * and transparently falls back to the local multi-worker exact engine if unavailable.
+ * Solves the full Cutting Plan using TesseraX Sparrow-NFP v2 (POST /api/plan)
+ * when enabled & connected. If the backend explicitly refuses (INFEASIBLE / INVALID_INPUT / FAILED),
+ * throws SolverRefusalError and NEVER falls back to the browser solver.
  */
 export async function solveCuttingPlan(
   dataset: InputDataset,
@@ -370,7 +469,8 @@ export async function solveCuttingPlan(
   useRemoteApi: boolean,
   signal?: AbortSignal,
   baseUrl = DEFAULT_API_BASE,
-  precomputedPlan?: { output: OutputJson; label: string } | null
+  precomputedPlan?: { output: OutputJson; label: string } | null,
+  timeLimitSec = 30.0
 ): Promise<{ options: CuttingPlanOption[]; source: 'remote' | 'local' | 'solver_cache' }> {
   const t0 = performance.now();
 
@@ -383,14 +483,9 @@ export async function solveCuttingPlan(
     Object.keys(constraints.pieceRotOverrides).length === 0;
 
   if (useRemoteApi && !canUsePrecomputed) {
+    let res: Response | null = null;
     try {
-      const pieceRotations: Record<string, number> = {};
-      for (const [k, v] of Object.entries(constraints.pieceRotOverrides)) {
-        const [, pid] = k.split('::');
-        if (pid) pieceRotations[pid] = v;
-      }
-
-      const res = await fetch(`${baseUrl}/api/plan`, {
+      res = await fetch(`${baseUrl}/api/plan`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -401,68 +496,22 @@ export async function solveCuttingPlan(
             max_sets_per_marker: constraints.maxSetsPerMarker,
             max_table_length: constraints.maxMarkerLengthMm,
           },
-          piece_rotations: Object.keys(pieceRotations).length > 0 ? pieceRotations : null,
-          time_limit_sec: 20.0,
+          piece_rotations: buildPieceRotationsPayload(constraints.pieceRotOverrides),
+          time_limit_sec: timeLimitSec,
         }),
-        signal: signal ?? AbortSignal.timeout(45000),
+        signal: signal ?? AbortSignal.timeout((timeLimitSec + 25) * 1000),
       });
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      // Network unreachable -> fall back to local browser solver below
+      res = null;
+    }
 
-      if (res.ok) {
-        const payload = await res.json();
-        if (Array.isArray(payload.plans) && payload.plans.length >= 1) {
-          const elapsedMs = (payload.total_elapsed_sec ?? (performance.now() - t0) / 1000) * 1000;
-          const validPlans = payload.plans.filter(
-            (pl: { result_json?: OutputJson; valid?: boolean }) =>
-              pl.result_json?.markers?.length && pl.valid !== false
-          );
-          const pool = validPlans.length > 0
-            ? validPlans
-            : payload.plans.filter((pl: { result_json?: OutputJson }) => pl.result_json?.markers?.length);
-
-          if (pool.length > 0) {
-            const topPlans = pool.slice(0, Math.max(3, Math.min(pool.length, 4)));
-            const builtOptions: CuttingPlanOption[] = topPlans.map(
-              (pl: { plan_id?: string; strategy_name?: string; result_json: OutputJson }, idx: number) =>
-                buildOptionsFromOutputJson(
-                  dataset,
-                  constraints,
-                  pl.result_json,
-                  pl.plan_id || `tesserax_plan_${idx + 1}`,
-                  idx === 0
-                    ? { vi: 'Phương án 1 · Tối ưu nhất', en: 'Plan 1 · Best Efficiency' }
-                    : { vi: `Phương án ${idx + 1}`, en: `Plan ${idx + 1}` },
-                  pl.strategy_name || `TesseraX Plan ${idx + 1}`,
-                  idx === 0
-                    ? {
-                        vi: 'Phương án có hiệu suất dùng vải cao nhất, được tự động chọn.',
-                        en: 'Highest fabric-efficiency cutting plan, auto-selected.',
-                      }
-                    : {
-                        vi: 'Phương án khả thi thay thế để so sánh số sơ đồ và bàn trải.',
-                        en: 'Alternative feasible cutting plan for comparison.',
-                      },
-                  elapsedMs,
-                  idx === 0
-                )
-            );
-            // Sort valid & highest efficiency first so index 0 is always the best plan
-            builtOptions.sort((a, b) => {
-              if (a.verification.valid !== b.verification.valid) return a.verification.valid ? -1 : 1;
-              return b.metrics.overallEfficiencyPct - a.metrics.overallEfficiencyPct;
-            });
-            builtOptions.forEach((opt, i) => {
-              opt.isBest = i === 0;
-              opt.name =
-                i === 0
-                  ? { vi: 'Phương án 1 · Tối ưu nhất', en: 'Plan 1 · Best Efficiency' }
-                  : { vi: `Phương án ${i + 1}`, en: `Plan ${i + 1}` };
-            });
-            return { options: builtOptions, source: 'remote' };
-          }
-        }
-      }
-    } catch {
-      // Seamless fallback to local exact engine
+    if (res && res.ok) {
+      const payload = (await res.json()) as Record<string, unknown>;
+      // Throws SolverRefusalError if status !== 'OK' (NEVER falls back to browser!)
+      const builtOptions = adaptRemotePlanPayload(dataset, constraints, payload, t0);
+      return { options: builtOptions, source: 'remote' };
     }
   }
 
@@ -484,6 +533,147 @@ export async function solveCuttingPlan(
   return { options: topLocal, source: 'local' };
 }
 
+/** Deep 5-minute background job via POST /api/plan/jobs + polling GET /api/plan/jobs/{job_id} every 2s */
+export async function solveCuttingPlanDeepJob(
+  dataset: InputDataset,
+  constraints: PlanConstraints,
+  limitSec = 300,
+  onProgress?: (elapsedSec: number, limitSec: number, jobStatus: string) => void,
+  signal?: AbortSignal,
+  baseUrl = DEFAULT_API_BASE
+): Promise<{ options: CuttingPlanOption[]; source: 'remote' }> {
+  const t0 = performance.now();
+  const startRes = await fetch(`${baseUrl}/api/plan/jobs`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      dataset,
+      rotation_mode: directionToBeMode(constraints.directionMode),
+      constraints: {
+        max_plies: constraints.maxLayers,
+        max_sets_per_marker: constraints.maxSetsPerMarker,
+        max_table_length: constraints.maxMarkerLengthMm,
+      },
+      piece_rotations: buildPieceRotationsPayload(constraints.pieceRotOverrides),
+      time_limit_sec: limitSec,
+    }),
+    signal,
+  });
+  if (!startRes.ok) {
+    const errBody = await startRes.json().catch(() => ({}));
+    throw new SolverRefusalError(
+      `HTTP_${startRes.status}`,
+      [errBody.detail || `Could not start deep optimization job (HTTP ${startRes.status})`]
+    );
+  }
+  const { job_id, limit_sec } = (await startRes.json()) as { job_id: string; limit_sec: number };
+  const targetLimit = limit_sec || limitSec;
+  onProgress?.(0, targetLimit, 'queued');
+
+  while (true) {
+    if (signal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(resolve, 2000);
+      signal?.addEventListener(
+        'abort',
+        () => {
+          window.clearTimeout(timer);
+          reject(new DOMException('Aborted', 'AbortError'));
+        },
+        { once: true }
+      );
+    });
+
+    const pollRes = await fetch(`${baseUrl}/api/plan/jobs/${encodeURIComponent(job_id)}`, { signal });
+    if (!pollRes.ok) {
+      throw new SolverRefusalError(`HTTP_${pollRes.status}`, [`Job status poll failed (${pollRes.status})`]);
+    }
+    const statusData = (await pollRes.json()) as {
+      status: string;
+      elapsed_sec?: number;
+      limit_sec?: number;
+      result?: Record<string, unknown>;
+      error?: string;
+    };
+    onProgress?.(statusData.elapsed_sec ?? 0, statusData.limit_sec ?? targetLimit, statusData.status);
+
+    if (statusData.status === 'done' && statusData.result) {
+      const builtOptions = adaptRemotePlanPayload(dataset, constraints, statusData.result, t0);
+      return { options: builtOptions, source: 'remote' };
+    }
+    if (statusData.status === 'error') {
+      throw new SolverRefusalError('FAILED', [statusData.error || 'Background optimization job failed.']);
+    }
+  }
+}
+
+/** Remote single-marker nesting (POST /api/nest-marker) for fixed or auto-suggested size ratios */
+export async function nestSingleMarkerRemote(
+  dataset: InputDataset,
+  ratio: Record<string, number> | null,
+  constraints: PlanConstraints,
+  markerId = 99,
+  spreads: number[] = [1],
+  timeLimitSec = 20.0,
+  signal?: AbortSignal,
+  baseUrl = DEFAULT_API_BASE
+): Promise<{ marker: MarkerSummary; ratioUsed: Record<string, number> }> {
+  const res = await fetch(`${baseUrl}/api/nest-marker`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      dataset,
+      ratio,
+      rotation_mode: directionToBeMode(constraints.directionMode),
+      max_table_length: constraints.maxMarkerLengthMm,
+      piece_rotations: buildPieceRotationsPayload(constraints.pieceRotOverrides),
+      time_limit_sec: timeLimitSec,
+    }),
+    signal: signal ?? AbortSignal.timeout((timeLimitSec + 20) * 1000),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as Record<string, unknown>;
+  if (typeof data.status === 'string' && data.status !== 'OK') {
+    const reasons = Array.isArray(data.reasons) ? (data.reasons as string[]) : [data.status];
+    throw new SolverRefusalError(data.status, reasons);
+  }
+  const rawPlacements = Array.isArray(data.placements) ? (data.placements as OutputPlacement[]) : [];
+  if (rawPlacements.length === 0) {
+    throw new SolverRefusalError('FAILED', ['No placements returned by /api/nest-marker.']);
+  }
+  const baseMap = new Map<string, [number, number][]>();
+  for (const piece of dataset.pieces) {
+    baseMap.set(`${piece.size}::${piece.id}`, piece.vertices);
+  }
+  const uiPls: UIPlacement[] = rawPlacements.map((p, idx) => {
+    const bbox = computeBBox(p.vertices);
+    const pose = inferPlacementPose(p.vertices, baseMap.get(`${p.size}::${p.piece_id}`));
+    return {
+      ...p,
+      marker_id: markerId,
+      uid: `m${markerId}_s${p.set_id}_${p.size}_${p.piece_id}_${idx}`,
+      rotation: pose.rotation,
+      tx: pose.tx,
+      ty: pose.ty,
+      locked: false,
+      areaMm2: Math.abs(polygonArea(p.vertices)),
+      bbox,
+    };
+  });
+  const ratioUsed =
+    data.ratio_used && typeof data.ratio_used === 'object'
+      ? (data.ratio_used as Record<string, number>)
+      : ratio ?? {};
+  return {
+    marker: buildMarkerSummary(markerId, ratioUsed, spreads, uiPls, dataset.W),
+    ratioUsed,
+  };
+}
+
 /** Remote Cutting-Plan Solver locked re-nesting helper (POST /api/renest-locked) */
 export async function renestLockedRemote(
   dataset: InputDataset,
@@ -492,8 +682,9 @@ export async function renestLockedRemote(
   constraints: PlanConstraints,
   baseUrl = DEFAULT_API_BASE
 ): Promise<MarkerSummary | null> {
+  let res: Response;
   try {
-    const res = await fetch(`${baseUrl}/api/renest-locked`, {
+    res = await fetch(`${baseUrl}/api/renest-locked`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -507,35 +698,41 @@ export async function renestLockedRemote(
           piece_id: p.piece_id,
           vertices: p.vertices,
         })),
-        time_limit_sec: 12.0,
+        piece_rotations: buildPieceRotationsPayload(constraints.pieceRotOverrides),
+        time_limit_sec: 15.0,
       }),
-      signal: AbortSignal.timeout(18000),
+      signal: AbortSignal.timeout(30000),
     });
-    if (!res.ok) return null;
-    const data = await res.json();
-    if (!Array.isArray(data.placements) || data.placements.length === 0) return null;
-    const lockedKey = new Set(lockedPlacements.map((p) => `${p.set_id}::${p.size}::${p.piece_id}`));
-    const baseMap = new Map<string, [number, number][]>();
-    for (const piece of dataset.pieces) {
-      baseMap.set(`${piece.size}::${piece.id}`, piece.vertices);
-    }
-    const uiPls: UIPlacement[] = (data.placements as OutputPlacement[]).map((p, idx) => {
-      const bbox = computeBBox(p.vertices);
-      const pose = inferPlacementPose(p.vertices, baseMap.get(`${p.size}::${p.piece_id}`));
-      return {
-        ...p,
-        marker_id: marker.marker_id,
-        uid: `m${marker.marker_id}_s${p.set_id}_${p.size}_${p.piece_id}_${idx}`,
-        rotation: pose.rotation,
-        tx: pose.tx,
-        ty: pose.ty,
-        locked: lockedKey.has(`${p.set_id}::${p.size}::${p.piece_id}`),
-        areaMm2: Math.abs(polygonArea(p.vertices)),
-        bbox,
-      };
-    });
-    return buildMarkerSummary(marker.marker_id, marker.sizeRatio, marker.spreads, uiPls, dataset.W);
   } catch {
     return null;
   }
+  if (!res.ok) return null;
+  const data = (await res.json()) as Record<string, unknown>;
+  if (typeof data.status === 'string' && data.status !== 'OK') {
+    const reasons = Array.isArray(data.reasons) ? (data.reasons as string[]) : [data.status];
+    throw new SolverRefusalError(data.status, reasons);
+  }
+  const rawPlacements = Array.isArray(data.placements) ? (data.placements as OutputPlacement[]) : [];
+  if (rawPlacements.length === 0) return null;
+  const lockedKey = new Set(lockedPlacements.map((p) => `${p.set_id}::${p.size}::${p.piece_id}`));
+  const baseMap = new Map<string, [number, number][]>();
+  for (const piece of dataset.pieces) {
+    baseMap.set(`${piece.size}::${piece.id}`, piece.vertices);
+  }
+  const uiPls: UIPlacement[] = rawPlacements.map((p, idx) => {
+    const bbox = computeBBox(p.vertices);
+    const pose = inferPlacementPose(p.vertices, baseMap.get(`${p.size}::${p.piece_id}`));
+    return {
+      ...p,
+      marker_id: marker.marker_id,
+      uid: `m${marker.marker_id}_s${p.set_id}_${p.size}_${p.piece_id}_${idx}`,
+      rotation: pose.rotation,
+      tx: pose.tx,
+      ty: pose.ty,
+      locked: lockedKey.has(`${p.set_id}::${p.size}::${p.piece_id}`),
+      areaMm2: Math.abs(polygonArea(p.vertices)),
+      bbox,
+    };
+  });
+  return buildMarkerSummary(marker.marker_id, marker.sizeRatio, marker.spreads, uiPls, dataset.W);
 }

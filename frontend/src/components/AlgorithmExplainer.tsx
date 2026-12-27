@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { Lang } from '../types/cutting';
 import { num, pick, say, type LocalText } from '../i18n/text';
 
@@ -101,21 +101,42 @@ const STAGE_METRICS = [
   { lengthM: 3.4, effPct: 68.2, cutLineX: 584 },
   { lengthM: 3.12, effPct: 74.5, cutLineX: 544 },
   { lengthM: 2.84, effPct: 81.9, cutLineX: 500 },
-  { lengthM: 2.66, effPct: 87.4, cutLineX: 482 },
+  { lengthM: 2.61, effPct: 89.3, cutLineX: 478 },
 ];
 
 export const AlgorithmExplainer: React.FC<AlgorithmExplainerProps> = ({ lang }) => {
   const L = pick(lang);
   const [step, setStep] = useState(0);
   const [autoPlay, setAutoPlay] = useState(true);
+  const sectionRef = useRef<HTMLElement>(null);
+  const [inView, setInView] = useState(false);
+  const [pageVisible, setPageVisible] = useState(!document.hidden);
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   useEffect(() => {
-    if (!autoPlay) return;
+    const section = sectionRef.current;
+    if (!section) return;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.12 });
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onVisibility = () => setPageVisible(!document.hidden);
+    const onMotion = () => setReducedMotion(motion.matches);
+    observer.observe(section);
+    document.addEventListener('visibilitychange', onVisibility);
+    motion.addEventListener('change', onMotion);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+      motion.removeEventListener('change', onMotion);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!autoPlay || !inView || !pageVisible || reducedMotion) return;
     const timer = window.setInterval(() => {
       setStep((prev) => (prev + 1) % 4);
     }, 3200);
     return () => window.clearInterval(timer);
-  }, [autoPlay]);
+  }, [autoPlay, inView, pageVisible, reducedMotion]);
 
   const stages = [
     {
@@ -161,7 +182,7 @@ export const AlgorithmExplainer: React.FC<AlgorithmExplainerProps> = ({ lang }) 
   const savedM = Math.max(0, Number((STAGE_METRICS[0].lengthM - metric.lengthM).toFixed(2)));
 
   return (
-    <section id="sec-algo" className="algo-explainer-section">
+    <section id="sec-algo" ref={sectionRef} className="algo-explainer-section">
       <div className="flow-section-head" style={{ marginBottom: 22 }}>
         <span className="flow-eyebrow">{L('02 · THUẬT TOÁN XẾP VẢI', '02 · HOW THE ALGORITHM NESTS')}</span>
         <h2>{L('Xem thuật toán tiết kiệm vải bằng một ví dụ trực quan', 'See how the nesting algorithm saves fabric step by step')}</h2>
@@ -228,16 +249,15 @@ export const AlgorithmExplainer: React.FC<AlgorithmExplainerProps> = ({ lang }) 
               ))}
 
               {/* Saved Fabric Zone Highlight */}
-              {metric.cutLineX < 584 && (
-                <rect
-                  x={metric.cutLineX}
-                  y="6"
-                  width={584 - metric.cutLineX}
-                  height="218"
-                  fill="rgba(16, 185, 129, 0.14)"
-                  className="algo-saved-zone"
-                />
-              )}
+              <rect
+                x="482"
+                y="6"
+                width="102"
+                height="218"
+                fill="rgba(16, 185, 129, 0.14)"
+                className="algo-saved-zone"
+                style={{ transform: `scaleX(${(584 - metric.cutLineX) / 102})`, transformBox: 'fill-box', transformOrigin: 'right center' }}
+              />
 
               {/* Animated Garment Pieces */}
               {DEMO_PIECES.map((piece) => {
@@ -278,14 +298,15 @@ export const AlgorithmExplainer: React.FC<AlgorithmExplainerProps> = ({ lang }) 
 
               {/* Dynamic Cut Length Marker Line */}
               <line
-                x1={metric.cutLineX}
+                x1="584"
                 y1="4"
-                x2={metric.cutLineX}
+                x2="584"
                 y2="226"
                 stroke="#ef4444"
                 strokeWidth="2.5"
                 strokeDasharray="6 4"
                 className="algo-cut-line"
+                style={{ transform: `translateX(${metric.cutLineX - 584}px)` }}
               />
               <text x={metric.cutLineX - 8} y="241" textAnchor="end" className="algo-axis-label">
                 {L(`Dài vải: ${num(lang, metric.lengthM, 2)} m`, `Length: ${num(lang, metric.lengthM, 2)} m`)}
@@ -300,11 +321,13 @@ export const AlgorithmExplainer: React.FC<AlgorithmExplainerProps> = ({ lang }) 
 
           {/* Right Explanation + Live Before/After Numbers */}
           <div className="algo-info-col">
-            <div className="algo-step-kicker">
-              {L(`Bước ${current.num} / 04`, `Step ${current.num} / 04`)}
+            <div className="algo-story-copy" key={step}>
+              <div className="algo-step-kicker">
+                {L(`Bước ${current.num} / 04`, `Step ${current.num} / 04`)}
+              </div>
+              <h3 className="algo-step-title">{current.title}</h3>
+              <p className="algo-step-desc">{current.desc}</p>
             </div>
-            <h3 className="algo-step-title">{current.title}</h3>
-            <p className="algo-step-desc">{current.desc}</p>
 
             <div className="algo-metrics-pair">
               <div className="algo-stat-box">
@@ -328,7 +351,7 @@ export const AlgorithmExplainer: React.FC<AlgorithmExplainerProps> = ({ lang }) 
                 <div className="algo-track">
                   <div
                     className="algo-fill emerald"
-                    style={{ width: `${Math.round((metric.lengthM / 3.4) * 100)}%` }}
+                    style={{ transform: `scaleX(${metric.lengthM / 3.4})` }}
                   />
                 </div>
                 <b>{num(lang, metric.lengthM, 2)} m</b>

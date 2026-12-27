@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type {
   ActiveTab,
   CuttingPlanOption,
@@ -17,7 +17,12 @@ import { LandingPage } from './components/LandingPage';
 import { TrustShowcase } from './components/TrustShowcase';
 import { DemoPage } from './demo/DemoPage';
 import { DownloadPage } from './components/DownloadPage';
-import { OFFICIAL_SAMPLES, OrderInputPanel, type SampleItem } from './components/OrderInputPanel';
+import {
+  OFFICIAL_SAMPLES,
+  OrderInputPanel,
+  type BatchQueueItem,
+  type SampleItem,
+} from './components/OrderInputPanel';
 import { PlanComparison } from './components/PlanComparison';
 import { CadViewer } from './components/CadViewer';
 import { RatioNestingPanel } from './components/RatioNestingPanel';
@@ -33,8 +38,11 @@ import {
   fetchFinalDatasetBundle,
   fetchQualifyingIndex,
   fetchQualifyingSet,
+  nestSingleMarkerRemote,
   renestLockedRemote,
   solveCuttingPlan,
+  solveCuttingPlanDeepJob,
+  SolverRefusalError,
   type BackendHealth,
   type QualifyingRecord,
 } from './services/apiClient';
@@ -95,7 +103,12 @@ export const App: React.FC = () => {
   const [constraints, setConstraints] = useState<PlanConstraints>(DEFAULT_CONSTRAINTS);
   const [solvedConstraints, setSolvedConstraints] = useState<PlanConstraints>(DEFAULT_CONSTRAINTS);
   const [solving, setSolving] = useState(false);
+  const [deepProgress, setDeepProgress] = useState<{ elapsedSec: number; limitSec: number; status: string } | null>(null);
   const [solveError, setSolveError] = useState(false);
+  const [refusalError, setRefusalError] = useState<{ status: string; reasons: string[] } | null>(null);
+  const [solveSource, setSolveSource] = useState<'remote' | 'local' | 'solver_cache' | null>(null);
+  const [batchQueue, setBatchQueue] = useState<BatchQueueItem[]>([]);
+  const batchResultsRef = useRef<Map<string, { fileName: string; dataset: InputDataset; options: CuttingPlanOption[]; constraints: PlanConstraints }>>(new Map());
   const [packing, setPacking] = useState(false);
   const [showLiveSim, setShowLiveSim] = useState(false);
   const [simRunKey, setSimRunKey] = useState(0);
@@ -114,6 +127,30 @@ export const App: React.FC = () => {
     engineLabel: 'Client Exact Engine',
     baseUrl: '',
   });
+
+  // Reveal each story section only as it reaches the viewport. The class is added
+  // before paint so later sections never flash fully visible on first load.
+  useLayoutEffect(() => {
+    const targets = Array.from(document.querySelectorAll<HTMLElement>(
+      activeTab === 'demo'
+        ? '.cd-choice, .cd-note, .demo-showcase-wrap'
+        : '#sec-how, #sec-how .innate-step-card, #sec-algo, #sec-plan, #sec-ratio, #sec-export, #sec-download, #sec-trust, #sec-trust .trust-card'
+    ));
+    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    targets.forEach((target) => target.classList.add('scroll-enter'));
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.01, rootMargin: '0px 0px -8% 0px' });
+    targets.forEach((target) => observer.observe(target));
+    return () => {
+      observer.disconnect();
+      targets.forEach((target) => target.classList.remove('scroll-enter', 'is-visible'));
+    };
+  }, [activeTab]);
 
   // Sync theme attribute on <html> + localStorage
   useEffect(() => {
@@ -437,20 +474,25 @@ export const App: React.FC = () => {
     launchSim = true,
     precomputedPlan?: { output: OutputJson; label: string } | null,
     notifyStatus = true,
-    labelName?: string
+    labelName?: string,
+    deepMode = false
   ) => {
     solveJob.current?.abort();
     cancelPack();
     const job = new AbortController();
     solveJob.current = job;
     setSolving(true);
+    setDeepProgress(deepMode ? { elapsedSec: 0, limitSec: 300, status: 'queued' } : null);
     setSolveError(false);
+    setRefusalError(null);
     setRatioMarkerPreview(null);
     const activeLabel = labelName || datasetName || 'dataset';
     if (notifyStatus) {
       pushTessyStatus(
         'loading',
-        { vi: 'Đang xếp rập & tính sơ đồ…', en: 'Nesting markers & planning…' },
+        deepMode
+          ? { vi: 'Đang chạy tối ưu sâu 5 phút…', en: 'Running 5-minute deep optimization…' }
+          : { vi: 'Đang xếp rập & tính sơ đồ…', en: 'Nesting markers & planning…' },
         { vi: `Đang tối ưu sơ đồ cắt cho ${activeLabel} (khổ ${ds.W} mm).`, en: `Optimising cutting plan for ${activeLabel} (W = ${ds.W} mm).` }
       );
     }
@@ -460,18 +502,31 @@ export const App: React.FC = () => {
       setSimRunKey((k) => k + 1);
     }
     try {
-      const { options: nextOptions } = await solveCuttingPlan(
-        ds,
-        cons,
-        useRemoteApi && backend.connected,
-        job.signal,
-        undefined,
-        precomputedPlan
-      );
+      const { options: nextOptions, source } = deepMode && useRemoteApi && backend.connected
+        ? await solveCuttingPlanDeepJob(
+            ds,
+            cons,
+            300,
+            (elapsedSec, limitSec, status) => {
+              if (!job.signal.aborted) {
+                setDeepProgress({ elapsedSec, limitSec, status });
+              }
+            },
+            job.signal
+          )
+        : await solveCuttingPlan(
+            ds,
+            cons,
+            useRemoteApi && backend.connected,
+            job.signal,
+            undefined,
+            precomputedPlan
+          );
       if (job.signal.aborted) return;
       cancelPack();
       setRatioMarkerPreview(null);
       setSolvedConstraints(cons);
+      setSolveSource(source);
       setOptions(nextOptions);
       if (nextOptions.length > 0) {
         const best = nextOptions[0];
@@ -503,20 +558,34 @@ export const App: React.FC = () => {
       }
     } catch (err) {
       if (!job.signal.aborted) {
-        console.error(err);
-        setSolveError(true);
-        if (notifyStatus) {
-          pushTessyStatus(
-            'error',
-            { vi: 'Lỗi khi xếp rập', en: 'Nesting failed' },
-            { vi: 'Không tính được kế hoạch cắt. Vui lòng kiểm tra dữ liệu và giới hạn.', en: 'Could not calculate the cutting plan. Please check data and limits.' }
-          );
+        if (err instanceof SolverRefusalError) {
+          setOptions([]);
+          setRefusalError({ status: err.status, reasons: err.reasons });
+          setSolveSource('remote');
+          if (notifyStatus) {
+            pushTessyStatus(
+              'error',
+              { vi: `Không khả thi (${err.status})`, en: `Solver refused (${err.status})` },
+              { vi: err.reasons.join(' · '), en: err.reasons.join(' · ') }
+            );
+          }
+        } else {
+          console.error(err);
+          setSolveError(true);
+          if (notifyStatus) {
+            pushTessyStatus(
+              'error',
+              { vi: 'Lỗi khi xếp rập', en: 'Nesting failed' },
+              { vi: 'Không tính được kế hoạch cắt. Vui lòng kiểm tra dữ liệu và giới hạn.', en: 'Could not calculate the cutting plan. Please check data and limits.' }
+            );
+          }
         }
       }
     } finally {
       if (solveJob.current === job) {
         solveJob.current = null;
         setSolving(false);
+        setDeepProgress(null);
       }
     }
   };
@@ -637,28 +706,133 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleUploadFile = async (file: File) => {
-    setUploadError(null);
-    const request = ++loadRequest.current;
-    try {
-      const text = await file.text();
-      if (request !== loadRequest.current) return;
-      let raw: unknown;
+  const handleUploadFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    if (files.length === 1) {
+      const file = files[0];
+      setUploadError(null);
+      setRefusalError(null);
+      const request = ++loadRequest.current;
       try {
-        raw = JSON.parse(text.replace(/^\uFEFF/, ''));
-      } catch {
-        throw new LocalError({ vi: 'File không phải JSON hợp lệ.', en: 'The file is not valid JSON.' });
+        const text = await file.text();
+        if (request !== loadRequest.current) return;
+        let raw: unknown;
+        try {
+          raw = JSON.parse(text.replace(/^\uFEFF/, ''));
+        } catch {
+          throw new LocalError({ vi: 'File không phải JSON hợp lệ.', en: 'The file is not valid JSON.' });
+        }
+        await openDataset(raw, file.name, true, true, null, true);
+      } catch (err) {
+        const errTxt = err instanceof LocalError ? err.text : { vi: 'File JSON không đúng định dạng BTC.', en: 'The JSON file does not have the required format.' };
+        setUploadError(errTxt);
+        pushTessyStatus(
+          'error',
+          { vi: `Lỗi nạp tệp ${file.name}`, en: `Failed to load ${file.name}` },
+          errTxt
+        );
       }
-      await openDataset(raw, file.name, true, true, null, true);
-    } catch (err) {
-      const errTxt = err instanceof LocalError ? err.text : { vi: 'File JSON không đúng định dạng BTC.', en: 'The JSON file does not have the required format.' };
-      setUploadError(errTxt);
-      pushTessyStatus(
-        'error',
-        { vi: `Lỗi nạp tệp ${file.name}`, en: `Failed to load ${file.name}` },
-        errTxt
-      );
+      return;
     }
+
+    // Multi-file sequential batch queue (100% CPU per file, zero efficiency loss!)
+    setUploadError(null);
+    setRefusalError(null);
+    cancelSolve();
+    const request = ++loadRequest.current;
+    batchResultsRef.current.clear();
+    const initialItems: BatchQueueItem[] = files.map((f, idx) => ({
+      id: `batch_${Date.now()}_${idx}`,
+      fileName: f.name,
+      status: 'queued',
+    }));
+    setBatchQueue(initialItems);
+    const cons = { ...constraints, pieceRotOverrides: {} };
+
+    for (let i = 0; i < files.length; i++) {
+      if (request !== loadRequest.current) break;
+      const file = files[i];
+      const itemId = initialItems[i].id;
+      setBatchQueue((prev) => prev.map((it) => (it.id === itemId ? { ...it, status: 'running' } : it)));
+      try {
+        const text = await file.text();
+        const raw = JSON.parse(text.replace(/^\uFEFF/, ''));
+        const parsed = parseAndValidateJson(raw);
+        setDataset(parsed.dataset);
+        setDatasetName(file.name);
+        setSolving(true);
+        const { options: nextOptions, source } = await solveCuttingPlan(
+          parsed.dataset,
+          cons,
+          useRemoteApi && backend.connected
+        );
+        if (request !== loadRequest.current) break;
+        setSolveSource(source);
+        batchResultsRef.current.set(itemId, {
+          fileName: file.name,
+          dataset: parsed.dataset,
+          options: nextOptions,
+          constraints: cons,
+        });
+        const best = nextOptions[0];
+        if (best) {
+          setOptions(nextOptions);
+          setSolvedConstraints(cons);
+          setSelectedOptionId(best.id);
+          setSelectedMarkerId(best.markers[0]?.marker_id ?? 1);
+          setBatchQueue((prev) =>
+            prev.map((it) =>
+              it.id === itemId
+                ? {
+                    ...it,
+                    status: 'done',
+                    efficiencyPct: best.metrics.overallEfficiencyPct,
+                    fabricM: best.metrics.totalFabricUsedM,
+                    valid: best.verification.valid,
+                  }
+                : it
+            )
+          );
+        }
+      } catch (err) {
+        const isRefusal = err instanceof SolverRefusalError;
+        const reason = isRefusal
+          ? `${err.status}: ${err.reasons.join('; ')}`
+          : err instanceof Error
+            ? err.message
+            : 'Invalid JSON';
+        setBatchQueue((prev) =>
+          prev.map((it) =>
+            it.id === itemId ? { ...it, status: isRefusal ? 'refused' : 'error', reason } : it
+          )
+        );
+      } finally {
+        setSolving(false);
+      }
+    }
+  };
+
+  const handleSelectBatchResult = (id: string) => {
+    const entry = batchResultsRef.current.get(id);
+    if (!entry) return;
+    setDataset(entry.dataset);
+    setDatasetName(entry.fileName);
+    setOptions(entry.options);
+    setSolvedConstraints(entry.constraints);
+    if (entry.options[0]) {
+      setSelectedOptionId(entry.options[0].id);
+      setSelectedMarkerId(entry.options[0].markers[0]?.marker_id ?? 1);
+    }
+    scrollToCadViewer();
+  };
+
+  const handleDownloadBatchResult = async (id: string) => {
+    const entry = batchResultsRef.current.get(id);
+    const best = entry?.options[0];
+    if (!entry || !best) return;
+    const blob = new Blob([JSON.stringify(best.outputJson, null, 2)], { type: 'application/json' });
+    const cleanName = entry.fileName.replace(/\.json$/i, '');
+    await saveBlobWithConfirmation(blob, `output_${cleanName}.json`, 'JSON File', 'application/json', '.json');
   };
 
   const applyMarker = (next: MarkerSummary) => {
@@ -708,8 +882,21 @@ export const App: React.FC = () => {
     );
     try {
       let next: MarkerSummary | null = null;
-      if (useRemoteApi && backend.connected && lockedPlacements.length > 0) {
-        next = await renestLockedRemote(dataset, mk, lockedPlacements, cadConstraints);
+      if (useRemoteApi && backend.connected) {
+        if (lockedPlacements.length > 0) {
+          next = await renestLockedRemote(dataset, mk, lockedPlacements, cadConstraints);
+        } else {
+          const res = await nestSingleMarkerRemote(
+            dataset,
+            mk.sizeRatio,
+            cadConstraints,
+            mk.marker_id,
+            mk.spreads,
+            20.0,
+            job.signal
+          );
+          next = res.marker;
+        }
       }
       if (!next) {
         next = await packMarkerInWorker(
@@ -734,13 +921,22 @@ export const App: React.FC = () => {
       }
     } catch (err) {
       if (!job.signal.aborted) {
-        console.error(err);
-        setSolveError(true);
-        pushTessyStatus(
-          'error',
-          { vi: `Lỗi xếp lại sơ đồ #${markerId}`, en: `Failed to re-nest marker #${markerId}` },
-          { vi: 'Vui lòng kiểm tra các chi tiết đang khóa và thử lại.', en: 'Please inspect the locked pieces and try again.' }
-        );
+        if (err instanceof SolverRefusalError) {
+          setRefusalError({ status: err.status, reasons: err.reasons });
+          pushTessyStatus(
+            'error',
+            { vi: `Không thể xếp lại (${err.status})`, en: `Cannot re-nest (${err.status})` },
+            { vi: err.reasons.join(' · '), en: err.reasons.join(' · ') }
+          );
+        } else {
+          console.error(err);
+          setSolveError(true);
+          pushTessyStatus(
+            'error',
+            { vi: `Lỗi xếp lại sơ đồ #${markerId}`, en: `Failed to re-nest marker #${markerId}` },
+            { vi: 'Vui lòng kiểm tra các chi tiết đang khóa và thử lại.', en: 'Please inspect the locked pieces and try again.' }
+          );
+        }
       }
     } finally {
       if (packJob.current === job) {
@@ -997,15 +1193,27 @@ export const App: React.FC = () => {
                 datasetName={datasetName}
                 constraints={constraints}
                 solving={solving}
+                deepProgress={deepProgress}
+                backendConnected={useRemoteApi && backend.connected}
                 uploadError={uploadError && say(lang, uploadError)}
+                refusalError={refusalError}
+                solveSource={solveSource}
+                batchQueue={batchQueue}
                 qualifyingList={qualifyingList}
                 qualifyingLoading={qualifyingLoading}
                 onAskUploadError={() => requestHelp('BAD_FILE')}
-                onLoadFile={handleUploadFile}
+                onLoadFiles={handleUploadFiles}
+                onSelectBatchResult={handleSelectBatchResult}
+                onDownloadBatchResult={handleDownloadBatchResult}
+                onClearBatch={() => {
+                  batchResultsRef.current.clear();
+                  setBatchQueue([]);
+                }}
                 onLoadSample={(s) => loadSample(s, true, true)}
                 onLoadQualifyingSet={handleLoadQualifyingSet}
                 onChangeConstraints={setConstraints}
-                onRunSolve={() => dataset && runSolveFor(dataset, constraints, true)}
+                onRunSolve={() => dataset && runSolveFor(dataset, constraints, true, null, true, datasetName, false)}
+                onRunDeepSolve={() => dataset && runSolveFor(dataset, constraints, true, null, true, datasetName, true)}
                 onCancelSolve={cancelSolve}
                 onReplaySimulation={() => {
                   soundEngine.unlock();
@@ -1069,6 +1277,7 @@ export const App: React.FC = () => {
                 lang={lang}
                 dataset={dataset}
                 constraints={constraints}
+                useRemoteApi={useRemoteApi && backend.connected}
                 onInspectRatioMarker={(mk) => {
                   setRatioMarkerPreview(mk);
                   setSelectedMarkerId(mk.marker_id);

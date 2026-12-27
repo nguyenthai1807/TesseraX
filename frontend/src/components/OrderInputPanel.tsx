@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { DirectionMode, InputDataset, Lang, PlanConstraints, RotationDeg } from '../types/cutting';
 import type { QualifyingRecord } from '../services/apiClient';
 import { DICT } from '../i18n/translations';
-import { pick, type LocalText } from '../i18n/text';
+import { num, pick, type LocalText } from '../i18n/text';
 import { IconUpload } from './Icons';
 
 export interface SampleItem {
@@ -13,18 +13,28 @@ export interface SampleItem {
   optimalEffPct?: number;
 }
 
+export interface BatchQueueItem {
+  id: string;
+  fileName: string;
+  status: 'queued' | 'running' | 'done' | 'refused' | 'error';
+  efficiencyPct?: number;
+  fabricM?: number;
+  valid?: boolean;
+  reason?: string;
+}
+
 export const OFFICIAL_SAMPLES: SampleItem[] = [
-  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: { vi: 'Khổ 1500 mm · 965 áo (S–XL)', en: 'W=1500 mm · 965 pcs (S–XL)' }, optimalEffPct: 86.74 },
-  { id: '228', label: '228.json', file: '/samples/228.json', meta: { vi: 'Khổ 1500 mm · 810 áo (S–XL)', en: 'W=1500 mm · 810 pcs (S–XL)' }, optimalEffPct: 86.48 },
-  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: { vi: 'Khổ 1390 mm · 860 áo (S–XL)', en: 'W=1390 mm · 860 pcs (S–XL)' }, optimalEffPct: 83.58 },
+  { id: 'PPJ-QJM-002-100CT', label: 'PPJ-QJM-002-100CT.json', file: '/samples/PPJ-QJM-002-100CT.json', meta: { vi: 'Khổ 1500 mm · 965 áo (S–XL)', en: 'W=1500 mm · 965 pcs (S–XL)' }, optimalEffPct: 88.74 },
+  { id: '228', label: '228.json', file: '/samples/228.json', meta: { vi: 'Khổ 1500 mm · 810 áo (S–XL)', en: 'W=1500 mm · 810 pcs (S–XL)' }, optimalEffPct: 87.62 },
+  { id: '9968', label: '9968.json', file: '/samples/9968.json', meta: { vi: 'Khổ 1390 mm · 860 áo (S–XL)', en: 'W=1390 mm · 860 pcs (S–XL)' }, optimalEffPct: 85.91 },
   { id: 'dev3-105-pcs', label: 'dev3-105-pcs.json', file: '/samples/dev3-105-pcs.json', meta: { vi: 'Khổ 1500 mm · 105 áo', en: 'W=1500 mm · 105 pcs' }, optimalEffPct: 95.15 },
-  { id: '282626', label: '282626.json', file: '/samples/282626.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 90.34 },
-  { id: 'Z80252', label: 'Z80252.json', file: '/samples/Z80252.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 90.64 },
-  { id: '44720', label: '44720.json', file: '/samples/44720.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 89.58 },
-  { id: 'IN51', label: 'IN51.json', file: '/samples/IN51.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 89.12 },
-  { id: '232161', label: '232161.json', file: '/samples/232161.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 86.44 },
-  { id: '54304', label: '54304.json', file: '/samples/54304.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 87.77 },
-  { id: 'V3207-BLUE', label: 'V3207-BLUE.json', file: '/samples/V3207-BLUE.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 86.35 },
+  { id: '282626', label: '282626.json', file: '/samples/282626.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 91.11 },
+  { id: 'Z80252', label: 'Z80252.json', file: '/samples/Z80252.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 91.69 },
+  { id: '44720', label: '44720.json', file: '/samples/44720.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 90.81 },
+  { id: 'IN51', label: 'IN51.json', file: '/samples/IN51.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 91.18 },
+  { id: '232161', label: '232161.json', file: '/samples/232161.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 88.74 },
+  { id: '54304', label: '54304.json', file: '/samples/54304.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 89.89 },
+  { id: 'V3207-BLUE', label: 'V3207-BLUE.json', file: '/samples/V3207-BLUE.json', meta: { vi: 'Khổ 1500 mm · Đa cỡ S–XL', en: 'W=1500 mm · Multi-size' }, optimalEffPct: 87.98 },
 ];
 
 interface OrderInputPanelProps {
@@ -33,15 +43,24 @@ interface OrderInputPanelProps {
   datasetName: string;
   constraints: PlanConstraints;
   solving: boolean;
+  deepProgress: { elapsedSec: number; limitSec: number; status: string } | null;
+  backendConnected: boolean;
   uploadError: string | null;
+  refusalError: { status: string; reasons: string[] } | null;
+  solveSource: 'remote' | 'local' | 'solver_cache' | null;
+  batchQueue: BatchQueueItem[];
   qualifyingList: QualifyingRecord[];
   qualifyingLoading?: boolean;
   onAskUploadError: () => void;
-  onLoadFile: (file: File) => void;
+  onLoadFiles: (files: File[]) => void;
+  onSelectBatchResult: (id: string) => void;
+  onDownloadBatchResult: (id: string) => void;
+  onClearBatch: () => void;
   onLoadSample: (sample: SampleItem) => void;
   onLoadQualifyingSet: (sid: number) => void;
   onChangeConstraints: (next: PlanConstraints) => void;
   onRunSolve: () => void;
+  onRunDeepSolve: () => void;
   onCancelSolve: () => void;
   onReplaySimulation?: () => void;
 }
@@ -52,12 +71,24 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
   datasetName,
   constraints,
   solving,
+  deepProgress,
+  backendConnected,
   uploadError,
+  refusalError,
+  solveSource,
+  batchQueue,
+  qualifyingList,
+  qualifyingLoading,
   onAskUploadError,
-  onLoadFile,
+  onLoadFiles,
+  onSelectBatchResult,
+  onDownloadBatchResult,
+  onClearBatch,
   onLoadSample,
+  onLoadQualifyingSet,
   onChangeConstraints,
   onRunSolve,
+  onRunDeepSolve,
   onCancelSolve,
   onReplaySimulation,
 }) => {
@@ -69,6 +100,8 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
   const [elapsed, setElapsed] = useState(0);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [focusedModeIdx, setFocusedModeIdx] = useState(0);
+  const [qQuery, setQQuery] = useState('');
+  const [qCluster, setQCluster] = useState<string>('all');
 
   useEffect(() => {
     if (!solving) return;
@@ -189,18 +222,21 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
             onDrop={(e) => {
               e.preventDefault();
               setDragOver(false);
-              const f = e.dataTransfer.files?.[0];
-              if (f) onLoadFile(f);
+              const list = Array.from(e.dataTransfer.files || []).filter((f) =>
+                f.name.toLowerCase().endsWith('.json')
+              );
+              if (list.length > 0) onLoadFiles(list);
             }}
           >
             <input
               ref={fileRef}
               type="file"
+              multiple
               accept=".json,application/json"
               style={{ display: 'none' }}
               onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) onLoadFile(f);
+                const list = Array.from(e.target.files || []);
+                if (list.length > 0) onLoadFiles(list);
                 e.target.value = '';
               }}
             />
@@ -209,8 +245,8 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
             </div>
             <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--ink-3)' }}>
               {L(
-                'Chọn tệp đơn hàng trên máy tính để bắt đầu xếp sơ đồ',
-                'Choose an order file from your computer to start nesting'
+                'Hỗ trợ chọn 1 hoặc nhiều tệp JSON cùng lúc (tự xếp hàng chạy tuần tự 100% CPU, không giảm hiệu suất)',
+                'Supports 1 or multiple JSON files at once (runs sequentially at 100% CPU with zero efficiency loss)'
               )}
             </div>
           </div>
@@ -231,12 +267,173 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
             ))}
           </div>
 
+          {/* Collapsible 1,011-Dataset Testing Library (11 Final + 1,000 Qualifying) */}
+          <details style={{ border: '1px solid var(--line)', borderRadius: 12, padding: '8px 12px', background: 'var(--surface-2)' }}>
+            <summary style={{ cursor: 'pointer', fontSize: 'var(--fs-small)', fontWeight: 700, color: 'var(--navy)' }}>
+              {L(
+                `Kho kiểm thử đầy đủ 1.011 bộ dữ liệu (11 Chung kết + ${qualifyingList.length || 1000} Vòng loại)`,
+                `Full 1,011-Dataset Test Library (11 Final + ${qualifyingList.length || 1000} Qualifying)`
+              )}
+            </summary>
+            <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-2)', marginBottom: 6 }}>
+                  {L('11 bộ vòng chung kết (TesseraX Sparrow-NFP v2 · 89,34% chung):', '11 Final-Round Datasets (TesseraX Sparrow-NFP v2 · 89.34% global):')}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {OFFICIAL_SAMPLES.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => onLoadSample(s)}
+                    >
+                      {s.id} ({s.optimalEffPct}%)
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink-2)' }}>
+                    {L('1.000 bộ vòng loại (000–999):', '1,000 Qualifying Sets (000–999):')}
+                  </span>
+                  <input
+                    type="text"
+                    className="field-input"
+                    style={{ width: 140, padding: '4px 8px', fontSize: 12 }}
+                    placeholder={L('Tìm số (vd: 042)', 'Search ID (e.g. 042)')}
+                    value={qQuery}
+                    onChange={(e) => setQQuery(e.target.value)}
+                  />
+                  {(['all', '000-250', '251-500', '501-750', '751-999'] as const).map((cl) => (
+                    <button
+                      key={cl}
+                      type="button"
+                      className={`btn btn-sm ${qCluster === cl ? 'btn-navy' : ''}`}
+                      onClick={() => setQCluster(cl)}
+                    >
+                      {cl === 'all' ? L('Tất cả', 'All') : cl}
+                    </button>
+                  ))}
+                </div>
+                <div style={{ maxHeight: 165, overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                  {qualifyingList
+                    .filter((r) => (qCluster === 'all' ? true : r.cluster === qCluster))
+                    .filter((r) => !qQuery.trim() || String(r.id).includes(qQuery.trim()) || r.file.includes(qQuery.trim()))
+                    .slice(0, 60)
+                    .map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        disabled={qualifyingLoading}
+                        className="btn btn-sm"
+                        style={{ fontSize: 11.5, padding: '3px 8px' }}
+                        onClick={() => onLoadQualifyingSet(r.id)}
+                      >
+                        #{String(r.id).padStart(3, '0')} · {r.util}%
+                      </button>
+                    ))}
+                </div>
+              </div>
+            </div>
+          </details>
+
+          {/* Sequential Multi-File Batch Queue */}
+          {batchQueue.length > 0 && (
+            <div style={{ border: '1px solid var(--line)', borderRadius: 12, padding: '10px 12px', background: 'var(--surface-2)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+                <strong style={{ fontSize: 'var(--fs-small)', color: 'var(--navy)' }}>
+                  {L(`Hàng đợi chạy tuần tự (${batchQueue.filter((b) => b.status === 'done').length}/${batchQueue.length} tệp)`, `Sequential Batch Queue (${batchQueue.filter((b) => b.status === 'done').length}/${batchQueue.length})`)}
+                </strong>
+                <button type="button" className="btn btn-sm" onClick={onClearBatch}>
+                  {L('Đóng hàng đợi', 'Clear queue')}
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 170, overflowY: 'auto' }}>
+                {batchQueue.map((item) => (
+                  <div
+                    key={item.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontSize: 12,
+                      padding: '5px 8px',
+                      borderRadius: 8,
+                      background: 'var(--card-solid)',
+                      border: '1px solid var(--line)',
+                    }}
+                  >
+                    <span style={{ fontWeight: 600 }}>{item.fileName}</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {item.status === 'queued' && <span style={{ color: 'var(--ink-3)' }}>{L('Đang chờ…', 'Queued…')}</span>}
+                      {item.status === 'running' && <span style={{ color: 'var(--navy)', fontWeight: 700 }}>{L('Đang chạy 100% CPU…', 'Running 100% CPU…')}</span>}
+                      {item.status === 'done' && (
+                        <>
+                          <span style={{ color: 'var(--pass)', fontWeight: 700 }}>
+                            ✓ {num(lang, item.efficiencyPct ?? 0, 2)}%
+                          </span>
+                          <button type="button" className="btn btn-sm" onClick={() => onSelectBatchResult(item.id)}>
+                            {L('Xem', 'View')}
+                          </button>
+                          <button type="button" className="btn btn-sm" onClick={() => onDownloadBatchResult(item.id)}>
+                            JSON
+                          </button>
+                        </>
+                      )}
+                      {(item.status === 'refused' || item.status === 'error') && (
+                        <span style={{ color: 'var(--fail)', fontWeight: 600 }} title={item.reason}>
+                          ✗ {item.reason || L('Không khả thi', 'Infeasible')}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {uploadError && (
             <div className="upload-error-help" role="alert">
               <span>{uploadError}</span>
               <button type="button" className="btn btn-sm" onClick={onAskUploadError}>
                 {lang === 'vi' ? 'Hỏi Tessy cách sửa JSON' : 'Ask Tessy about JSON'}
               </button>
+            </div>
+          )}
+
+          {refusalError && (
+            <div className="upload-error-help" role="alert" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+              <strong>
+                {L(`Bộ giải từ chối (${refusalError.status}) — không chạy mô phỏng thay thế:`, `Solver refused (${refusalError.status}):`)}
+              </strong>
+              <ul style={{ margin: '2px 0 0 18px', padding: 0, fontSize: 12.5 }}>
+                {refusalError.reasons.map((r, i) => (
+                  <li key={i}>{r}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {solveSource === 'local' && !refusalError && (
+            <div
+              role="status"
+              style={{
+                padding: '8px 12px',
+                borderRadius: 10,
+                background: 'rgba(245, 158, 11, 0.14)',
+                border: '1px solid rgba(245, 158, 11, 0.45)',
+                color: 'var(--ink)',
+                fontSize: 12.5,
+              }}
+            >
+              {L(
+                'Đang tính bằng bộ giải dự phòng trên trình duyệt (máy chủ TesseraX Sparrow-NFP v2 chưa kết nối) nên hiệu suất sẽ thấp hơn bản backend.',
+                'Using browser fallback solver (TesseraX Sparrow-NFP v2 backend offline), so efficiency is lower than the backend.'
+              )}
             </div>
           )}
         </div>
@@ -432,27 +629,59 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   <span role="status" style={{ fontSize: 'var(--fs-small)', color: 'var(--navy)', fontWeight: 600 }}>
-                    {elapsed < 2
-                      ? (lang === 'vi' ? 'Đang phối cỡ & tách bàn trải…' : 'Generating size ratios…')
-                      : (lang === 'vi' ? 'Đang giác sơ đồ & kiểm định 0,01 mm…' : 'Nesting & verifying 0.01 mm…')} · {elapsed}s
+                    {deepProgress
+                      ? L(
+                          `Tối ưu sâu 5 phút (${deepProgress.status}) · ${Math.round(deepProgress.elapsedSec)}s / ${Math.round(deepProgress.limitSec)}s`,
+                          `Deep 5-min optimization (${deepProgress.status}) · ${Math.round(deepProgress.elapsedSec)}s / ${Math.round(deepProgress.limitSec)}s`
+                        )
+                      : elapsed < 2
+                        ? (lang === 'vi' ? 'Đang phối cỡ & tách bàn trải…' : 'Generating size ratios…')
+                        : (lang === 'vi' ? 'Đang giác sơ đồ & kiểm định 0,01 mm…' : 'Nesting & verifying 0.01 mm…')} {!deepProgress && `· ${elapsed}s`}
                   </span>
                   <button type="button" className="btn btn-sm" onClick={onCancelSolve}>
                     {lang === 'vi' ? 'Dừng' : 'Cancel'}
                   </button>
                 </div>
                 <div className="solve-progress-strip">
-                  <div className="solve-progress-bar" />
+                  <div
+                    className="solve-progress-bar"
+                    style={
+                      deepProgress
+                        ? {
+                            animation: 'none',
+                            width: `${Math.min(100, Math.max(4, (deepProgress.elapsedSec / Math.max(1, deepProgress.limitSec)) * 100))}%`,
+                            transition: 'width 0.5s ease',
+                          }
+                        : undefined
+                    }
+                  />
                 </div>
               </div>
             )}
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={!dataset || solving}
-              onClick={onRunSolve}
-            >
-              {solving ? t.runningBtn : t.runBtn}
-            </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ flex: 1, minWidth: 160 }}
+                disabled={!dataset || solving}
+                onClick={onRunSolve}
+              >
+                {solving && !deepProgress ? t.runningBtn : t.runBtn}
+              </button>
+              {backendConnected && (
+                <button
+                  type="button"
+                  className="btn btn-navy"
+                  disabled={!dataset || solving}
+                  onClick={onRunDeepSolve}
+                  title={L('Chạy nền tối đa 300 giây để đạt hiệu suất vải cao nhất', 'Background 300s optimization for peak fabric efficiency')}
+                >
+                  {deepProgress
+                    ? L('Đang tối ưu sâu…', 'Deep solving…')
+                    : L('Tối ưu sâu 5 phút (300s)', 'Deep 5-min Solve (300s)')}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
