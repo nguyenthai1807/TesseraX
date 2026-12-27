@@ -47,6 +47,7 @@ import {
   type QualifyingRecord,
 } from './services/apiClient';
 import { packMarkerInWorker } from './services/engineWorker';
+import { scanJsonSecurity, type SecurityScanReport } from './services/securityScanner';
 import { soundEngine } from './services/soundEngine';
 import {
   buildMarkerSummary,
@@ -106,6 +107,7 @@ export const App: React.FC = () => {
   const [deepProgress, setDeepProgress] = useState<{ elapsedSec: number; limitSec: number; status: string } | null>(null);
   const [solveError, setSolveError] = useState(false);
   const [refusalError, setRefusalError] = useState<{ status: string; reasons: string[] } | null>(null);
+  const [securityAlert, setSecurityAlert] = useState<SecurityScanReport | null>(null);
   const [solveSource, setSolveSource] = useState<'remote' | 'local' | 'solver_cache' | null>(null);
   const [batchQueue, setBatchQueue] = useState<BatchQueueItem[]>([]);
   const batchResultsRef = useRef<Map<string, { fileName: string; dataset: InputDataset; options: CuttingPlanOption[]; constraints: PlanConstraints }>>(new Map());
@@ -706,8 +708,32 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleTestMaliciousDemo = async () => {
+    setUploadError(null);
+    setRefusalError(null);
+    try {
+      const res = await fetch('/samples/DEMO_MALICIOUS_TEST.json');
+      const rawText = await res.text();
+      const report = scanJsonSecurity(rawText, 'DEMO_MALICIOUS_TEST.json');
+      setSecurityAlert(report);
+      if (!report.safe) {
+        pushTessyStatus(
+          'error',
+          { vi: '🛡 Đã chặn tệp JSON chứa mã độc!', en: '🛡 Malicious JSON file blocked!' },
+          {
+            vi: `Phát hiện ${report.threats.length} mối đe dọa (${report.threats.map((t) => t.code).join(', ')}) trong DEMO_MALICIOUS_TEST.json. Tệp đã bị cách ly an toàn.`,
+            en: `Detected ${report.threats.length} threats (${report.threats.map((t) => t.code).join(', ')}) in DEMO_MALICIOUS_TEST.json. File safely quarantined.`,
+          }
+        );
+      }
+    } catch {
+      // ignore
+    }
+  };
+
   const handleUploadFiles = async (files: File[]) => {
     if (files.length === 0) return;
+    setSecurityAlert(null);
     if (files.length === 1) {
       const file = files[0];
       setUploadError(null);
@@ -716,6 +742,19 @@ export const App: React.FC = () => {
       try {
         const text = await file.text();
         if (request !== loadRequest.current) return;
+        const secReport = scanJsonSecurity(text, file.name);
+        if (!secReport.safe) {
+          setSecurityAlert(secReport);
+          pushTessyStatus(
+            'error',
+            { vi: `🛡 Chặn mã độc trong ${file.name}`, en: `🛡 Blocked malicious payload in ${file.name}` },
+            {
+              vi: `Phát hiện ${secReport.threats.length} mối đe dọa (${secReport.threats.map((t) => t.code).join(', ')}). Đã cách ly trước khi xử lý.`,
+              en: `Detected ${secReport.threats.length} threat(s) (${secReport.threats.map((t) => t.code).join(', ')}). Quarantined before execution.`,
+            }
+          );
+          return;
+        }
         let raw: unknown;
         try {
           raw = JSON.parse(text.replace(/^\uFEFF/, ''));
@@ -756,6 +795,18 @@ export const App: React.FC = () => {
       setBatchQueue((prev) => prev.map((it) => (it.id === itemId ? { ...it, status: 'running' } : it)));
       try {
         const text = await file.text();
+        const secReport = scanJsonSecurity(text, file.name);
+        if (!secReport.safe) {
+          setSecurityAlert(secReport);
+          setBatchQueue((prev) =>
+            prev.map((it) =>
+              it.id === itemId
+                ? { ...it, status: 'refused', reason: `🛡 SECURITY_BLOCKED (${secReport.threats.length})` }
+                : it
+            )
+          );
+          continue;
+        }
         const raw = JSON.parse(text.replace(/^\uFEFF/, ''));
         const parsed = parseAndValidateJson(raw);
         setDataset(parsed.dataset);
@@ -1197,11 +1248,14 @@ export const App: React.FC = () => {
                 backendConnected={useRemoteApi && backend.connected}
                 uploadError={uploadError && say(lang, uploadError)}
                 refusalError={refusalError}
+                securityAlert={securityAlert}
                 solveSource={solveSource}
                 batchQueue={batchQueue}
                 qualifyingList={qualifyingList}
                 qualifyingLoading={qualifyingLoading}
                 onAskUploadError={() => requestHelp('BAD_FILE')}
+                onDismissSecurityAlert={() => setSecurityAlert(null)}
+                onTestMaliciousDemo={handleTestMaliciousDemo}
                 onLoadFiles={handleUploadFiles}
                 onSelectBatchResult={handleSelectBatchResult}
                 onDownloadBatchResult={handleDownloadBatchResult}

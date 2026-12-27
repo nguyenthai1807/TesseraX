@@ -3,6 +3,7 @@ import importlib.util
 import json
 import logging
 import os
+import re
 import sys
 import threading
 import time
@@ -414,7 +415,64 @@ def _cps_ready() -> bool:
     return _CPS_API is not None and CPS_NEST_BIN.is_file()
 
 
+_SECURITY_PATTERNS = [
+    ("XSS_SCRIPT_TAG", re.compile(r"<\s*script\b|<\s*/\s*script\s*>|<\s*iframe\b|<\s*object\b", re.I)),
+    ("XSS_EVENT_HANDLER", re.compile(r"\b(onerror|onload|javascript\s*:|vbscript\s*:|document\.cookie)\b", re.I)),
+    ("CMD_INJECTION", re.compile(r"(\$\([^)]+\)|`[^`]+`|\b(os\.system|subprocess|__import__|powershell|cmd\.exe)\b|;\s*(rm|del|curl|wget|bash|sh)\b)", re.I)),
+    ("PATH_TRAVERSAL", re.compile(r"(\.\.[\\/]|file:///|169\.254\.169\.254|/etc/passwd)", re.I)),
+]
+_DANGEROUS_KEYS = {"__proto__", "constructor", "prototype"}
+
+
+def _scan_payload_security(obj: Any, path: str = "$", depth: int = 0) -> List[str]:
+    findings: List[str] = []
+    if depth > 18:
+        return [f"DOS_NESTING_DEPTH at {path}"]
+    if isinstance(obj, str):
+        for code, pat in _SECURITY_PATTERNS:
+            if pat.search(obj):
+                findings.append(f"{code} at {path}")
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            ks = str(k)
+            if ks in _DANGEROUS_KEYS:
+                findings.append(f"PROTOTYPE_POLLUTION ({ks}) at {path}")
+            findings.extend(_scan_payload_security(ks, f"{path}[key]", depth + 1))
+            findings.extend(_scan_payload_security(v, f"{path}.{ks}", depth + 1))
+            if len(findings) >= 8:
+                break
+    elif isinstance(obj, list):
+        for i, item in enumerate(obj):
+            if isinstance(item, (int, float)):
+                if abs(item) > 1_000_000:
+                    findings.append(f"COORD_OVERFLOW at {path}[{i}]")
+                    break
+            else:
+                findings.extend(_scan_payload_security(item, f"{path}[{i}]", depth + 1))
+                if len(findings) >= 8:
+                    break
+    return findings
+
+
+def _security_refusal(findings: List[str]) -> Dict[str, Any]:
+    return {
+        "status": "SECURITY_BLOCKED",
+        "engine": CPS_ENGINE,
+        "reasons": [f"Security Firewall blocked malicious JSON payload: {f}" for f in findings[:6]],
+        "alerts": [],
+        "total_elapsed_sec": 0.0,
+        "best_plan_index": None,
+        "plans": [],
+        "placements": [],
+        "validation": {"valid": False, "errors": findings[:6]},
+    }
+
+
 def _run_plan(req: PlanRequest) -> Dict[str, Any]:
+    sec_findings = _scan_payload_security(req.dataset)
+    if sec_findings:
+        log.warning("SECURITY_BLOCKED /api/plan: %s", sec_findings)
+        return _security_refusal(sec_findings)
     if _cps_ready():
         try:
             mode = _map_mode_to_cps(req.rotation_mode)
@@ -508,6 +566,10 @@ def api_plan_job_status(job_id: str):
 
 @app.post("/api/nest-marker")
 def api_nest_marker(req: NestMarkerRequest):
+    sec_findings = _scan_payload_security(req.dataset)
+    if sec_findings:
+        log.warning("SECURITY_BLOCKED /api/nest-marker: %s", sec_findings)
+        return _security_refusal(sec_findings)
     if _cps_ready():
         try:
             mode = _map_mode_to_cps(req.rotation_mode)

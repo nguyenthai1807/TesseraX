@@ -1,0 +1,26 @@
+{
+  "W": 1500,
+  "order": {
+    "S": 10,
+    "M": 20
+  },
+  "__proto__": {
+    "isAdmin": true
+  },
+  "pieces": [
+    {
+      "id": "<script>alert('XSS_DEMO_TEST')</script>",
+      "size": "S",
+      "quantity": 1,
+      "vertices": [[0, 0], [320, 0], [320, 460], [0, 460]]
+    },
+    {
+      "id": "FRONT_PANEL; rm -rf /tmp/demo_test",
+      "size": "M",
+      "quantity": 1,
+      "note": "javascript:document.cookie",
+      "source_path": "../../etc/passwd",
+      "vertices": [[0, 0], [340, 0], [340, 480], [0, 480]]
+    }
+  ]
+}

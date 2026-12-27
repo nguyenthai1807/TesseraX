@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { DirectionMode, InputDataset, Lang, PlanConstraints, RotationDeg } from '../types/cutting';
 import type { QualifyingRecord } from '../services/apiClient';
+import type { SecurityScanReport } from '../services/securityScanner';
 import { DICT } from '../i18n/translations';
-import { num, pick, type LocalText } from '../i18n/text';
+import { num, pick, say, type LocalText } from '../i18n/text';
 import { IconUpload } from './Icons';
 
 export interface SampleItem {
@@ -47,11 +48,14 @@ interface OrderInputPanelProps {
   backendConnected: boolean;
   uploadError: string | null;
   refusalError: { status: string; reasons: string[] } | null;
+  securityAlert: SecurityScanReport | null;
   solveSource: 'remote' | 'local' | 'solver_cache' | null;
   batchQueue: BatchQueueItem[];
   qualifyingList: QualifyingRecord[];
   qualifyingLoading?: boolean;
   onAskUploadError: () => void;
+  onDismissSecurityAlert: () => void;
+  onTestMaliciousDemo: () => void;
   onLoadFiles: (files: File[]) => void;
   onSelectBatchResult: (id: string) => void;
   onDownloadBatchResult: (id: string) => void;
@@ -75,11 +79,14 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
   backendConnected,
   uploadError,
   refusalError,
+  securityAlert,
   solveSource,
   batchQueue,
   qualifyingList,
   qualifyingLoading,
   onAskUploadError,
+  onDismissSecurityAlert,
+  onTestMaliciousDemo,
   onLoadFiles,
   onSelectBatchResult,
   onDownloadBatchResult,
@@ -265,6 +272,15 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
                 {s.id}
               </button>
             ))}
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ borderColor: 'rgba(220, 38, 38, 0.45)', color: 'var(--fail)' }}
+              onClick={onTestMaliciousDemo}
+              title={L('Chạy thử file JSON chứa mã độc giả lập để kiểm tra lá chắn bảo mật', 'Test security firewall with simulated malicious JSON file')}
+            >
+              {L('🛡 Thử tệp mã độc mẫu', '🛡 Test Malicious JSON')}
+            </button>
           </div>
 
           {/* Collapsible 1,011-Dataset Testing Library (11 Final + 1,000 Qualifying) */}
@@ -393,6 +409,49 @@ export const OrderInputPanel: React.FC<OrderInputPanelProps> = ({
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {securityAlert && !securityAlert.safe && (
+            <div
+              role="alert"
+              style={{
+                padding: '12px 14px',
+                borderRadius: 12,
+                background: 'rgba(185, 28, 28, 0.12)',
+                border: '1.5px solid #dc2626',
+                color: 'var(--ink)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <strong style={{ color: '#dc2626', fontSize: 'var(--fs-ui)' }}>
+                  {L(
+                    `🛡 ĐÃ CHẶN TỆP MÃ ĐỘC · ${securityAlert.fileName} (${securityAlert.threats.length} mối đe dọa)`,
+                    `🛡 MALICIOUS JSON BLOCKED · ${securityAlert.fileName} (${securityAlert.threats.length} threats)`
+                  )}
+                </strong>
+                <button type="button" className="btn btn-sm" onClick={onDismissSecurityAlert}>
+                  {L('Đóng', 'Dismiss')}
+                </button>
+              </div>
+              <div style={{ fontSize: 12, color: 'var(--ink-2)' }}>
+                {L(
+                  `Quét xong trong ${num(lang, securityAlert.scanMs, 1)} ms · Đã cách ly tuyệt đối, không nạp vào CAD và không gửi xuống lõi C++.`,
+                  `Scanned in ${num(lang, securityAlert.scanMs, 1)} ms · Quarantined before CAD rendering and C++ solver execution.`
+                )}
+              </div>
+              <ul style={{ margin: '0 0 0 18px', padding: 0, fontSize: 12.5, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {securityAlert.threats.map((th, i) => (
+                  <li key={`${th.code}-${i}`}>
+                    <strong style={{ color: '#dc2626' }}>[{th.severity} · {th.code}]</strong>{' '}
+                    {say(lang, th.title)}{' '}
+                    <code style={{ fontSize: 11.5, opacity: 0.85 }}>({th.path}: {th.evidence})</code>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 
