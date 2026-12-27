@@ -85,9 +85,9 @@ flowchart LR
 <div align="center">
   <table>
     <tr>
-      <td align="center"><img src="./frontend/public/cutting-room.jpg" width="260" alt="3D Multi-Ply Cutting Room" /><br /><sub><b>3D Multi-Ply Cutting Simulation</b></sub></td>
-      <td align="center"><img src="./frontend/public/cad-nesting.jpg" width="260" alt="Exact-NFP CAD Nesting" /><br /><sub><b>Exact-NFP 0°/180° Marker Making</b></sub></td>
-      <td align="center"><img src="./frontend/public/bento-ecosystem.jpg" width="260" alt="Web and Desktop Ecosystem" /><br /><sub><b>Web &amp; Rust/Tauri v2 Desktop Ecosystem</b></sub></td>
+      <td align="center"><img src="./frontend/public/illustrations/cutting-room.jpg" width="260" alt="3D Multi-Ply Cutting Room" /><br /><sub><b>3D Multi-Ply Cutting Simulation</b></sub></td>
+      <td align="center"><img src="./frontend/public/illustrations/cad-nesting.jpg" width="260" alt="Exact-NFP CAD Nesting" /><br /><sub><b>Exact-NFP 0°/180° Marker Making</b></sub></td>
+      <td align="center"><img src="./frontend/public/illustrations/bento-ecosystem.jpg" width="260" alt="Web and Desktop Ecosystem" /><br /><sub><b>Web &amp; Rust/Tauri v2 Desktop Ecosystem</b></sub></td>
     </tr>
   </table>
 </div>
