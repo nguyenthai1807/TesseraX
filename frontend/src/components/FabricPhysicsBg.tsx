@@ -40,12 +40,12 @@ export const FabricPhysicsBg: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let vw = window.innerWidth;
+    let vw = document.documentElement.clientWidth;
     let vh = window.innerHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     const resize = () => {
-      vw = window.innerWidth;
+      vw = document.documentElement.clientWidth;
       vh = window.innerHeight;
       canvas.width = Math.floor(vw * dpr);
       canvas.height = Math.floor(vh * dpr);

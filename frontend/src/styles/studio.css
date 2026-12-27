@@ -1314,6 +1314,8 @@ progress + progress::-webkit-progress-value {
   border-color: transparent;
   box-shadow: 0 10px 24px rgba(7, 29, 60, 0.18);
 }
+.demo-intro-card { animation: storyReveal 620ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+.demo-speaker-box, .demo-telemetry-box { animation: storyReveal 480ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 
 .demo-tab-num {
   font-family: var(--mono);
@@ -3538,6 +3540,7 @@ progress + progress::-webkit-progress-value {
   gap: 44px;
   align-items: start;
 }
+.innate-steps-col, .innate-sticky-col { min-width: 0; }
 
 .innate-steps-col {
   display: flex;
@@ -3700,7 +3703,7 @@ progress + progress::-webkit-progress-value {
 
 @media (max-width: 960px) {
   .innate-scroll-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
   }
   .innate-sticky-col {
@@ -4146,12 +4149,12 @@ progress + progress::-webkit-progress-value {
 }
 
 .algo-piece-group {
-  transition: transform 740ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 850ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .algo-cut-line,
 .algo-saved-zone {
-  transition: all 740ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 850ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .algo-piece-label {
@@ -4185,6 +4188,8 @@ progress + progress::-webkit-progress-value {
   flex-direction: column;
   gap: 12px;
 }
+.algo-story-copy { display: grid; gap: 10px; min-height: 130px; animation: storyReveal 560ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes storyReveal { from { opacity: 0; transform: translate3d(0, 12px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
 
 .algo-step-kicker {
   font-family: var(--mono, ui-monospace, Consolas, monospace);
@@ -4271,9 +4276,11 @@ progress + progress::-webkit-progress-value {
 }
 
 .algo-fill {
+  width: 100%;
   height: 100%;
   border-radius: 999px;
-  transition: width 680ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: left center;
+  transition: transform 850ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .algo-fill.muted {
@@ -4293,25 +4300,57 @@ progress + progress::-webkit-progress-value {
 /* Flicker-free stacked terminal crossfade (Image 2 fix) */
 .innate-terminal-stack {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex: 1;
   align-items: center;
   min-height: 230px;
+  min-width: 0;
 }
 
 .innate-terminal-pane {
   grid-area: 1 / 1;
+  min-width: 0;
   opacity: 0;
-  transform: translateY(8px);
+  transform: translate3d(0, 12px, 0);
   pointer-events: none;
   transition:
-    opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 480ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .innate-terminal-pane.is-active {
   opacity: 1;
-  transform: translateY(0);
+  transform: translate3d(0, 0, 0);
   pointer-events: auto;
+}
+
+/* Viewport-driven entrance: transform and opacity stay on the compositor. */
+.scroll-enter {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+  transition: opacity 720ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 820ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+main.main-content > .scroll-enter { animation: none; }
+.scroll-enter.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+.scroll-enter:not(.is-visible) { pointer-events: none; }
+.innate-step-card.scroll-enter { transition-property: opacity, transform, border-color, box-shadow; }
+.trust-card.scroll-enter:nth-child(even), .cd-choice.scroll-enter:nth-child(even) { transition-delay: 70ms; }
+@media (prefers-reduced-motion: reduce) {
+  .scroll-enter, .scroll-enter.is-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+    pointer-events: auto;
+  }
+  .algo-story-copy, .demo-intro-card, .demo-speaker-box, .demo-telemetry-box { animation: none; }
+  .algo-piece-group, .algo-cut-line, .algo-saved-zone, .algo-fill, .innate-terminal-pane { transition: none; }
+}
+@media print {
+  .scroll-enter { opacity: 1 !important; transform: none !important; }
 }
 
 /* Muted "Đang phát triển" cards for macOS & Linux (Image 3 fix) */
