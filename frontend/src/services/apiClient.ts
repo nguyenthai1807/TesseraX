@@ -92,8 +92,15 @@ export interface QualifyingRecord {
   version: string;
 }
 
+// An empty VITE_API_BASE means "same address as the page" (hosted build, see frontend/.env.vercel)
 const DEFAULT_API_BASE =
-  (import.meta.env.VITE_API_BASE as string | undefined) || 'http://127.0.0.1:8000';
+  (import.meta.env.VITE_API_BASE as string | undefined) ?? 'http://127.0.0.1:8000';
+
+const envSeconds = (name: string, fallback: number): number =>
+  Number(import.meta.env[name] as string | undefined) || fallback;
+const SOLVE_SECONDS = envSeconds('VITE_SOLVE_SECONDS', 30);
+const MARKER_SECONDS = envSeconds('VITE_MARKER_SECONDS', 0);
+const DEEP_REQUEST_SECONDS = envSeconds('VITE_DEEP_REQUEST_SECONDS', 0);
 
 export function getApiBase(): string {
   return DEFAULT_API_BASE;
@@ -108,7 +115,7 @@ export function directionToBeMode(mode: DirectionMode): string {
 export async function checkBackendHealth(baseUrl = DEFAULT_API_BASE): Promise<BackendHealth> {
   try {
     const res = await fetch(`${baseUrl}/health`, {
-      signal: AbortSignal.timeout(1800),
+      signal: AbortSignal.timeout(envSeconds('VITE_HEALTH_TIMEOUT_MS', 1800)),
     });
     if (res.ok) {
       const data = await res.json().catch(() => ({}));
@@ -470,7 +477,7 @@ export async function solveCuttingPlan(
   signal?: AbortSignal,
   baseUrl = DEFAULT_API_BASE,
   precomputedPlan?: { output: OutputJson; label: string } | null,
-  timeLimitSec = 30.0
+  timeLimitSec = SOLVE_SECONDS
 ): Promise<{ options: CuttingPlanOption[]; source: 'remote' | 'local' | 'solver_cache' }> {
   const t0 = performance.now();
 
@@ -543,6 +550,22 @@ export async function solveCuttingPlanDeepJob(
   baseUrl = DEFAULT_API_BASE
 ): Promise<{ options: CuttingPlanOption[]; source: 'remote' }> {
   const t0 = performance.now();
+  if (DEEP_REQUEST_SECONDS) {
+    // Hosted without background jobs: one long request, with the progress counted here
+    const limit = Math.min(limitSec, DEEP_REQUEST_SECONDS);
+    onProgress?.(0, limit, 'running');
+    const timer = window.setInterval(
+      () => onProgress?.(Math.min(limit, (performance.now() - t0) / 1000), limit, 'running'),
+      1000
+    );
+    try {
+      const { options, source } = await solveCuttingPlan(dataset, constraints, true, signal, baseUrl, null, limit);
+      if (source !== 'remote') throw new SolverRefusalError('FAILED', ['The solver server could not be reached.']);
+      return { options, source };
+    } finally {
+      window.clearInterval(timer);
+    }
+  }
   const startRes = await fetch(`${baseUrl}/api/plan/jobs`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -616,7 +639,7 @@ export async function nestSingleMarkerRemote(
   constraints: PlanConstraints,
   markerId = 99,
   spreads: number[] = [1],
-  timeLimitSec = 20.0,
+  timeLimitSec = MARKER_SECONDS || 20.0,
   signal?: AbortSignal,
   baseUrl = DEFAULT_API_BASE
 ): Promise<{ marker: MarkerSummary; ratioUsed: Record<string, number> }> {
@@ -699,9 +722,9 @@ export async function renestLockedRemote(
           vertices: p.vertices,
         })),
         piece_rotations: buildPieceRotationsPayload(constraints.pieceRotOverrides),
-        time_limit_sec: 15.0,
+        time_limit_sec: MARKER_SECONDS || 15.0,
       }),
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(((MARKER_SECONDS || 15) + 15) * 1000),
     });
   } catch {
     return null;

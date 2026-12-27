@@ -1,0 +1,19 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "cd frontend && npm install --no-audit --no-fund",
+  "buildCommand": "cd frontend && npm run check:i18n && npx tsc -b && npx vite build --mode vercel",
+  "outputDirectory": "frontend/dist",
+  "regions": ["sin1"],
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 300,
+      "includeFiles": "{src/**,cutting-plan-solver/solver/**,results/*.csv,outputs/*.json,frontend/public/samples/**}",
+      "excludeFiles": "{frontend/node_modules/**,frontend/dist/**,frontend/src/**,frontend/src-tauri/**,frontend/public/downloads/**,frontend/public/illustrations/**,desktop/**,docs/**,engine/**,tesserax-chatbot/**,web/**,cutting-plan-solver/data_stress/**,cutting-plan-solver/results/**}"
+    }
+  },
+  "rewrites": [
+    { "source": "/health", "destination": "/api/index" },
+    { "source": "/api/(.*)", "destination": "/api/index" }
+  ]
+}

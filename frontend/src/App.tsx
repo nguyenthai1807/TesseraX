@@ -123,9 +123,9 @@ export const App: React.FC = () => {
   const [selectedOptionId, setSelectedOptionId] = useState<string>('');
   const [selectedMarkerId, setSelectedMarkerId] = useState<number>(1);
   const [ratioMarkerPreview, setRatioMarkerPreview] = useState<MarkerSummary | null>(null);
-  const [useRemoteApi, setUseRemoteApi] = useState(false);
+  const [useRemoteApi, setUseRemoteApi] = useState(Boolean(import.meta.env.VITE_BACKEND_EXPECTED));
   const [backend, setBackend] = useState<BackendHealth>({
-    connected: false,
+    connected: Boolean(import.meta.env.VITE_BACKEND_EXPECTED), // hosted build: orders sent during a cold start still wait for the real solver
     engineLabel: 'Client Exact Engine',
     baseUrl: '',
   });
